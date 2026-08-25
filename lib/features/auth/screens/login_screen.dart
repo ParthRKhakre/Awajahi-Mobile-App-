@@ -1,0 +1,391 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../core/error/api_error.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/tokens.dart';
+import '../auth_controller.dart';
+
+/// Boards 06 and 07 (step one).
+class LoginScreen extends ConsumerStatefulWidget {
+  const LoginScreen({super.key});
+
+  @override
+  ConsumerState<LoginScreen> createState() => _LoginScreenState();
+}
+
+enum _Mode { password, otp }
+
+class _LoginScreenState extends ConsumerState<LoginScreen> {
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  final _phone = TextEditingController();
+
+  _Mode _mode = _Mode.password;
+  bool _obscure = true;
+  bool _busy = false;
+  ApiError? _error;
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _password.dispose();
+    _phone.dispose();
+    super.dispose();
+  }
+
+  Future<void> _run(Future<void> Function() action) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await action();
+    } on ApiError catch (e) {
+      if (mounted) setState(() => _error = e);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _error = ApiError.from(e));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _submitPassword() {
+    if (_email.text.trim().isEmpty || _password.text.isEmpty) return;
+    _run(() => ref
+        .read(authControllerProvider.notifier)
+        .loginWithPassword(_email.text, _password.text));
+  }
+
+  void _submitPhone() {
+    final digits = _phone.text.replaceAll(RegExp(r'\D'), '');
+    if (digits.length != 10) {
+      setState(() => _error = ApiError(
+            code: ApiErrorCode.unknown,
+            message: 'Enter a 10-digit mobile number.',
+          ));
+      return;
+    }
+    final e164 = '+91$digits';
+    _run(() async {
+      final session = await ref.read(authControllerProvider.notifier).sendOtp(e164);
+      if (!mounted) return;
+      context.push('/otp', extra: (phone: e164, sessionId: session.sessionId));
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = context.text;
+
+    // A one-off notice from the state machine — "Your session expired".
+    final authState = ref.watch(authControllerProvider);
+    final notice = authState is AuthSignedOut ? authState.notice : null;
+
+    return Scaffold(
+      backgroundColor: c.bg,
+      body: SafeArea(
+        child: Column(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(
+                    Space.gutter, 40, Space.gutter, Space.s4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _Mark(),
+                    const SizedBox(height: Space.s8 - 4),
+                    Text('Welcome back', style: t.titleL.copyWith(color: c.text)),
+                    const SizedBox(height: 6),
+                    Text(
+                      _mode == _Mode.password
+                          ? 'Log in to your Awajahi account'
+                          : "We'll text you a 6-digit code",
+                      style: t.body.copyWith(color: c.textMuted),
+                    ),
+                    const SizedBox(height: Space.s6 - 2),
+                    _Segmented(
+                      value: _mode,
+                      onChanged: (m) => setState(() {
+                        _mode = m;
+                        _error = null;
+                      }),
+                    ),
+                    const SizedBox(height: Space.s6 - 2),
+                    if (_error != null) ...[
+                      _Banner(error: _error!),
+                      const SizedBox(height: Space.s4 + 2),
+                    ] else if (notice != null) ...[
+                      _Notice(text: notice),
+                      const SizedBox(height: Space.s4 + 2),
+                    ],
+                    if (_mode == _Mode.password)
+                      ..._passwordFields(c, t)
+                    else
+                      ..._phoneFields(c, t),
+                  ],
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                  Space.gutter, 0, Space.gutter, Space.s3),
+              child: Column(
+                children: [
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: _busy
+                          ? null
+                          : (_mode == _Mode.password
+                              ? _submitPassword
+                              : _submitPhone),
+                      child: _busy
+                          ? SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.2,
+                                color: c.onPrimary,
+                              ),
+                            )
+                          : Text(_mode == _Mode.password ? 'Log in' : 'Send code'),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    'Trouble logging in? Call 1800 419 2020',
+                    style: t.caption.copyWith(color: c.textDim).tnum,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _passwordFields(AppColors c, AppText t) => [
+        TextField(
+          controller: _email,
+          keyboardType: TextInputType.emailAddress,
+          autocorrect: false,
+          textInputAction: TextInputAction.next,
+          decoration: const InputDecoration(
+            labelText: 'Email',
+            prefixIcon: Icon(Icons.mail_outline, size: 20),
+          ),
+        ),
+        const SizedBox(height: Space.s4),
+        TextField(
+          controller: _password,
+          obscureText: _obscure,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => _submitPassword(),
+          decoration: InputDecoration(
+            labelText: 'Password',
+            prefixIcon: const Icon(Icons.lock_outline, size: 20),
+            suffixIcon: IconButton(
+              icon: Icon(
+                _obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                size: 20,
+              ),
+              onPressed: () => setState(() => _obscure = !_obscure),
+              tooltip: _obscure ? 'Show password' : 'Hide password',
+            ),
+          ),
+        ),
+        const SizedBox(height: Space.s3),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton(
+            onPressed: _busy ? null : _forgot,
+            child: const Text('Forgot password?'),
+          ),
+        ),
+      ];
+
+  List<Widget> _phoneFields(AppColors c, AppText t) => [
+        TextField(
+          controller: _phone,
+          keyboardType: TextInputType.phone,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => _submitPhone(),
+          inputFormatters: [
+            FilteringTextInputFormatter.digitsOnly,
+            LengthLimitingTextInputFormatter(10),
+          ],
+          style: t.body.copyWith(color: c.text).tnum,
+          decoration: InputDecoration(
+            labelText: 'Mobile number',
+            prefixIcon: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 14, 8, 14),
+              child: Text('+91', style: t.body.copyWith(color: c.textMuted).tnum),
+            ),
+            prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
+            helperText: 'Standard SMS rates apply',
+          ),
+        ),
+      ];
+
+  Future<void> _forgot() async {
+    final email = _email.text.trim();
+    if (email.isEmpty) {
+      setState(() => _error = ApiError(
+            code: ApiErrorCode.unknown,
+            message: 'Enter your email first, then tap Forgot password.',
+          ));
+      return;
+    }
+    await _run(() async {
+      await ref.read(authRepositoryProvider).forgotPassword(email);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('If $email has an account, a reset link is on its way.')),
+      );
+    });
+  }
+}
+
+class _Mark extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        width: 44,
+        height: 44,
+        decoration: BoxDecoration(
+          color: c.primary,
+          borderRadius: BorderRadius.circular(13),
+        ),
+        alignment: Alignment.center,
+        child: Text(
+          'A',
+          style: context.text.titleL.copyWith(color: c.onPrimary, fontSize: 24),
+        ),
+      ),
+    );
+  }
+}
+
+class _Segmented extends StatelessWidget {
+  const _Segmented({required this.value, required this.onChanged});
+
+  final _Mode value;
+  final ValueChanged<_Mode> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = context.text;
+    Widget seg(_Mode m, String label) {
+      final on = m == value;
+      return Expanded(
+        child: GestureDetector(
+          onTap: () => onChanged(m),
+          behavior: HitTestBehavior.opaque,
+          child: Container(
+            height: 38,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: on ? (c.isLight ? c.surface1 : c.surface3) : Colors.transparent,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              label,
+              style: t.label.copyWith(
+                color: on ? c.text : c.textMuted,
+                fontWeight: FontWeight.w600,
+                fontSize: 14,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: c.surface2,
+        borderRadius: Radii.controlBorder,
+      ),
+      child: Row(children: [seg(_Mode.password, 'Password'), seg(_Mode.otp, 'OTP')]),
+    );
+  }
+}
+
+/// Names the consequence, not the mechanism. `ACCOUNT_LOCKED` carries the
+/// unlock time in the server's own message, so it is shown verbatim.
+class _Banner extends StatelessWidget {
+  const _Banner({required this.error});
+
+  final ApiError error;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+      decoration: BoxDecoration(
+        color: c.tint(c.danger),
+        border: Border.all(color: c.danger.withValues(alpha: 0.30)),
+        borderRadius: Radii.controlBorder,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.warning_amber_rounded, size: 18, color: c.danger),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              error.message,
+              style: context.text.label.copyWith(color: c.danger, height: 1.5),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Notice extends StatelessWidget {
+  const _Notice({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+      decoration: BoxDecoration(
+        color: c.surface1,
+        border: Border.all(color: c.border),
+        borderRadius: Radii.controlBorder,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.info_outline, size: 18, color: c.textMuted),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              text,
+              style: context.text.label.copyWith(color: c.textMuted, height: 1.5),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
