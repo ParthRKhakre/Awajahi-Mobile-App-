@@ -24,9 +24,9 @@ Map<String, dynamic> truck({
       'truck_no': no,
       'data': {
         ...?dates,
-        if (sources != null) 'sources': sources,
+        'sources': ?sources,
         'blacklist_status': blacklisted,
-        if (reasons != null) 'blacklist_details': reasons,
+        'blacklist_details': ?reasons,
         'last_api_check': lastApiCheck,
         'api_check_count': apiCheckCount,
         ...?extra,

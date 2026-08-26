@@ -146,15 +146,30 @@ class ApiClient {
     Map<String, dynamic>? query,
     String? idempotencyKey,
   }) async {
-    final res = await _dio.request<dynamic>(
-      path,
-      data: body,
-      queryParameters: query,
-      options: Options(
-        method: method,
-        headers: {'X-Idempotency-Key': ?idempotencyKey},
-      ),
-    );
+    // `validateStatus: (_) => true` stops Dio throwing on a status code, but
+    // it does NOT stop it throwing on a transport failure — a refused
+    // connection, a DNS miss, a timeout. Those arrive as a raw DioException.
+    //
+    // Every caller catches `on ApiError`, so letting one through turns "the
+    // lorry is in a dead zone" into an unhandled exception and no offline
+    // state at all. Convert here, at the single door every request goes
+    // through.
+    final Response<dynamic> res;
+    try {
+      res = await _dio.request<dynamic>(
+        path,
+        data: body,
+        queryParameters: query,
+        options: Options(
+          method: method,
+          headers: {'X-Idempotency-Key': ?idempotencyKey},
+        ),
+      );
+    } on ApiError {
+      rethrow;
+    } catch (e) {
+      throw ApiError.from(e);
+    }
     return _unwrap<T>(res);
   }
 
@@ -185,17 +200,24 @@ class ApiClient {
     required String contentType,
   }) async {
     final bytes = await file.readAsBytes();
-    final res = await Dio().put<dynamic>(
-      url,
-      data: Stream.fromIterable([bytes]),
-      options: Options(
-        headers: {
-          Headers.contentTypeHeader: contentType,
-          Headers.contentLengthHeader: bytes.length,
-        },
-        validateStatus: (_) => true,
-      ),
-    );
+    final Response<dynamic> res;
+    try {
+      res = await Dio().put<dynamic>(
+        url,
+        data: Stream.fromIterable([bytes]),
+        options: Options(
+          headers: {
+            Headers.contentTypeHeader: contentType,
+            Headers.contentLengthHeader: bytes.length,
+          },
+          validateStatus: (_) => true,
+        ),
+      );
+    } catch (e) {
+      // Same reason as _send: a dropped upload must reach the outbox as a
+      // transport ApiError so the row is requeued, not failed.
+      throw ApiError.from(e);
+    }
     final code = res.statusCode ?? 0;
     if (code < 200 || code >= 300) {
       throw ApiError(

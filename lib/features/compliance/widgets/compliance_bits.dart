@@ -40,18 +40,25 @@ class ExpiryBadge extends StatelessWidget {
         color: entry.isRecorded ? c.tint(colour) : c.textMuted.withValues(alpha: 0.10),
         borderRadius: Radii.pillBorder,
       ),
-      alignment: Alignment.center,
-      child: Text(
-        compact
-            ? '${entry.doc.label} ${entry.isRecorded ? shortDate(entry.date!) : '—'}'
-            : entry.label,
-        style: t.caption
-            .copyWith(
-              color: colour,
-              fontSize: compact ? 10 : 11,
-              fontWeight: FontWeight.w600,
-            )
-            .tnum,
+      // A Row with mainAxisSize.min, not `alignment` — an unconstrained
+      // Container with an alignment expands to fill, which stretched every
+      // badge across the full card width inside a Wrap.
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            compact
+                ? '${entry.doc.label} ${entry.isRecorded ? shortDate(entry.date!) : '—'}'
+                : entry.label,
+            style: t.caption
+                .copyWith(
+                  color: colour,
+                  fontSize: compact ? 10 : 11,
+                  fontWeight: FontWeight.w600,
+                )
+                .tnum,
+          ),
+        ],
       ),
     );
   }
@@ -190,7 +197,7 @@ class ComplianceCounters extends StatelessWidget {
       children: [
         cell(fleet.expiredCount, 'Expired', c.danger, outline: fleet.expiredCount > 0),
         const SizedBox(width: Space.s2 + 2),
-        cell(fleet.soonCount, 'Within 30 days', c.warning, outline: fleet.soonCount > 0),
+        cell(fleet.soonCount, 'Next 30 days', c.warning, outline: fleet.soonCount > 0),
         const SizedBox(width: Space.s2 + 2),
         cell(fleet.validCount, 'All valid', c.success),
         if (fleet.unknownCount > 0) ...[
