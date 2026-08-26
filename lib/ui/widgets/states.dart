@@ -40,8 +40,8 @@ class StaleChip extends StatelessWidget {
           const SizedBox(width: 6),
           Text(
             online
-                ? 'Updated ${relative(fetchedAt).toLowerCase()}'
-                : 'Offline · updated ${relative(fetchedAt).toLowerCase()}',
+                ? 'Updated ${relativePhrase(fetchedAt)}'
+                : 'Offline · updated ${relativePhrase(fetchedAt)}',
             style: t.caption.copyWith(color: c.textMuted, fontSize: 11),
           ),
         ],

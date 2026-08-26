@@ -98,6 +98,18 @@ String relative(DateTime instant, {DateTime? now}) {
   return shortDate(instant, now: ref);
 }
 
+/// [relative] wrapped for use mid-sentence — "Checked &lt;phrase&gt;".
+///
+/// Callers used to lowercase [relative] directly, which is right for
+/// "6 days ago" and wrong for the absolute-date branch: it rendered
+/// "Checked 17 aug". A month is a proper noun. So a date keeps its casing and
+/// gains the preposition it needs, and only the relative phrases are folded.
+String relativePhrase(DateTime instant, {DateTime? now}) {
+  final phrase = relative(instant, now: now);
+  final isAbsoluteDate = _months.any(phrase.contains);
+  return isAbsoluteDate ? 'on $phrase' : phrase.toLowerCase();
+}
+
 /// Whole days from now until [expiry], IST calendar days.
 /// Negative when already expired.
 int daysUntil(DateTime expiry, {DateTime? now}) =>

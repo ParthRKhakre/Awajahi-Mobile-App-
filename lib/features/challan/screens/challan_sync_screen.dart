@@ -165,7 +165,7 @@ class _TruckRow extends ConsumerWidget {
       final days = DateTime.now().toUtc().difference(truck.lastChecked!).inDays;
       subtitle = truck.isStale
           ? 'Checked $days days ago · out of date'
-          : 'Checked ${relative(truck.lastChecked!).toLowerCase()}';
+          : 'Checked ${relativePhrase(truck.lastChecked!)}';
     }
 
     final leadColour = blocked
@@ -300,7 +300,7 @@ class _TruckRow extends ConsumerWidget {
                 const SizedBox(height: 6),
                 Text(
                   'This lorry was checked '
-                  '${relative(truck.lastChecked!).toLowerCase()} and the '
+                  '${relativePhrase(truck.lastChecked!)} and the '
                   'result is still good for '
                   '${30 - DateTime.now().toUtc().difference(truck.lastChecked!).inDays} '
                   'more days.',

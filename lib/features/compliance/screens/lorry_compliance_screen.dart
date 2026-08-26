@@ -58,7 +58,7 @@ class LorryComplianceScreen extends ConsumerWidget {
                 _sectionHead(context, 'Validity',
                     truck.neverSynced
                         ? 'Never synced'
-                        : 'Synced ${relative(truck.lastApiCheck!).toLowerCase()}'),
+                        : 'Synced ${relativePhrase(truck.lastApiCheck!)}'),
                 Container(
                   decoration: BoxDecoration(
                     color: c.card,

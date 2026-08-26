@@ -2,6 +2,8 @@ import 'package:awajahi/core/time/ist.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  _relativePhraseSuite();
+
   group('the night-shift bug does not get ported', () {
     // 23 Aug 20:30 UTC is 24 Aug 02:00 IST. A driver logging a diesel bill at
     // 2am is logging it on the 24th. The web app calls toISOString() here and
@@ -116,6 +118,44 @@ void main() {
       expect(expiryLabel(DateTime.utc(2026, 8, 25), now: now), 'In 1 day');
       expect(expiryLabel(DateTime.utc(2026, 8, 24), now: now), 'Expires today');
       expect(expiryLabel(DateTime.utc(2026, 12, 12), now: now), '12 Dec');
+    });
+  });
+}
+
+/// Regression cover for "Checked 17 aug" — the preview harness caught a
+/// lowercased month name on the challan sync screen. Five call sites were
+/// lowercasing relative() blindly, which is right for "6 days ago" and wrong
+/// for the absolute-date branch.
+void _relativePhraseSuite() {
+  group('relativePhrase is safe mid-sentence', () {
+    final now = DateTime.utc(2026, 8, 24, 6);
+
+    test('relative phrases fold to lowercase', () {
+      expect(relativePhrase(now, now: now), 'just now');
+      expect(relativePhrase(now.subtract(const Duration(hours: 4)), now: now),
+          '4 hours ago');
+      expect(
+        relativePhrase(DateTime.utc(2026, 8, 23, 5), now: now),
+        'yesterday',
+      );
+    });
+
+    test('an absolute date keeps its casing and gains a preposition', () {
+      // "Checked 17 aug" was the bug. A month is a proper noun.
+      final out = relativePhrase(now.subtract(const Duration(days: 9)), now: now);
+      expect(out, 'on 15 Aug');
+      expect(out, isNot(contains('aug')));
+    });
+
+    test('every branch reads correctly after "Checked "', () {
+      for (final d in [0, 2, 26, 100, 240]) {
+        final phrase =
+            relativePhrase(now.subtract(Duration(hours: d)), now: now);
+        expect(phrase.trim(), isNotEmpty);
+        // No branch may start with a capital, unless it is the "on <Date>"
+        // form, which starts with a lowercase "on".
+        expect(phrase[0], equals(phrase[0].toLowerCase()), reason: phrase);
+      }
     });
   });
 }

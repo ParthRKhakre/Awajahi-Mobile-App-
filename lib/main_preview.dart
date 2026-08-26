@@ -6,6 +6,10 @@ import 'core/db/database.dart';
 import 'core/net/api_client.dart';
 import 'core/providers.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/tokens.dart';
+import 'features/challan/screens/challan_list_screen.dart';
+import 'features/challan/screens/challan_sync_screen.dart';
+import 'features/challan/screens/chassis_engine_screen.dart';
 import 'features/compliance/screens/compliance_dashboard_screen.dart';
 import 'features/compliance/screens/expiring_soon_screen.dart';
 import 'features/compliance/screens/lorry_compliance_screen.dart';
@@ -17,18 +21,34 @@ import 'features/fleet/fleet_repository.dart';
 ///     flutter run -t lib/main_preview.dart
 ///
 /// Renders the real screens against a seeded cache, so they can be reviewed
-/// without a login. The API base URL points at a dead port on purpose: every
-/// fetch fails with a transport error, which exercises the genuine offline
-/// path rather than faking it. The staleness chip you see is real.
+/// without a login.
+///
+/// The API base URL points at a dead port **on purpose**: every fetch fails
+/// with a genuine transport error, so the offline path is exercised rather
+/// than simulated. That is what caught the unhandled DioException in
+/// ApiClient._send — a mocked "offline" flag would have passed.
 ///
 /// Fixture mirrors the design canvas: CG 04 EF 9012 blacklisted with an
-/// expired RC, MH 09 CD 5678 four days from an insurance lapse, MH 12 AB 1234
-/// clean, CG 07 PQ 4455 never checked.
+/// expired RC, MH 09 CD 5678 two days from an insurance lapse, MH 12 AB 1234
+/// clean but carrying the most challans, CG 07 PQ 4455 never checked and
+/// missing the chassis number the challan lookup needs.
 
-DateTime _d(int daysFromNow) =>
-    DateTime.now().toUtc().add(Duration(days: daysFromNow));
+String _iso(int daysFromNow) =>
+    DateTime.now().toUtc().add(Duration(days: daysFromNow)).toIso8601String();
 
-String _iso(int daysFromNow) => _d(daysFromNow).toIso8601String();
+/// Provider records are `Schema.Types.Mixed`, so these use the real key names
+/// and the real day-first date format the provider sends.
+List<Map<String, dynamic>> _challans(List<List<Object>> rows) => [
+      for (final r in rows)
+        {
+          'challan_number': r[0],
+          'date': r[1],
+          'offense': r[2],
+          'amount': r[3],
+          'state': r[4],
+          'status': r[5],
+        },
+    ];
 
 final _fixture = [
   {
@@ -61,7 +81,13 @@ final _fixture = [
       ],
       'last_api_check': _iso(-6),
       'api_check_count': 2,
-      'challans': [],
+      'challan_last_checked': _iso(-6),
+      'challan_pending_count': 2,
+      'challan_total_pending_amount': 13500,
+      'challans': _challans([
+        ['CH2026CG0021907', '11/08/2026 14:22', 'No valid fitness certificate', 10000, 'Chhattisgarh', 'Unpaid'],
+        ['CH2026CG0019338', '27/07/2026 09:05', 'Improper parking on highway', 3500, 'Chhattisgarh', 'Unpaid'],
+      ]),
     },
   },
   {
@@ -88,7 +114,15 @@ final _fixture = [
       'api_check_count': 1,
       'next_emi_date': _iso(10),
       'next_emi_repetition': 'Monthly',
-      'challans': [],
+      // 34 days: past the 30-day server cache, so this one reads "out of date".
+      'challan_last_checked': _iso(-34),
+      'challan_pending_count': 3,
+      'challan_total_pending_amount': 11000,
+      'challans': _challans([
+        ['CH2026MH0083019', '16/08/2026 18:40', 'Signal jump', 5000, 'Maharashtra', 'Unpaid'],
+        ['CH2026TS0044120', '05/08/2026 11:12', 'Over-speeding', 2000, 'Telangana', 'Unpaid'],
+        ['CH2026MH0076554', '21/07/2026 07:55', 'Driving without permit for route', 4000, 'Maharashtra', 'Unpaid'],
+      ]),
     },
   },
   {
@@ -105,7 +139,12 @@ final _fixture = [
       'sources': {'pucc_upto': 'MANUAL'},
       'last_api_check': _iso(-9),
       'api_check_count': 1,
-      'challans': [],
+      'challan_last_checked': _iso(-9),
+      'challan_pending_count': 0,
+      'challan_total_pending_amount': 0,
+      'challans': _challans([
+        ['CH2026GJ0018855', '03/06/2026 16:30', 'Overloading', 12000, 'Gujarat', 'Paid'],
+      ]),
     },
   },
   {
@@ -140,15 +179,23 @@ final _fixture = [
       'next_service_date': _iso(53),
       'next_service_repetition': 'Custom',
       'next_service_custom_days': 90,
-      'challans': [],
+      'challan_last_checked': _iso(-2),
+      'challan_pending_count': 3,
+      'challan_total_pending_amount': 19000,
+      'challans': _challans([
+        ['CH2026MH0071882', '14/07/2026 14:58', 'Overloading — 2.4T excess', 16000, 'Maharashtra', 'Unpaid'],
+        ['CH2026MH0084271', '18/08/2026 10:15', 'Over-speeding', 2000, 'Maharashtra', 'Unpaid'],
+        ['CH2026MH0079143', '02/08/2026 08:44', 'Without seat belt', 1000, 'Maharashtra', 'Unpaid'],
+      ]),
     },
   },
   {
     'truck_no': 'CG 07 PQ 4455',
     'model': 'BharatBenz 2823',
     'ownership': 'Self',
-    // Never synced, no chassis. Renders as "Not checked" — deliberately not
-    // as "valid".
+    // Never synced, no chassis or engine. Compliance shows "Not checked" —
+    // deliberately not "valid" — and Challan shows "can't check" rather than
+    // claiming there are none.
     'data': {'challans': []},
   },
 ];
@@ -160,8 +207,6 @@ Future<void> main() async {
   // Signed out, so tenantIdProvider resolves to '_anon'.
   await db.writeCache(FleetRepository.cacheKey, '_anon', _fixture);
 
-  // A dead port: every request fails as a transport error, so the screens
-  // take the real offline path instead of a simulated one.
   final api = await ApiClient.create(baseUrl: 'http://127.0.0.1:1/api');
 
   runApp(
@@ -176,8 +221,9 @@ Future<void> main() async {
 }
 
 final _previewRouter = GoRouter(
-  initialLocation: '/compliance',
+  initialLocation: '/',
   routes: [
+    GoRoute(path: '/', builder: (_, _) => const _Index()),
     GoRoute(
       path: '/compliance',
       builder: (_, _) => const ComplianceDashboardScreen(),
@@ -197,6 +243,18 @@ final _previewRouter = GoRouter(
         ),
       ],
     ),
+    GoRoute(
+      path: '/challans',
+      builder: (_, _) => const ChallanListScreen(),
+      routes: [
+        GoRoute(path: 'sync', builder: (_, _) => const ChallanSyncScreen()),
+        GoRoute(
+          path: 'identity/:truckNo',
+          builder: (_, s) =>
+              ChassisEngineScreen(truckNo: s.pathParameters['truckNo']!),
+        ),
+      ],
+    ),
   ],
 );
 
@@ -212,6 +270,85 @@ class PreviewApp extends StatelessWidget {
       theme: buildAppTheme(Brightness.light),
       darkTheme: buildAppTheme(Brightness.dark),
       themeMode: ThemeMode.dark,
+    );
+  }
+}
+
+class _Index extends StatelessWidget {
+  const _Index();
+
+  static const _routes = [
+    ('Compliance', 'Dashboard, per-lorry, expiring', '/compliance'),
+    ('Challans', 'Fleet list, detail, pay sheet', '/challans'),
+    ('Check challans', 'Sync, freshness, cooldown', '/challans/sync'),
+    ('Chassis & engine', 'The Phase 1 prerequisite', '/challans/identity/CG 07 PQ 4455'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = context.text;
+    return Scaffold(
+      backgroundColor: c.bg,
+      appBar: AppBar(title: const Text('Preview')),
+      body: ListView(
+        padding:
+            const EdgeInsets.fromLTRB(Space.gutter, 0, Space.gutter, Space.s8),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(Space.s4),
+            decoration: BoxDecoration(
+              color: c.card,
+              borderRadius: Radii.cardBorder,
+              border: Border.all(color: c.warning.withValues(alpha: 0.30)),
+            ),
+            child: Text(
+              'Seeded fixture, no login. The API points at a dead port on '
+              'purpose, so every screen is genuinely offline — the staleness '
+              'chips are real.',
+              style: t.caption.copyWith(color: c.warning, height: 1.55),
+            ),
+          ),
+          const SizedBox(height: Space.s4),
+          for (final (title, sub, path) in _routes)
+            Padding(
+              padding: const EdgeInsets.only(bottom: Space.s2 + 2),
+              child: Material(
+                color: c.card,
+                borderRadius: Radii.cardBorder,
+                child: InkWell(
+                  onTap: () => context.push(path),
+                  borderRadius: Radii.cardBorder,
+                  child: Container(
+                    padding: const EdgeInsets.all(Space.s4),
+                    decoration: BoxDecoration(
+                      borderRadius: Radii.cardBorder,
+                      border: Border.all(color: c.border),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(title,
+                                  style: t.bodyStrong.copyWith(color: c.text)),
+                              const SizedBox(height: 2),
+                              Text(sub,
+                                  style:
+                                      t.caption.copyWith(color: c.textMuted)),
+                            ],
+                          ),
+                        ),
+                        Icon(Icons.chevron_right, size: 18, color: c.textDim),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
