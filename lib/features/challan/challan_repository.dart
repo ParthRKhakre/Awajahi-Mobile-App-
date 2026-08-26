@@ -1,8 +1,8 @@
-import '../../core/db/database.dart';
 import '../../core/error/api_error.dart';
 import '../../core/net/api_client.dart';
 import '../../core/outbox/outbox.dart';
 import '../../core/time/ist.dart';
+import '../fleet/fleet_repository.dart';
 import 'models/challan.dart';
 
 /// F1-01 … F1-08.
@@ -10,35 +10,26 @@ import 'models/challan.dart';
 /// Challans are not their own collection. They are a cached block hanging off
 /// each `Truck.data`, refreshed by a paid provider call. So the read path is
 /// the truck list, and "syncing" means asking the server to go spend a lookup.
+///
+/// The fetch and cache live in [FleetRepository], shared with Compliance —
+/// both are readings of the same payload, and one cache means the two screens
+/// can never disagree about a lorry.
 class ChallanRepository {
-  ChallanRepository(this._api, this._db, this._tenantId);
+  ChallanRepository(this._api, this._fleet);
 
   final ApiClient _api;
-  final AppDatabase _db;
-  final String _tenantId;
-
-  static const cacheKey = 'challans:fleet';
+  final FleetRepository _fleet;
 
   /// The last successful fleet read, however old. F1-11: this is what renders
   /// when there is no connection, and it is never withheld for being stale.
   Future<({List<TruckChallans> trucks, DateTime fetchedAt})?> readCache() async {
-    final row = await _db.readCache(cacheKey, _tenantId);
+    final row = await _fleet.readCache();
     if (row == null) return null;
-    return (trucks: decode(row.data), fetchedAt: row.fetchedAt);
+    return (trucks: decode(row.raw), fetchedAt: row.fetchedAt);
   }
 
-  /// `GET /api/trucks?excludeMarket=true` → `{success, count, data}`.
-  ///
-  /// Market-hired lorries are excluded because they are not yours to have
-  /// challans against — the supplier owns the compliance.
   Future<List<TruckChallans>> fetch() async {
-    final res = await _api.get<Map<dynamic, dynamic>>(
-      '/trucks',
-      query: {'excludeMarket': 'true'},
-    );
-    final data = res['data'];
-    await _db.writeCache(cacheKey, _tenantId, data);
-    return decode(data);
+    return decode(await _fleet.fetch());
   }
 
   List<TruckChallans> decode(Object? data) {
@@ -64,7 +55,7 @@ class ChallanRepository {
       '/compliance/challan/${Uri.encodeComponent(truckNo)}',
       query: force ? {'force': 'true'} : null,
     );
-    await _db.evictCache(cacheKey, _tenantId);
+    await _fleet.evict();
   }
 
   /// F1-07 — a full RC sync. Fills chassis and engine plus all six expiry
@@ -74,7 +65,7 @@ class ChallanRepository {
     await _api.post<dynamic>(
       '/compliance/sync/${Uri.encodeComponent(truckNo)}',
     );
-    await _db.evictCache(cacheKey, _tenantId);
+    await _fleet.evict();
   }
 
   /// F1-06 — type chassis and engine in by hand.
@@ -91,13 +82,10 @@ class ChallanRepository {
     required String chassis,
     required String engine,
   }) async {
-    await _api.put<dynamic>(
-      '/trucks/${Uri.encodeComponent(truckNo)}',
-      body: {
-        'data': {'chassis': chassis.trim(), 'engine': engine.trim()},
-      },
-    );
-    await _db.evictCache(cacheKey, _tenantId);
+    await _fleet.saveTruckData(truckNo, {
+      'chassis': chassis.trim(),
+      'engine': engine.trim(),
+    });
   }
 
   /// F1-14 — mark a challan paid and book the matching truck expense.
@@ -127,7 +115,7 @@ class ChallanRepository {
     }
 
     await outbox.enqueue(
-      tenantId: _tenantId,
+      tenantId: _fleet.tenantId,
       method: 'POST',
       path: '/compliance/challan/${Uri.encodeComponent(truckNo)}/pay',
       body: {
@@ -155,20 +143,16 @@ class ChallanRepository {
     String challanNumber,
     DateTime paidOn,
   ) async {
-    final row = await _db.readCache(cacheKey, _tenantId);
-    final data = row?.data;
-    if (data is! List) return;
-
     final wanted = challanNumber.trim();
 
-    for (final truck in data) {
-      if (truck is! Map) continue;
-      if (truck['truck_no']?.toString() != truckNo) continue;
+    await _fleet.mutateCache((data) {
+      final truck = FleetRepository.findTruck(data, truckNo);
+      if (truck == null) return;
 
       final block = truck['data'];
-      if (block is! Map) continue;
+      if (block is! Map) return;
       final challans = block['challans'];
-      if (challans is! List) continue;
+      if (challans is! List) return;
 
       for (final c in challans) {
         if (c is! Map) continue;
@@ -182,9 +166,7 @@ class ChallanRepository {
       block['challan_has_pending'] = rollups.hasPending;
       block['challan_pending_count'] = rollups.pendingCount;
       block['challan_total_pending_amount'] = rollups.totalPending;
-    }
-
-    await _db.writeCache(cacheKey, _tenantId, data);
+    });
   }
 
   /// True when the failure means "no connection" rather than "the server said

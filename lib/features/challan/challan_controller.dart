@@ -1,10 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/db/database.dart';
+import '../fleet/fleet_repository.dart';
 import '../../core/error/api_error.dart';
 import '../../core/outbox/outbox.dart';
 import '../../core/providers.dart';
-import '../auth/auth_controller.dart';
 import 'challan_repository.dart';
 import 'models/challan.dart';
 
@@ -59,8 +59,7 @@ class ChallanState {
 final challanRepositoryProvider = Provider<ChallanRepository>((ref) {
   return ChallanRepository(
     ref.watch(apiClientProvider),
-    ref.watch(databaseProvider),
-    ref.watch(tenantIdProvider),
+    ref.watch(fleetRepositoryProvider),
   );
 });
 
@@ -228,4 +227,4 @@ class ChallanController extends Notifier<ChallanState> {
 /// Kept out of the controller so a cache wipe on logout does not need the
 /// controller to be alive.
 Future<void> clearChallanCache(AppDatabase db, String tenantId) =>
-    db.evictCache(ChallanRepository.cacheKey, tenantId);
+    db.evictCache(FleetRepository.cacheKey, tenantId);

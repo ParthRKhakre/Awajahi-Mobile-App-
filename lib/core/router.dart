@@ -10,6 +10,10 @@ import '../features/auth/screens/splash_screen.dart';
 import '../features/challan/screens/challan_list_screen.dart';
 import '../features/challan/screens/challan_sync_screen.dart';
 import '../features/challan/screens/chassis_engine_screen.dart';
+import '../features/compliance/screens/compliance_dashboard_screen.dart';
+import '../features/compliance/screens/expiring_soon_screen.dart';
+import '../features/compliance/screens/lorry_compliance_screen.dart';
+import '../features/compliance/screens/reminders_screen.dart';
 import '../features/shell/app_shell.dart';
 import '../features/shell/phase_stubs.dart';
 
@@ -62,8 +66,36 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const ForcePasswordScreen(),
       ),
 
-      // Phase 1. Pushed over the shell rather than inside a branch: these are
-      // drill-downs, and the design shows them without the tab bar.
+      // Phases 1 and 2. Pushed over the shell rather than inside a branch:
+      // these are drill-downs, and the design shows them without the tab bar.
+      //
+      // Compliance Reads the same fleet cache as
+      // Challans, so it opens instantly and works offline from first launch.
+      GoRoute(
+        path: '/compliance',
+        builder: (_, _) => const ComplianceDashboardScreen(),
+        routes: [
+          GoRoute(
+            path: 'expiring',
+            builder: (_, _) => const ExpiringSoonScreen(),
+          ),
+          GoRoute(
+            path: ':truckNo',
+            builder: (_, state) => LorryComplianceScreen(
+              truckNo: state.pathParameters['truckNo']!,
+            ),
+            routes: [
+              GoRoute(
+                path: 'reminders',
+                builder: (_, state) => RemindersScreen(
+                  truckNo: state.pathParameters['truckNo']!,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+
       GoRoute(
         path: '/challans',
         builder: (_, _) => const ChallanListScreen(),
@@ -137,9 +169,9 @@ final routerProvider = Provider<GoRouter>((ref) {
                   title: 'More',
                   phase: 'Phases 1, 2 and 7',
                   delivers:
-                      'Challan, Documents and Compliance, then Contacts and '
-                      'Fleet. Challan is the next thing to build and has no '
-                      'design yet.',
+                      'Challans and Compliance are built. Documents needs '
+                      'BE-03 first; share links need BE-06 and BE-07. Then '
+                      'Contacts and Fleet.',
                   showDiagnostics: true,
                 ),
               ),

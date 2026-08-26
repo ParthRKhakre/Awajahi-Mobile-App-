@@ -174,7 +174,6 @@ class _LiveModules extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
-    final t = context.text;
     final perms = ref.watch(permissionsProvider);
 
     // Challans are read off Truck.data, so the gate is trucks:read — the same
@@ -184,37 +183,78 @@ class _LiveModules extends ConsumerWidget {
     return Card(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: Space.s4),
-        child: InkWell(
-          onTap: () => context.push('/challans'),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: Space.s3),
-            child: Row(
-              children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: c.tint(c.danger),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(Icons.receipt_long_outlined,
-                      size: 18, color: c.danger),
+        child: Column(children: [
+          _ModuleRow(
+            icon: Icons.receipt_long_outlined,
+            colour: c.danger,
+            title: 'Challans',
+            subtitle: 'Pending fines across the fleet',
+            path: '/challans',
+          ),
+          Divider(height: 1, color: c.border),
+          _ModuleRow(
+            icon: Icons.verified_user_outlined,
+            colour: c.warning,
+            title: 'Compliance',
+            subtitle: 'What expires when, per lorry',
+            path: '/compliance',
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+class _ModuleRow extends StatelessWidget {
+  const _ModuleRow({
+    required this.icon,
+    required this.colour,
+    required this.title,
+    required this.subtitle,
+    required this.path,
+  });
+
+  final IconData icon;
+  final Color colour;
+  final String title;
+  final String subtitle;
+  final String path;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = context.text;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => context.push(path),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: Space.s3),
+          child: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: c.tint(colour),
+                  borderRadius: BorderRadius.circular(10),
                 ),
-                const SizedBox(width: Space.s3),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Challans', style: t.bodyStrong.copyWith(color: c.text)),
-                      const SizedBox(height: 2),
-                      Text('Pending fines across the fleet',
-                          style: t.caption.copyWith(color: c.textMuted)),
-                    ],
-                  ),
+                child: Icon(icon, size: 18, color: colour),
+              ),
+              const SizedBox(width: Space.s3),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: t.bodyStrong.copyWith(color: c.text)),
+                    const SizedBox(height: 2),
+                    Text(subtitle,
+                        style: t.caption.copyWith(color: c.textMuted)),
+                  ],
                 ),
-                Icon(Icons.chevron_right, size: 18, color: c.textDim),
-              ],
-            ),
+              ),
+              Icon(Icons.chevron_right, size: 18, color: c.textDim),
+            ],
           ),
         ),
       ),
