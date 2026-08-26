@@ -11,6 +11,9 @@ import '../features/challan/screens/challan_list_screen.dart';
 import '../features/challan/screens/challan_sync_screen.dart';
 import '../features/challan/screens/chassis_engine_screen.dart';
 import '../features/compliance/screens/compliance_dashboard_screen.dart';
+import '../features/documents/screens/document_detail_screen.dart';
+import '../features/documents/screens/document_list_screen.dart';
+import '../features/documents/screens/document_upload_screen.dart';
 import '../features/compliance/screens/expiring_soon_screen.dart';
 import '../features/compliance/screens/lorry_compliance_screen.dart';
 import '../features/compliance/screens/reminders_screen.dart';
@@ -71,6 +74,20 @@ final routerProvider = Provider<GoRouter>((ref) {
       //
       // Compliance Reads the same fleet cache as
       // Challans, so it opens instantly and works offline from first launch.
+      GoRoute(
+        path: '/documents',
+        builder: (_, _) => const DocumentListScreen(),
+        routes: [
+          // Before ':id', or "new" would be read as a document id.
+          GoRoute(path: 'new', builder: (_, _) => const DocumentUploadScreen()),
+          GoRoute(
+            path: ':id',
+            builder: (_, state) =>
+                DocumentDetailScreen(id: state.pathParameters['id']!),
+          ),
+        ],
+      ),
+
       GoRoute(
         path: '/compliance',
         builder: (_, _) => const ComplianceDashboardScreen(),

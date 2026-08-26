@@ -191,6 +191,80 @@ class ApiClient {
     throw err;
   }
 
+  /// Multipart POST, for the one endpoint that takes a file directly rather
+  /// than through an S3 presign: `POST /api/documents`.
+  ///
+  /// The server caps at 5 MB and accepts only JPEG, PNG and PDF
+  /// (`uploadMiddleware`), so callers compress before getting here — a 413
+  /// after a slow upload on 2G is the worst possible way to find out.
+  Future<T> postMultipart<T>(
+    String path, {
+    required File file,
+    required String fileField,
+    required Map<String, dynamic> fields,
+    String? filename,
+    String? contentType,
+    String? idempotencyKey,
+  }) async {
+    final form = FormData.fromMap({
+      ...fields,
+      fileField: await MultipartFile.fromFile(
+        file.path,
+        filename: filename ?? file.path.split(Platform.pathSeparator).last,
+        contentType: contentType == null ? null : DioMediaType.parse(contentType),
+      ),
+    });
+
+    final Response<dynamic> res;
+    try {
+      res = await _dio.post<dynamic>(
+        path,
+        data: form,
+        options: Options(
+          headers: {'X-Idempotency-Key': ?idempotencyKey},
+        ),
+      );
+    } on ApiError {
+      rethrow;
+    } catch (e) {
+      throw ApiError.from(e);
+    }
+    return _unwrap<T>(res);
+  }
+
+  /// Download an authenticated endpoint's bytes to a local file.
+  ///
+  /// `/documents/:id/file` streams from S3 behind `authenticate` +
+  /// `authorise('documents','read')`, and the session is an httpOnly cookie
+  /// held in this client's jar. Handing that URL to the system browser gets a
+  /// 401 every time — the bytes have to come through here.
+  ///
+  /// Returns the path written. Errors arrive as [ApiError] like any other
+  /// call, including transport failures.
+  Future<String> downloadToFile(
+    String path, {
+    required String savePath,
+    Map<String, dynamic>? query,
+  }) async {
+    try {
+      await _dio.download(
+        path,
+        savePath,
+        queryParameters: query,
+        // `download` has its own default validateStatus, so an error status
+        // has to be caught rather than inspected: the body on failure is a
+        // JSON envelope, not the file.
+      );
+    } on ApiError {
+      rethrow;
+    } catch (e) {
+      final err = ApiError.from(e);
+      if (err.isFatalAuth) onSessionLost?.call();
+      throw err;
+    }
+    return savePath;
+  }
+
   /// Raw S3 PUT. No cookies, no auth header, and the Content-Type must match
   /// the `file_type` sent to `/presign` byte for byte — it is part of the
   /// signature, and a mismatch fails with an opaque 403.

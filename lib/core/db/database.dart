@@ -52,6 +52,14 @@ class OutboxEntries extends Table {
   /// does not re-upload the bytes.
   TextColumn get attachmentKey => text().nullable()();
 
+  /// When set, the row is sent as **multipart** with the file under this form
+  /// field name, and [body] as the accompanying fields — rather than as JSON
+  /// with an S3 presign first.
+  ///
+  /// Documents take that path: `POST /api/documents` accepts the file directly
+  /// through multer, with no presign step. Expenses do not.
+  TextColumn get attachmentField => text().nullable()();
+
   TextColumn get status => textEnum<OutboxStatus>()();
   IntColumn get attempts => integer().withDefault(const Constant(0))();
   TextColumn get lastError => text().nullable()();
@@ -72,7 +80,20 @@ class AppDatabase extends _$AppDatabase {
       : super(executor ?? driftDatabase(name: 'awajahi'));
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        onCreate: (m) => m.createAll(),
+        onUpgrade: (m, from, to) async {
+          // v2 — multipart uploads. Documents post the file directly rather
+          // than through an S3 presign, so the outbox has to know which form
+          // field it belongs under.
+          if (from < 2) {
+            await m.addColumn(outboxEntries, outboxEntries.attachmentField);
+          }
+        },
+      );
 
   // ── cache ───────────────────────────────────────────────────────────────
 

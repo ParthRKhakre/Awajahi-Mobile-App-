@@ -199,6 +199,14 @@ class _LiveModules extends ConsumerWidget {
             subtitle: 'What expires when, per lorry',
             path: '/compliance',
           ),
+          Divider(height: 1, color: c.border),
+          _ModuleRow(
+            icon: Icons.folder_outlined,
+            colour: c.info,
+            title: 'Documents',
+            subtitle: 'Every paper, filed by what it belongs to',
+            path: '/documents',
+          ),
         ]),
       ),
     );

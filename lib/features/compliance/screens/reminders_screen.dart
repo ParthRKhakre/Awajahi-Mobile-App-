@@ -302,14 +302,22 @@ class _Block extends StatelessWidget {
                             : c.border,
                       ),
                     ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      r,
-                      style: t.label.copyWith(
-                        color: r == repetition ? c.primary : c.textMuted,
-                        fontWeight:
-                            r == repetition ? FontWeight.w600 : FontWeight.w500,
-                      ),
+                    // No `alignment:` — Wrap gives children a bounded
+                    // maxWidth, and an aligned Container fills it, so each
+                    // chip would take a line to itself.
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          r,
+                          style: t.label.copyWith(
+                            color: r == repetition ? c.primary : c.textMuted,
+                            fontWeight: r == repetition
+                                ? FontWeight.w600
+                                : FontWeight.w500,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),

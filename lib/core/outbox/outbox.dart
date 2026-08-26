@@ -55,6 +55,11 @@ class Outbox {
     String? label,
     String? attachmentPath,
     String? attachmentMime,
+
+    /// When set, the row is sent as multipart with the file under this form
+    /// field and [body] as the accompanying fields — the path documents take,
+    /// since `POST /api/documents` accepts the file directly with no presign.
+    String? attachmentField,
   }) async {
     final key = ApiClient.newIdempotencyKey();
     await _db.enqueue(
@@ -70,6 +75,7 @@ class Outbox {
         label: Value(label),
         attachmentPath: Value(attachmentPath),
         attachmentMime: Value(attachmentMime),
+        attachmentField: Value(attachmentField),
       ),
     );
     unawaited(drain());
@@ -102,6 +108,34 @@ class Outbox {
     final body = jsonDecode(entry.body) as Map<String, dynamic>;
 
     try {
+      // Multipart rows go in one shot: the file and the fields travel
+      // together, so there is nothing to persist between steps and a retry
+      // simply replays the whole request under the same idempotency key.
+      final field = entry.attachmentField;
+      if (field != null && entry.attachmentPath != null) {
+        final file = File(entry.attachmentPath!);
+        if (!await file.exists()) {
+          await _db.markStatus(
+            entry.id,
+            OutboxStatus.failed,
+            lastError: 'The file was removed from the device before it could '
+                'be uploaded.',
+          );
+          return true;
+        }
+        await _api.postMultipart<dynamic>(
+          entry.path,
+          file: file,
+          fileField: field,
+          fields: body.map((k, v) => MapEntry(k, v?.toString() ?? '')),
+          contentType: entry.attachmentMime,
+          idempotencyKey: entry.idempotencyKey,
+        );
+        await _db.markStatus(entry.id, OutboxStatus.done);
+        await _deleteLocalFile(entry.attachmentPath);
+        return true;
+      }
+
       // Attachment first, and only once: the key is persisted so a retry of
       // the JSON request never re-uploads the bytes.
       var s3Key = entry.attachmentKey;

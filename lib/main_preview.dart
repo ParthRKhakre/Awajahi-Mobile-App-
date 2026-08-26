@@ -18,6 +18,10 @@ import 'features/compliance/screens/compliance_dashboard_screen.dart';
 import 'features/compliance/screens/expiring_soon_screen.dart';
 import 'features/compliance/screens/lorry_compliance_screen.dart';
 import 'features/compliance/screens/reminders_screen.dart';
+import 'features/documents/document_controller.dart';
+import 'features/documents/screens/document_detail_screen.dart';
+import 'features/documents/screens/document_list_screen.dart';
+import 'features/documents/screens/document_upload_screen.dart';
 import 'features/fleet/fleet_repository.dart';
 
 /// A preview harness — **not** part of the shipped app.
@@ -204,12 +208,93 @@ final _fixture = [
   },
 ];
 
+/// `GET /api/documents` rows. Deliberately awkward: a truck/lorry alias pair
+/// that must fold into one group, a document whose bytes contradict its
+/// extension, a name that only exists as `original_name`, one that has no name
+/// at all, and an owner_type the app has never heard of.
+final _documents = <Map<String, dynamic>>[
+  {
+    'document_id': 'doc-rc-1',
+    'owner_type': 'truck',
+    'owner_id': 'MH 12 AB 1234',
+    'display_name': 'RC — Tata 3118',
+    'doc_type': 'RC',
+    'mime_type': 'application/pdf',
+    'magic_byte_type': 'application/pdf',
+    'size_bytes': 412000,
+    'validity_date': _iso(1640),
+    'uploaded_date': _iso(-40),
+  },
+  {
+    // Same lorry, stored under the other alias. Must not split the group.
+    'document_id': 'doc-ins-1',
+    'owner_type': 'lorry',
+    'owner_id': 'MH 12 AB 1234',
+    'display_name': 'Insurance policy 2026',
+    'doc_type': 'Insurance',
+    'mime_type': 'image/jpeg',
+    // The bytes are a PDF. The detail screen should say so, and a download
+    // must land as .pdf or nothing on the phone will open it.
+    'magic_byte_type': 'application/pdf',
+    'size_bytes': 1_240_000,
+    'validity_date': _iso(308),
+    'uploaded_date': _iso(-12),
+  },
+  {
+    'document_id': 'doc-puc-1',
+    'owner_type': 'truck',
+    'owner_id': 'MH 14 CD 8899',
+    'original_name': 'pucc_scan_0042.jpg',
+    'doc_type': 'PUC',
+    'mime_type': 'image/jpeg',
+    'magic_byte_type': 'image/jpeg',
+    'size_bytes': 880_000,
+    'validity_date': _iso(-6), // expired
+    'uploaded_date': _iso(-200),
+  },
+  {
+    'document_id': 'doc-dl-1',
+    'owner_type': 'driver',
+    'owner_id': 'Ramesh Yadav',
+    'display_name': 'Driving licence',
+    'doc_type': 'Driving licence',
+    'mime_type': 'image/png',
+    'size_bytes': 640_000,
+    'validity_date': _iso(21), // expiring
+    'uploaded_date': _iso(-3),
+  },
+  {
+    'document_id': 'doc-pod-1',
+    'owner_type': 'trip',
+    'owner_id': 'TRIP-2026-0881',
+    'display_name': 'POD — Nagpur delivery',
+    'doc_type': 'POD',
+    'mime_type': 'application/pdf',
+    'size_bytes': 96_000,
+    // No validity: genuinely common, and must read "No expiry", not blank.
+    'uploaded_date': _iso(-1),
+  },
+  {
+    // No name of any kind, unknown owner_type, no size. Every fallback at once.
+    'document_id': 'doc-mystery',
+    'owner_type': 'spaceship',
+    'owner_id': '',
+    'uploaded_date': null,
+  },
+  {
+    // No id — must be dropped rather than rendered as a blank row.
+    'owner_type': 'truck',
+    'display_name': 'Should never appear',
+  },
+];
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   final db = AppDatabase();
   // Signed out, so tenantIdProvider resolves to '_anon'.
   await db.writeCache(FleetRepository.cacheKey, '_anon', _fixture);
+  await db.writeCache(DocumentRepository.cacheKey, '_anon', _documents);
 
   final api = await ApiClient.create(baseUrl: 'http://127.0.0.1:1/api');
 
@@ -265,6 +350,19 @@ final _previewRouter = GoRouter(
     ),
 
     GoRoute(
+      path: '/documents',
+      builder: (_, _) => const DocumentListScreen(),
+      routes: [
+        GoRoute(path: 'new', builder: (_, _) => const DocumentUploadScreen()),
+        GoRoute(
+          path: ':id',
+          builder: (_, s) =>
+              DocumentDetailScreen(id: s.pathParameters['id']!),
+        ),
+      ],
+    ),
+
+    GoRoute(
       path: '/challans',
       builder: (_, _) => const ChallanListScreen(),
       routes: [
@@ -299,6 +397,10 @@ class _Index extends StatelessWidget {
   const _Index();
 
   static const _routes = [
+    ('Documents', 'Library, upload, viewer', '/documents'),
+    ('Document — mismatch', 'Bytes disagree with the extension', '/documents/doc-ins-1'),
+    ('Document — missing', 'Deep link to an id that is gone', '/documents/doc-nope'),
+    ('Upload a document', 'Picker, 5 MB cap, owner chips', '/documents/new'),
     ('Compliance', 'Dashboard, per-lorry, expiring', '/compliance'),
     ('Challans', 'Fleet list, detail, pay sheet', '/challans'),
     ('Check challans', 'Sync, freshness, cooldown', '/challans/sync'),

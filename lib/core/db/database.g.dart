@@ -413,6 +413,17 @@ class $OutboxEntriesTable extends OutboxEntries
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _attachmentFieldMeta = const VerificationMeta(
+    'attachmentField',
+  );
+  @override
+  late final GeneratedColumn<String> attachmentField = GeneratedColumn<String>(
+    'attachment_field',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   late final GeneratedColumnWithTypeConverter<OutboxStatus, String> status =
       GeneratedColumn<String>(
@@ -488,6 +499,7 @@ class $OutboxEntriesTable extends OutboxEntries
     attachmentPath,
     attachmentMime,
     attachmentKey,
+    attachmentField,
     status,
     attempts,
     lastError,
@@ -582,6 +594,15 @@ class $OutboxEntriesTable extends OutboxEntries
         ),
       );
     }
+    if (data.containsKey('attachment_field')) {
+      context.handle(
+        _attachmentFieldMeta,
+        attachmentField.isAcceptableOrUnknown(
+          data['attachment_field']!,
+          _attachmentFieldMeta,
+        ),
+      );
+    }
     if (data.containsKey('attempts')) {
       context.handle(
         _attemptsMeta,
@@ -662,6 +683,10 @@ class $OutboxEntriesTable extends OutboxEntries
         DriftSqlType.string,
         data['${effectivePrefix}attachment_key'],
       ),
+      attachmentField: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}attachment_field'],
+      ),
       status: $OutboxEntriesTable.$converterstatus.fromSql(
         attachedDatabase.typeMapping.read(
           DriftSqlType.string,
@@ -718,6 +743,14 @@ class OutboxEntry extends DataClass implements Insertable<OutboxEntry> {
   /// Set once the attachment has been uploaded, so a retry of the JSON POST
   /// does not re-upload the bytes.
   final String? attachmentKey;
+
+  /// When set, the row is sent as **multipart** with the file under this form
+  /// field name, and [body] as the accompanying fields — rather than as JSON
+  /// with an S3 presign first.
+  ///
+  /// Documents take that path: `POST /api/documents` accepts the file directly
+  /// through multer, with no presign step. Expenses do not.
+  final String? attachmentField;
   final OutboxStatus status;
   final int attempts;
   final String? lastError;
@@ -736,6 +769,7 @@ class OutboxEntry extends DataClass implements Insertable<OutboxEntry> {
     this.attachmentPath,
     this.attachmentMime,
     this.attachmentKey,
+    this.attachmentField,
     required this.status,
     required this.attempts,
     this.lastError,
@@ -760,6 +794,9 @@ class OutboxEntry extends DataClass implements Insertable<OutboxEntry> {
     }
     if (!nullToAbsent || attachmentKey != null) {
       map['attachment_key'] = Variable<String>(attachmentKey);
+    }
+    if (!nullToAbsent || attachmentField != null) {
+      map['attachment_field'] = Variable<String>(attachmentField);
     }
     {
       map['status'] = Variable<String>(
@@ -797,6 +834,9 @@ class OutboxEntry extends DataClass implements Insertable<OutboxEntry> {
       attachmentKey: attachmentKey == null && nullToAbsent
           ? const Value.absent()
           : Value(attachmentKey),
+      attachmentField: attachmentField == null && nullToAbsent
+          ? const Value.absent()
+          : Value(attachmentField),
       status: Value(status),
       attempts: Value(attempts),
       lastError: lastError == null && nullToAbsent
@@ -827,6 +867,7 @@ class OutboxEntry extends DataClass implements Insertable<OutboxEntry> {
       attachmentPath: serializer.fromJson<String?>(json['attachmentPath']),
       attachmentMime: serializer.fromJson<String?>(json['attachmentMime']),
       attachmentKey: serializer.fromJson<String?>(json['attachmentKey']),
+      attachmentField: serializer.fromJson<String?>(json['attachmentField']),
       status: $OutboxEntriesTable.$converterstatus.fromJson(
         serializer.fromJson<String>(json['status']),
       ),
@@ -850,6 +891,7 @@ class OutboxEntry extends DataClass implements Insertable<OutboxEntry> {
       'attachmentPath': serializer.toJson<String?>(attachmentPath),
       'attachmentMime': serializer.toJson<String?>(attachmentMime),
       'attachmentKey': serializer.toJson<String?>(attachmentKey),
+      'attachmentField': serializer.toJson<String?>(attachmentField),
       'status': serializer.toJson<String>(
         $OutboxEntriesTable.$converterstatus.toJson(status),
       ),
@@ -871,6 +913,7 @@ class OutboxEntry extends DataClass implements Insertable<OutboxEntry> {
     Value<String?> attachmentPath = const Value.absent(),
     Value<String?> attachmentMime = const Value.absent(),
     Value<String?> attachmentKey = const Value.absent(),
+    Value<String?> attachmentField = const Value.absent(),
     OutboxStatus? status,
     int? attempts,
     Value<String?> lastError = const Value.absent(),
@@ -893,6 +936,9 @@ class OutboxEntry extends DataClass implements Insertable<OutboxEntry> {
     attachmentKey: attachmentKey.present
         ? attachmentKey.value
         : this.attachmentKey,
+    attachmentField: attachmentField.present
+        ? attachmentField.value
+        : this.attachmentField,
     status: status ?? this.status,
     attempts: attempts ?? this.attempts,
     lastError: lastError.present ? lastError.value : this.lastError,
@@ -921,6 +967,9 @@ class OutboxEntry extends DataClass implements Insertable<OutboxEntry> {
       attachmentKey: data.attachmentKey.present
           ? data.attachmentKey.value
           : this.attachmentKey,
+      attachmentField: data.attachmentField.present
+          ? data.attachmentField.value
+          : this.attachmentField,
       status: data.status.present ? data.status.value : this.status,
       attempts: data.attempts.present ? data.attempts.value : this.attempts,
       lastError: data.lastError.present ? data.lastError.value : this.lastError,
@@ -944,6 +993,7 @@ class OutboxEntry extends DataClass implements Insertable<OutboxEntry> {
           ..write('attachmentPath: $attachmentPath, ')
           ..write('attachmentMime: $attachmentMime, ')
           ..write('attachmentKey: $attachmentKey, ')
+          ..write('attachmentField: $attachmentField, ')
           ..write('status: $status, ')
           ..write('attempts: $attempts, ')
           ..write('lastError: $lastError, ')
@@ -965,6 +1015,7 @@ class OutboxEntry extends DataClass implements Insertable<OutboxEntry> {
     attachmentPath,
     attachmentMime,
     attachmentKey,
+    attachmentField,
     status,
     attempts,
     lastError,
@@ -985,6 +1036,7 @@ class OutboxEntry extends DataClass implements Insertable<OutboxEntry> {
           other.attachmentPath == this.attachmentPath &&
           other.attachmentMime == this.attachmentMime &&
           other.attachmentKey == this.attachmentKey &&
+          other.attachmentField == this.attachmentField &&
           other.status == this.status &&
           other.attempts == this.attempts &&
           other.lastError == this.lastError &&
@@ -1003,6 +1055,7 @@ class OutboxEntriesCompanion extends UpdateCompanion<OutboxEntry> {
   final Value<String?> attachmentPath;
   final Value<String?> attachmentMime;
   final Value<String?> attachmentKey;
+  final Value<String?> attachmentField;
   final Value<OutboxStatus> status;
   final Value<int> attempts;
   final Value<String?> lastError;
@@ -1020,6 +1073,7 @@ class OutboxEntriesCompanion extends UpdateCompanion<OutboxEntry> {
     this.attachmentPath = const Value.absent(),
     this.attachmentMime = const Value.absent(),
     this.attachmentKey = const Value.absent(),
+    this.attachmentField = const Value.absent(),
     this.status = const Value.absent(),
     this.attempts = const Value.absent(),
     this.lastError = const Value.absent(),
@@ -1038,6 +1092,7 @@ class OutboxEntriesCompanion extends UpdateCompanion<OutboxEntry> {
     this.attachmentPath = const Value.absent(),
     this.attachmentMime = const Value.absent(),
     this.attachmentKey = const Value.absent(),
+    this.attachmentField = const Value.absent(),
     required OutboxStatus status,
     this.attempts = const Value.absent(),
     this.lastError = const Value.absent(),
@@ -1063,6 +1118,7 @@ class OutboxEntriesCompanion extends UpdateCompanion<OutboxEntry> {
     Expression<String>? attachmentPath,
     Expression<String>? attachmentMime,
     Expression<String>? attachmentKey,
+    Expression<String>? attachmentField,
     Expression<String>? status,
     Expression<int>? attempts,
     Expression<String>? lastError,
@@ -1081,6 +1137,7 @@ class OutboxEntriesCompanion extends UpdateCompanion<OutboxEntry> {
       if (attachmentPath != null) 'attachment_path': attachmentPath,
       if (attachmentMime != null) 'attachment_mime': attachmentMime,
       if (attachmentKey != null) 'attachment_key': attachmentKey,
+      if (attachmentField != null) 'attachment_field': attachmentField,
       if (status != null) 'status': status,
       if (attempts != null) 'attempts': attempts,
       if (lastError != null) 'last_error': lastError,
@@ -1101,6 +1158,7 @@ class OutboxEntriesCompanion extends UpdateCompanion<OutboxEntry> {
     Value<String?>? attachmentPath,
     Value<String?>? attachmentMime,
     Value<String?>? attachmentKey,
+    Value<String?>? attachmentField,
     Value<OutboxStatus>? status,
     Value<int>? attempts,
     Value<String?>? lastError,
@@ -1119,6 +1177,7 @@ class OutboxEntriesCompanion extends UpdateCompanion<OutboxEntry> {
       attachmentPath: attachmentPath ?? this.attachmentPath,
       attachmentMime: attachmentMime ?? this.attachmentMime,
       attachmentKey: attachmentKey ?? this.attachmentKey,
+      attachmentField: attachmentField ?? this.attachmentField,
       status: status ?? this.status,
       attempts: attempts ?? this.attempts,
       lastError: lastError ?? this.lastError,
@@ -1159,6 +1218,9 @@ class OutboxEntriesCompanion extends UpdateCompanion<OutboxEntry> {
     if (attachmentKey.present) {
       map['attachment_key'] = Variable<String>(attachmentKey.value);
     }
+    if (attachmentField.present) {
+      map['attachment_field'] = Variable<String>(attachmentField.value);
+    }
     if (status.present) {
       map['status'] = Variable<String>(
         $OutboxEntriesTable.$converterstatus.toSql(status.value),
@@ -1197,6 +1259,7 @@ class OutboxEntriesCompanion extends UpdateCompanion<OutboxEntry> {
           ..write('attachmentPath: $attachmentPath, ')
           ..write('attachmentMime: $attachmentMime, ')
           ..write('attachmentKey: $attachmentKey, ')
+          ..write('attachmentField: $attachmentField, ')
           ..write('status: $status, ')
           ..write('attempts: $attempts, ')
           ..write('lastError: $lastError, ')
@@ -1416,6 +1479,7 @@ typedef $$OutboxEntriesTableCreateCompanionBuilder =
       Value<String?> attachmentPath,
       Value<String?> attachmentMime,
       Value<String?> attachmentKey,
+      Value<String?> attachmentField,
       required OutboxStatus status,
       Value<int> attempts,
       Value<String?> lastError,
@@ -1435,6 +1499,7 @@ typedef $$OutboxEntriesTableUpdateCompanionBuilder =
       Value<String?> attachmentPath,
       Value<String?> attachmentMime,
       Value<String?> attachmentKey,
+      Value<String?> attachmentField,
       Value<OutboxStatus> status,
       Value<int> attempts,
       Value<String?> lastError,
@@ -1495,6 +1560,11 @@ class $$OutboxEntriesTableFilterComposer
 
   ColumnFilters<String> get attachmentKey => $composableBuilder(
     column: $table.attachmentKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get attachmentField => $composableBuilder(
+    column: $table.attachmentField,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -1584,6 +1654,11 @@ class $$OutboxEntriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get attachmentField => $composableBuilder(
+    column: $table.attachmentField,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get status => $composableBuilder(
     column: $table.status,
     builder: (column) => ColumnOrderings(column),
@@ -1659,6 +1734,11 @@ class $$OutboxEntriesTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get attachmentField => $composableBuilder(
+    column: $table.attachmentField,
+    builder: (column) => column,
+  );
+
   GeneratedColumnWithTypeConverter<OutboxStatus, String> get status =>
       $composableBuilder(column: $table.status, builder: (column) => column);
 
@@ -1720,6 +1800,7 @@ class $$OutboxEntriesTableTableManager
                 Value<String?> attachmentPath = const Value.absent(),
                 Value<String?> attachmentMime = const Value.absent(),
                 Value<String?> attachmentKey = const Value.absent(),
+                Value<String?> attachmentField = const Value.absent(),
                 Value<OutboxStatus> status = const Value.absent(),
                 Value<int> attempts = const Value.absent(),
                 Value<String?> lastError = const Value.absent(),
@@ -1737,6 +1818,7 @@ class $$OutboxEntriesTableTableManager
                 attachmentPath: attachmentPath,
                 attachmentMime: attachmentMime,
                 attachmentKey: attachmentKey,
+                attachmentField: attachmentField,
                 status: status,
                 attempts: attempts,
                 lastError: lastError,
@@ -1756,6 +1838,7 @@ class $$OutboxEntriesTableTableManager
                 Value<String?> attachmentPath = const Value.absent(),
                 Value<String?> attachmentMime = const Value.absent(),
                 Value<String?> attachmentKey = const Value.absent(),
+                Value<String?> attachmentField = const Value.absent(),
                 required OutboxStatus status,
                 Value<int> attempts = const Value.absent(),
                 Value<String?> lastError = const Value.absent(),
@@ -1773,6 +1856,7 @@ class $$OutboxEntriesTableTableManager
                 attachmentPath: attachmentPath,
                 attachmentMime: attachmentMime,
                 attachmentKey: attachmentKey,
+                attachmentField: attachmentField,
                 status: status,
                 attempts: attempts,
                 lastError: lastError,
