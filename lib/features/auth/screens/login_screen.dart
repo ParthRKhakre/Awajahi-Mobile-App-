@@ -87,6 +87,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final authState = ref.watch(authControllerProvider);
     final notice = authState is AuthSignedOut ? authState.notice : null;
 
+    // On a 360x800 screen the keyboard takes roughly half the height. With an
+    // error banner as well, the logo and the 40dp header are what push the
+    // focused field under the action bar — so they collapse while typing and
+    // come back when the keyboard closes.
+    final keyboardUp = MediaQuery.viewInsetsOf(context).bottom > 0;
+
     return Scaffold(
       backgroundColor: c.bg,
       body: SafeArea(
@@ -94,13 +100,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           children: [
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(
-                    Space.gutter, 40, Space.gutter, Space.s4),
+                padding: EdgeInsets.fromLTRB(
+                    Space.gutter, keyboardUp ? Space.s4 : 40,
+                    Space.gutter, Space.s6),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _Mark(),
-                    const SizedBox(height: Space.s8 - 4),
+                    if (!keyboardUp) ...[
+                      _Mark(),
+                      const SizedBox(height: Space.s8 - 4),
+                    ],
                     Text('Welcome back', style: t.titleL.copyWith(color: c.text)),
                     const SizedBox(height: 6),
                     Text(
@@ -133,9 +142,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 ),
               ),
             ),
-            Padding(
+            // The bar carries the page ground and a hairline. Without it the
+            // scroll content runs underneath and a focused field's border is
+            // clipped mid-stroke, which reads as a rendering bug rather than
+            // as content continuing below.
+            Container(
+              decoration: BoxDecoration(
+                color: c.bg,
+                border: Border(top: BorderSide(color: c.border)),
+              ),
               padding: const EdgeInsets.fromLTRB(
-                  Space.gutter, 0, Space.gutter, Space.s3),
+                  Space.gutter, Space.s3, Space.gutter, Space.s3),
               child: Column(
                 children: [
                   SizedBox(
@@ -158,11 +175,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           : Text(_mode == _Mode.password ? 'Log in' : 'Send code'),
                     ),
                   ),
-                  const SizedBox(height: 14),
-                  Text(
-                    'Trouble logging in? Call 1800 419 2020',
-                    style: t.caption.copyWith(color: c.textDim).tnum,
-                  ),
+                  if (!keyboardUp) ...[
+                    const SizedBox(height: 14),
+                    Text(
+                      'Trouble logging in? Call 1800 419 2020',
+                      style: t.caption.copyWith(color: c.textDim).tnum,
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -334,22 +353,40 @@ class _Banner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+
+    // Offline is not an error. A wrong password is the user's problem and
+    // earns red; a dead zone is not their fault and must not look identical
+    // to one — otherwise the strongest signal in the palette stops meaning
+    // anything. Same rule as the staleness chip everywhere else.
+    final transport = error.isTransport;
+    final colour = transport ? c.textMuted : c.danger;
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
       decoration: BoxDecoration(
-        color: c.tint(c.danger),
-        border: Border.all(color: c.danger.withValues(alpha: 0.30)),
+        color: transport
+            ? c.textMuted.withValues(alpha: 0.12)
+            : c.tint(c.danger),
+        border: Border.all(
+          color: transport ? c.border : c.danger.withValues(alpha: 0.30),
+        ),
         borderRadius: Radii.controlBorder,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.warning_amber_rounded, size: 18, color: c.danger),
+          Icon(
+            transport ? Icons.wifi_off : Icons.warning_amber_rounded,
+            size: 18,
+            color: colour,
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              error.message,
-              style: context.text.label.copyWith(color: c.danger, height: 1.5),
+              transport
+                  ? '${error.message} Check your signal and try again.'
+                  : error.message,
+              style: context.text.label.copyWith(color: colour, height: 1.5),
             ),
           ),
         ],

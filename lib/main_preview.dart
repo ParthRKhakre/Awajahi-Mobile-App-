@@ -7,6 +7,10 @@ import 'core/net/api_client.dart';
 import 'core/providers.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/tokens.dart';
+import 'features/auth/screens/force_password_screen.dart';
+import 'features/auth/screens/login_screen.dart';
+import 'features/auth/screens/otp_verify_screen.dart';
+import 'features/auth/screens/splash_screen.dart';
 import 'features/challan/screens/challan_list_screen.dart';
 import 'features/challan/screens/challan_sync_screen.dart';
 import 'features/challan/screens/chassis_engine_screen.dart';
@@ -243,6 +247,23 @@ final _previewRouter = GoRouter(
         ),
       ],
     ),
+    // Auth. With the base URL pointed at a dead port, every submit fails as a
+    // real transport error — which is the only way to find out whether these
+    // screens surface an offline message or throw.
+    GoRoute(path: '/splash', builder: (_, _) => const SplashScreen()),
+    GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
+    GoRoute(
+      path: '/otp',
+      builder: (_, s) => OtpVerifyScreen(
+        args: (s.extra as OtpArgs?) ??
+            (phone: '+919822041567', sessionId: 'preview-session'),
+      ),
+    ),
+    GoRoute(
+      path: '/set-password',
+      builder: (_, _) => const ForcePasswordScreen(),
+    ),
+
     GoRoute(
       path: '/challans',
       builder: (_, _) => const ChallanListScreen(),
@@ -282,6 +303,10 @@ class _Index extends StatelessWidget {
     ('Challans', 'Fleet list, detail, pay sheet', '/challans'),
     ('Check challans', 'Sync, freshness, cooldown', '/challans/sync'),
     ('Chassis & engine', 'The Phase 1 prerequisite', '/challans/identity/CG 07 PQ 4455'),
+    ('Login — password', 'Submit fails offline. Does it say so?', '/login'),
+    ('OTP — verify', 'Six boxes, resend countdown', '/otp'),
+    ('Forced password change', 'Blocking. No back button — relaunch to leave.', '/set-password'),
+    ('Splash', 'auth/me fails, should fall through', '/splash'),
   ];
 
   @override

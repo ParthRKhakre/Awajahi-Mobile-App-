@@ -84,17 +84,51 @@ class AuthController extends Notifier<AuthState> {
 
   AuthRepository get _repo => ref.read(authRepositoryProvider);
 
-  /// F0-09 — cold start. Exactly one call, with three exits.
+  /// Where the last known session is kept so a cold start with no signal can
+  /// rehydrate. Scoped outside any tenant, because the tenant is one of the
+  /// things being restored.
+  static const _sessionKey = 'session:user';
+  static const _sessionScope = '_session';
+
+  Future<void> _persist(SessionUser user) => ref
+      .read(databaseProvider)
+      .writeCache(_sessionKey, _sessionScope, user.toJson());
+
+  Future<SessionUser?> _lastKnownSession() async {
+    final row =
+        await ref.read(databaseProvider).readCache(_sessionKey, _sessionScope);
+    final data = row?.data;
+    if (data is! Map) return null;
+    try {
+      return SessionUser.fromJson(data);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// F0-09 — cold start.
   Future<void> restore() async {
     try {
-      final user = await _repo.me();
-      state = user.mustChangePassword
-          ? AuthMustChangePassword(user)
-          : AuthSignedIn(user);
+      await _adopt(await _repo.me());
+      return;
     } on ApiError catch (e) {
-      // A dropped connection on a cold start is not a signed-out user. Keeping
-      // the session and letting cached screens render is the whole point of
-      // offline-first; the next successful call will correct it.
+      // A dropped connection is not a signed-out user. Signing them out here
+      // would lock a fleet owner out of their own cached challans and
+      // compliance the moment they open the app in a dead zone — which is
+      // exactly when they need it.
+      //
+      // The cookie jar still holds the session; if it has actually expired,
+      // the first real request 401s, the refresh fails, and onSessionLost
+      // drops us to login properly.
+      if (e.isTransport) {
+        final cached = await _lastKnownSession();
+        if (cached != null) {
+          state = cached.mustChangePassword
+              ? AuthMustChangePassword(cached)
+              : AuthSignedIn(cached);
+          return;
+        }
+      }
       state = AuthSignedOut(
         notice: e.isTransport ? "Couldn't reach the server." : null,
       );
@@ -102,6 +136,7 @@ class AuthController extends Notifier<AuthState> {
   }
 
   Future<void> _adopt(SessionUser user) async {
+    await _persist(user);
     state = user.mustChangePassword
         ? AuthMustChangePassword(user)
         : AuthSignedIn(user);
@@ -153,13 +188,13 @@ class AuthController extends Notifier<AuthState> {
     final result = await _repo.switchTenant(tenantId);
     final db = ref.read(databaseProvider);
     await db.clearCache(user.activeTenantId);
-    state = AuthSignedIn(
-      user.copyWith(
-        activeTenantId: result.tenantId,
-        roleName: result.roleName,
-        permissions: result.permissions,
-      ),
+    final switched = user.copyWith(
+      activeTenantId: result.tenantId,
+      roleName: result.roleName,
+      permissions: result.permissions,
     );
+    await _persist(switched);
+    state = AuthSignedIn(switched);
   }
 
   Future<void> logout() async {
@@ -170,9 +205,11 @@ class AuthController extends Notifier<AuthState> {
 
   Future<void> _wipeLocal() async {
     final user = ref.read(sessionProvider);
+    final db = ref.read(databaseProvider);
     await ref.read(apiClientProvider).clearSession();
-    if (user != null) {
-      await ref.read(databaseProvider).clearCache(user.activeTenantId);
-    }
+    // Must include the persisted session, or the next cold start would
+    // rehydrate a user who deliberately logged out.
+    await db.evictCache(_sessionKey, _sessionScope);
+    if (user != null) await db.clearCache(user.activeTenantId);
   }
 }

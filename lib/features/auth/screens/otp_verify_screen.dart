@@ -220,9 +220,13 @@ class _OtpVerifyScreenState extends ConsumerState<OtpVerifyScreen> {
                 ),
               ),
             ),
-            Padding(
+            Container(
+              decoration: BoxDecoration(
+                color: c.bg,
+                border: Border(top: BorderSide(color: c.border)),
+              ),
               padding: const EdgeInsets.fromLTRB(
-                  Space.gutter, 0, Space.gutter, Space.s3),
+                  Space.gutter, Space.s3, Space.gutter, Space.s3),
               child: SizedBox(
                 width: double.infinity,
                 child: FilledButton(
