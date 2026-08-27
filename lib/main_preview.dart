@@ -11,6 +11,8 @@ import 'features/auth/screens/force_password_screen.dart';
 import 'features/auth/screens/login_screen.dart';
 import 'features/auth/screens/otp_verify_screen.dart';
 import 'features/auth/screens/splash_screen.dart';
+import 'features/auth/auth_controller.dart';
+import 'features/auth/session.dart';
 import 'features/challan/screens/challan_list_screen.dart';
 import 'features/challan/screens/challan_sync_screen.dart';
 import 'features/challan/screens/chassis_engine_screen.dart';
@@ -24,6 +26,9 @@ import 'features/documents/screens/document_list_screen.dart';
 import 'features/documents/screens/document_upload_screen.dart';
 import 'features/fleet/fleet_repository.dart';
 import 'features/home/home_controller.dart';
+import 'features/trips/screens/trip_detail_screen.dart';
+import 'features/trips/screens/trip_list_screen.dart';
+import 'features/trips/trip_controller.dart';
 import 'features/home/screens/home_screen.dart';
 
 /// A preview harness — **not** part of the shipped app.
@@ -387,6 +392,105 @@ Map<String, Object?> _homeBundle({
             ],
     };
 
+
+/// `GET /trips` page 1, shaped exactly as `listTripsEnriched` returns it: the
+/// four contact lookups are objects or null, and pnl is computed in the
+/// pipeline. Deliberately awkward — a trip at every rung, a nameless party, a
+/// settled trip, an overpaid one, an unknown status and a row with no id.
+Map<String, Object?> _tripPage() => {
+      'total': 9,
+      'page': 1,
+      'limit': 20,
+      'trips': [
+        {
+          'trip_id': 't-0184', 'trip_number': 'AWJ-2026-0184', 'status': 2,
+          'route': {'origin': 'Nagpur', 'destination': 'Raipur'},
+          'amount': 68000, 'truck_no': 'MH 12 AB 1234', 'lr': 'LR-88213',
+          'start_date': _iso(-4),
+          'party': {'party_id': 'p1', 'name': 'Sharma Transport Co.'},
+          'driver': {'driver_id': 'd1', 'name': 'Ravi Kumar'},
+          'ownership_mode': 'self',
+          'pnl': {'charges_to_bill': 4500, 'charges_not_to_bill': 0,
+                  'total_payments': 40000, 'balance': 32500},
+        },
+        {
+          'trip_id': 't-0183', 'trip_number': 'AWJ-2026-0183', 'status': 1,
+          'route': {'origin': 'Kolhapur', 'destination': 'Hyderabad'},
+          'amount': 112000, 'truck_no': 'MH 09 CD 5678',
+          'start_date': _iso(-2),
+          'party': {'party_id': 'p2', 'name': 'Mahalaxmi Steels'},
+          'driver': {'driver_id': 'd2', 'name': 'Imran Shaikh'},
+          // Decimal128 sums arrive as Strings.
+          'pnl': {'charges_to_bill': '0', 'charges_not_to_bill': '0',
+                  'total_payments': '0', 'balance': '112000.00'},
+        },
+        {
+          'trip_id': 't-0182', 'trip_number': 'AWJ-2026-0182', 'status': 3,
+          'route': {'origin': 'Bhilai', 'destination': 'Guwahati'},
+          'amount': 168000, 'truck_no': 'CG 04 EF 9012',
+          'start_date': _iso(-9),
+          'party': {'party_id': 'p3', 'name': 'Guwahati Traders'},
+          'supplier': {'supplier_id': 's1', 'name': 'Verma Carriers'},
+          'ownership_mode': 'supplier',
+          'pnl': {'charges_to_bill': 12000, 'charges_not_to_bill': 8000,
+                  'total_payments': 104000, 'balance': 68000},
+        },
+        {
+          'trip_id': 't-0181', 'trip_number': 'AWJ-2026-0181', 'status': 0,
+          'route': {'origin': 'Pune', 'destination': 'Surat'},
+          'amount': 54000, 'truck_no': 'MH 15 GH 3456',
+          'start_date': _iso(0),
+          // An id with no name — must read as missing, not as a blank line.
+          'party': {'party_id': 'p4', 'name': '   '},
+          'pnl': {'charges_to_bill': 0, 'charges_not_to_bill': 0,
+                  'total_payments': 0, 'balance': 54000},
+        },
+        {
+          'trip_id': 't-0179', 'trip_number': 'AWJ-2026-0179', 'status': 5,
+          'route': {'origin': 'Indore', 'destination': 'Nagpur'},
+          'amount': 47000, 'truck_no': 'MH 12 AB 1234',
+          'start_date': _iso(-21), 'end_date': _iso(-16),
+          'party': {'party_id': 'p1', 'name': 'Sharma Transport Co.'},
+          'invoice': true,
+          // Settled: a zero balance reads success, never amber.
+          'pnl': {'charges_to_bill': 0, 'charges_not_to_bill': 0,
+                  'total_payments': 47000, 'balance': 0},
+        },
+        {
+          'trip_id': 't-0178', 'trip_number': 'AWJ-2026-0178', 'status': 4,
+          'route': {'origin': 'Raipur', 'destination': 'Kolkata'},
+          'amount': 88000, 'truck_no': 'CG 07 PQ 4455',
+          'start_date': _iso(-13),
+          'party': {'party_id': 'p5', 'name': 'Eastern Freight Movers'},
+          // Overpaid — goes negative rather than clamping.
+          'pnl': {'charges_to_bill': 0, 'charges_not_to_bill': 0,
+                  'total_payments': 90000, 'balance': -2000},
+        },
+        {
+          // A status this build has never seen.
+          'trip_id': 't-0177', 'trip_number': 'AWJ-2026-0177', 'status': 47,
+          'route': {'origin': 'Jaipur', 'destination': 'Delhi'},
+          'amount': 39000, 'truck_no': 'RJ 14 XY 7788',
+          'start_date': _iso(-30),
+          'pnl': {'charges_to_bill': 0, 'charges_not_to_bill': 0,
+                  'total_payments': 0, 'balance': 39000},
+        },
+        {
+          // No trip_number — falls back to the id rather than rendering blank.
+          'trip_id': 't-0176', 'status': 5,
+          'route': {'origin': 'Ludhiana', 'destination': 'Mumbai'},
+          'amount': 126000, 'start_date': _iso(-45),
+          'pnl': {'charges_to_bill': 0, 'charges_not_to_bill': 0,
+                  'total_payments': 126000, 'balance': 0},
+        },
+        {
+          // No id at all — dropped.
+          'trip_number': 'GHOST', 'status': 0,
+          'route': {'origin': 'Nowhere', 'destination': 'Nowhere'},
+        },
+      ],
+    };
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -395,6 +499,7 @@ Future<void> main() async {
   await db.writeCache(FleetRepository.cacheKey, '_anon', _fixture);
   await db.writeCache(DocumentRepository.cacheKey, '_anon', _documents);
   await db.writeCache(HomeRepository.cacheKey, '_anon', _homeBundle());
+  await db.writeCache(TripRepository.cacheKey, '_anon', _tripPage());
 
   final api = await ApiClient.create(baseUrl: 'http://127.0.0.1:1/api');
 
@@ -403,6 +508,12 @@ Future<void> main() async {
       overrides: [
         databaseProvider.overrideWithValue(db),
         apiClientProvider.overrideWithValue(api),
+        // Signed out, so the real provider hands back an empty permission
+        // set and every gated control hides itself -- correct in the app,
+        // useless in a harness whose whole job is to show those controls.
+        permissionsProvider.overrideWithValue(
+          Permissions.fromJson(const {'*': ['*']}),
+        ),
       ],
       child: const PreviewApp(),
     ),
@@ -447,6 +558,17 @@ final _previewRouter = GoRouter(
     GoRoute(
       path: '/set-password',
       builder: (_, _) => const ForcePasswordScreen(),
+    ),
+
+    GoRoute(
+      path: '/trips',
+      builder: (_, _) => const TripListScreen(),
+      routes: [
+        GoRoute(
+          path: ':id',
+          builder: (_, s) => TripDetailScreen(id: s.pathParameters['id']!),
+        ),
+      ],
     ),
 
     GoRoute(path: '/home', builder: (_, _) => const HomeScreen()),
@@ -507,6 +629,9 @@ class _Index extends StatelessWidget {
   const _Index();
 
   static const _routes = [
+    ('Trips', 'List, filter, infinite scroll', '/trips'),
+    ('Trip detail', 'Timeline, money receipt, advance', '/trips/t-0184'),
+    ('Trip settled', 'Zero balance reads green, not amber', '/trips/t-0179'),
     ('Home', 'KPIs, money, receivables, activity', '/home'),
     ('Home — day one', 'New account: the checklist', '/home-new'),
     ('Home — a section down', 'Money failed, the rest must draw', '/home-partial'),

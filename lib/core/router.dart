@@ -18,6 +18,8 @@ import '../features/compliance/screens/expiring_soon_screen.dart';
 import '../features/compliance/screens/lorry_compliance_screen.dart';
 import '../features/compliance/screens/reminders_screen.dart';
 import '../features/home/screens/home_screen.dart';
+import '../features/trips/screens/trip_detail_screen.dart';
+import '../features/trips/screens/trip_list_screen.dart';
 import '../features/shell/app_shell.dart';
 import '../features/shell/phase_stubs.dart';
 
@@ -145,15 +147,14 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/trips',
-                builder: (_, _) => const PhaseStub(
-                  title: 'Trips',
-                  phase: 'In build',
-                  delivers:
-                      'Every trip with search and status filters, the full '
-                      'timeline from booking to POD, and its charges, '
-                      'payments and expenses — so you can answer any trip '
-                      'question from the roadside.',
-                ),
+                builder: (_, _) => const TripListScreen(),
+                routes: [
+                  GoRoute(
+                    path: ':id',
+                    builder: (_, s) =>
+                        TripDetailScreen(id: s.pathParameters['id']!),
+                  ),
+                ],
               ),
             ],
           ),

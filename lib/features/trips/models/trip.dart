@@ -1,0 +1,273 @@
+import '../../../core/money/money.dart';
+
+/// Phase 4 — Trips. Boards 11, 12 and 13.
+///
+/// `status` is an integer 0–5 on the wire, not a string. The ladder is
+/// strictly forward and exactly one step at a time; `PATCH /trips/:id/status`
+/// enforces it server-side and there is no backward path through the
+/// controller. That is why the timeline on board 12 is read-only.
+enum TripStatus {
+  loading(0, 'Loading', 'Loading'),
+  loaded(1, 'Loaded', 'Loaded'),
+  inTransit(2, 'In-Transit', 'In-\nTransit'),
+  unloading(3, 'Unloading', 'Un-\nloading'),
+  unloaded(4, 'Unloaded', 'Un-\nloaded'),
+  podReceived(5, 'POD Received', 'POD');
+
+  const TripStatus(this.wire, this.label, this.pipLabel);
+
+  final int wire;
+  final String label;
+
+  /// The timeline caption. Broken by hand rather than by the layout: a 44dp
+  /// column splits "Unloading" into "Unloadin / g", which reads as a bug.
+  final String pipLabel;
+
+  /// Anything before the truck has unloaded. Matches the server's
+  /// ACTIVE_STATUSES, which backs its "one truck, one active trip" index.
+  bool get isActive => wire <= TripStatus.unloading.wire;
+
+  bool get isComplete => this == TripStatus.podReceived;
+
+  /// The single legal next step, or null at the end of the ladder.
+  TripStatus? get next =>
+      isComplete ? null : TripStatus.values[wire + 1];
+
+  /// What the button at the bottom of board 12 should say.
+  String get advanceLabel => switch (this) {
+        TripStatus.loading => 'Mark loaded',
+        TripStatus.loaded => 'Start transit',
+        TripStatus.inTransit => 'Mark unloading',
+        TripStatus.unloading => 'Mark unloaded',
+        TripStatus.unloaded => 'POD received',
+        TripStatus.podReceived => 'Done',
+      };
+
+  static TripStatus from(Object? raw) {
+    final n = raw is num ? raw.toInt() : int.tryParse('$raw');
+    if (n == null || n < 0 || n >= TripStatus.values.length) {
+      // An unknown code is not a crash and not silently "Loading" — it is
+      // held at the start of the ladder so nothing is ever shown as further
+      // along than it really is.
+      return TripStatus.loading;
+    }
+    return TripStatus.values[n];
+  }
+}
+
+/// A named party on a trip — customer, supplier, driver. All four lookups in
+/// `listTripsEnriched` return `null` rather than an empty object when the row
+/// is missing, so every one of these is nullable at the call site.
+class TripContact {
+  const TripContact({required this.id, required this.name, this.phone});
+
+  final String id;
+  final String name;
+  final String? phone;
+
+  static TripContact? fromJson(Object? j) {
+    if (j is! Map) return null;
+    final name = j['name']?.toString().trim() ?? '';
+    if (name.isEmpty) return null;
+    return TripContact(
+      id: (j['party_id'] ?? j['driver_id'] ?? j['supplier_id'] ?? '').toString(),
+      name: name,
+      phone: (j['phone'] ?? j['contact_number'])?.toString(),
+    );
+  }
+}
+
+/// The rolled-up money on a trip, as the list aggregation computes it.
+class TripPnl {
+  const TripPnl({
+    required this.chargesToBill,
+    required this.chargesNotToBill,
+    required this.payments,
+    required this.balance,
+  });
+
+  final Money chargesToBill;
+  final Money chargesNotToBill;
+  final Money payments;
+
+  /// freight + billable charges − payments − non-billable charges.
+  final Money balance;
+
+  static const zero = TripPnl(
+    chargesToBill: Money.zero,
+    chargesNotToBill: Money.zero,
+    payments: Money.zero,
+    balance: Money.zero,
+  );
+
+  factory TripPnl.fromJson(Object? j) {
+    if (j is! Map) return zero;
+    return TripPnl(
+      chargesToBill: Money.from(j['charges_to_bill']),
+      chargesNotToBill: Money.from(j['charges_not_to_bill']),
+      payments: Money.from(j['total_payments']),
+      balance: Money.from(j['balance']),
+    );
+  }
+}
+
+class Trip {
+  const Trip({
+    required this.id,
+    required this.number,
+    required this.status,
+    required this.origin,
+    required this.destination,
+    required this.freight,
+    required this.pnl,
+    this.lr,
+    this.truckNo,
+    this.party,
+    this.driver,
+    this.supplier,
+    this.startDate,
+    this.endDate,
+    this.ownershipMode,
+    this.invoiced = false,
+  });
+
+  final String id;
+
+  /// Human-facing reference. Falls back to the id when the server has not
+  /// assigned one — a blank chip on a list card reads as a broken row.
+  final String number;
+
+  final TripStatus status;
+  final String origin;
+  final String destination;
+
+  /// `Trip.amount` — the freight, in **rupees**. There is a separate
+  /// `amount_paise` column on the model that this endpoint does not use.
+  final Money freight;
+
+  final TripPnl pnl;
+  final String? lr;
+  final String? truckNo;
+  final TripContact? party;
+  final TripContact? driver;
+  final TripContact? supplier;
+  final DateTime? startDate;
+  final DateTime? endDate;
+
+  /// 'self' or 'supplier'. A hired lorry is worth showing on the card.
+  final String? ownershipMode;
+
+  final bool invoiced;
+
+  bool get isHired => ownershipMode == 'supplier';
+  bool get isActive => status.isActive;
+
+  /// "Nagpur → Raipur"
+  String get route => [origin, destination].where((s) => s.isNotEmpty).join('  →  ');
+
+  /// Money still out there. Amber whenever non-zero, per board 11 — it is not
+  /// an error, but it is not settled either.
+  bool get hasBalance => pnl.balance.paise != 0;
+
+  static String _str(Object? v) => v?.toString().trim() ?? '';
+
+  static DateTime? _date(Object? v) {
+    final s = v?.toString();
+    return (s == null || s.isEmpty) ? null : DateTime.tryParse(s);
+  }
+
+  factory Trip.fromJson(Map<dynamic, dynamic> j) {
+    final route = j['route'];
+    final r = route is Map ? route : const {};
+    final id = _str(j['trip_id']).isNotEmpty ? _str(j['trip_id']) : _str(j['_id']);
+    final number = _str(j['trip_number']);
+
+    return Trip(
+      id: id,
+      number: number.isNotEmpty ? number : id,
+      status: TripStatus.from(j['status']),
+      origin: _str(r['origin']),
+      destination: _str(r['destination']),
+      freight: Money.from(j['amount']),
+      pnl: TripPnl.fromJson(j['pnl']),
+      lr: _str(j['lr']).isEmpty ? null : _str(j['lr']),
+      truckNo: _str(j['truck_no']).isEmpty ? null : _str(j['truck_no']),
+      party: TripContact.fromJson(j['party']),
+      driver: TripContact.fromJson(j['driver']),
+      supplier: TripContact.fromJson(j['supplier']),
+      startDate: _date(j['start_date']),
+      endDate: _date(j['end_date']),
+      ownershipMode: _str(j['ownership_mode']).isEmpty
+          ? null
+          : _str(j['ownership_mode']),
+      invoiced: j['invoice'] == true,
+    );
+  }
+}
+
+/// One page of `GET /trips`, which answers
+/// `{ trips, total, page, limit }` inside the usual `data` envelope.
+class TripPage {
+  const TripPage({
+    required this.trips,
+    required this.total,
+    required this.page,
+    required this.limit,
+  });
+
+  final List<Trip> trips;
+  final int total;
+  final int page;
+  final int limit;
+
+  static const empty = TripPage(trips: [], total: 0, page: 1, limit: 20);
+
+  /// Whether another page exists. Derived from how many rows have been seen
+  /// rather than from `page * limit`, so a short page ends the scroll even if
+  /// the server's total disagrees.
+  bool hasMoreAfter(int seen) => seen < total && trips.isNotEmpty;
+
+  static int _int(Object? v, int fallback) =>
+      v is num ? v.toInt() : (int.tryParse('$v') ?? fallback);
+
+  factory TripPage.fromJson(Object? data) {
+    if (data is! Map) return empty;
+    final raw = data['trips'];
+    return TripPage(
+      trips: [
+        if (raw is List)
+          for (final t in raw)
+            if (t is Map) Trip.fromJson(t),
+      ].where((t) => t.id.isNotEmpty).toList(),
+      total: _int(data['total'], 0),
+      page: _int(data['page'], 1),
+      limit: _int(data['limit'], 20),
+    );
+  }
+}
+
+/// What the chip row on board 11 offers.
+///
+/// The server takes `status` as either a keyword — `active`, `completed` — or
+/// a bare rung number, so each of these maps to exactly one query value and
+/// no filtering happens on the client.
+enum TripFilter {
+  active('active', 'Active', null),
+  loading('0', 'Loading', TripStatus.loading),
+  loaded('1', 'Loaded', TripStatus.loaded),
+  inTransit('2', 'In-Transit', TripStatus.inTransit),
+  unloading('3', 'Unloading', TripStatus.unloading),
+  unloaded('4', 'Unloaded', TripStatus.unloaded),
+  completed('completed', 'Completed', TripStatus.podReceived),
+  all(null, 'All', null);
+
+  const TripFilter(this.wire, this.label, this.rung);
+
+  /// The `status` query value, or null to omit the parameter entirely.
+  final String? wire;
+  final String label;
+
+  /// The rung this chip stands for, where it stands for exactly one. Drives
+  /// the chip's colour so the row reads as the same ramp as the badges.
+  final TripStatus? rung;
+}
