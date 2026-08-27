@@ -1,17 +1,100 @@
-# awajahi
+# Awajahi — Android
 
-Awajahi — fleet operations for Indian transporters
+Fleet operations for Indian transporters. Flutter, offline-first, against the
+existing Node/Express/MongoDB backend at `api.awajahi.com`.
 
-## Getting Started
+Current build: **0.5.1** · roughly 60% of the planned feature set.
 
-This project is a starting point for a Flutter application.
+## Running it
 
-A few resources to get you started if this is your first Flutter project:
+```bash
+flutter pub get
+flutter run                                  # production API
+flutter run --dart-define=AWAJAHI_API=http://10.0.2.2:3001/api   # local backend
+flutter run -t lib/main_preview.dart         # no login, seeded fixtures
+```
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+`10.0.2.2` is the Android emulator's route to the host machine.
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+### The preview harness
+
+`lib/main_preview.dart` renders the real screens against a seeded cache with
+**the API pointed at a dead port on purpose**, so every fetch fails as a
+genuine transport error rather than a mocked flag. That is what caught the
+unhandled `DioException` in `ApiClient._send`, and it has found a defect in
+every feature since. Use it.
+
+Note its one blind spot: a build with no `INTERNET` permission looks identical
+to the dead port. Test real connectivity against a real server.
+
+## Building a release
+
+```bash
+flutter build apk --release --split-per-abi
+```
+
+Signing comes from `android/key.properties` and `android/upload-keystore.jks`.
+Both are gitignored and exist on one machine only. **If that keystore is lost
+the app can never be updated on the Play Store under the same listing.** Back
+it up.
+
+Release APKs are attached to the GitHub release for each tag, not committed.
+
+## Layout
+
+```
+lib/
+  core/          the parts every feature leans on
+    db/          Drift cache + outbox tables
+    error/       ApiError — one type for five server envelope shapes
+    money/       Money — integer paise, the only money type
+    net/         ApiClient, cookie jar, multipart, authenticated download
+    outbox/      queued writes with idempotency keys, serial drain
+    theme/       design tokens, dark-first
+    time/        IST helpers; never toIso8601String() for a date field
+  features/
+    auth/  home/  challan/  compliance/  documents/  fleet/  shell/
+```
+
+## Things that will bite you
+
+Learned the hard way; each is commented at the site.
+
+- **Auth is cookie-only.** No token appears in any response body. `refresh`,
+  `logout` and `switchTenant` all read the refresh cookie directly.
+- **Five different error envelope shapes.** Decoded by inspecting the value,
+  never by trusting the key name.
+- **Money is mixed.** Decimal128 serialises to a `String` for Invoice fields
+  and `Expense.amount`; a plain number for `Trip.amount` and
+  `PartyPayment.amount`. Dashboard figures are in **rupees**, not paise.
+  `Money.from` handles all of it — never `double.parse` at a call site.
+- **`money_in` on the server double-counts freight** already paid for. The app
+  reads `cash_in`. The app and the web dashboard will disagree; the app is
+  right.
+- **`documents_expiring_30d` is not a document count.** It counts lorries over
+  three of six expiry fields, and `trucks_expiring_30d` counts the other
+  three, so they cannot be added. Compliance data is read locally instead.
+- **`pending_payable` is wrong** — it sums payments already made, so it grows
+  as you pay a supplier down. Not shown anywhere.
+- **Outfit and Inter are variable fonts** whose default instance is Thin(100).
+  `TextStyle` must set `fontVariations` as well as `fontWeight`.
+- **`CrossAxisAlignment.stretch` inside a ListView** resolves to infinite
+  height. Debug throws; release silently aborts the sliver's layout pass and
+  every widget below it vanishes.
+- **A `Container` with `alignment:` inside a `Wrap`** expands to the full row,
+  because Wrap hands children a bounded maxWidth. Use a min-sized `Row`.
+
+## Tests
+
+```bash
+flutter test
+```
+
+181 tests. Decode tests pin the wire contract; widget tests pin rendered
+geometry for the two layout traps above, which no decode test would catch.
+
+## Backend
+
+Separate repo. Mobile-driven changes so far: pagination made opt-in (BE-03),
+a transactional challan-to-expense endpoint (BE-04), four live security fixes,
+and `cash_in` on money-overview.
