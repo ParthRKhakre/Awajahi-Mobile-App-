@@ -3,6 +3,27 @@
 Versions are `major.minor.patch+build`. The build number is what Android uses
 to decide an upgrade, so it only ever increases.
 
+## Phase 5 — Capture
+
+The **+** sheet, add-expense with a camera-first flow, and record-payment.
+Everything queues through the outbox, which has had the presign path since
+Phase 0 and had been waiting for a caller: it presigns, PUTs to S3, persists
+the returned `s3_key` and only then sends the JSON, so a retry after the
+upload succeeded re-sends the row without re-uploading the photo.
+
+Not blocked by BE-01 after all. The presign flow rides the same cookie
+session that document upload already proved works; nothing here needs a
+mobile token path.
+
+`POST /expenses` is Zod-validated with a `.refine` on top: a trip expense
+must name a trip, a truck expense a truck, a driver advance a driver. The
+form knows those rules rather than discovering them, and only the linkage a
+category actually demands is sent -- the others are absent, not null.
+
+The camera opens first because the bill is what gets lost; the amount is
+still in your head five minutes later. Skip is prominent, because forcing a
+photo to log a ₹300 toll makes people stop logging ₹300 tolls.
+
 ## Phase 4 — Trips
 
 Trip list with search, status filters and infinite scroll; detail with the

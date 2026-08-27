@@ -17,6 +17,8 @@ import '../features/documents/screens/document_upload_screen.dart';
 import '../features/compliance/screens/expiring_soon_screen.dart';
 import '../features/compliance/screens/lorry_compliance_screen.dart';
 import '../features/compliance/screens/reminders_screen.dart';
+import '../features/capture/screens/add_expense_screen.dart';
+import '../features/capture/screens/record_payment_screen.dart';
 import '../features/home/screens/home_screen.dart';
 import '../features/trips/screens/trip_create_screen.dart';
 import '../features/trips/screens/trip_detail_screen.dart';
@@ -78,6 +80,17 @@ final routerProvider = Provider<GoRouter>((ref) {
       //
       // Compliance Reads the same fleet cache as
       // Challans, so it opens instantly and works offline from first launch.
+      // Capture. These sit outside the tab shell so the sheet's targets open
+      // full-screen over whatever tab the FAB was tapped from.
+      GoRoute(
+        path: '/capture/expense',
+        builder: (_, _) => const AddExpenseScreen(),
+      ),
+      GoRoute(
+        path: '/capture/payment',
+        builder: (_, _) => const RecordPaymentScreen(),
+      ),
+
       GoRoute(
         path: '/documents',
         builder: (_, _) => const DocumentListScreen(),

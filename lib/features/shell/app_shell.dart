@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
+
+import '../capture/screens/capture_sheet.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_theme.dart';
-import '../../core/theme/tokens.dart';
 import '../auth/auth_controller.dart';
 import '../auth/session.dart';
 
@@ -169,139 +170,6 @@ class _Tab extends StatelessWidget {
   }
 }
 
-/// Board 16 — the reason the app exists.
-///
-/// Four targets, ordered by daily frequency rather than module hierarchy: an
-/// owner logs several diesel bills a day and creates a trip perhaps twice.
-Future<void> showCaptureSheet(BuildContext context) {
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    builder: (ctx) {
-      final c = ctx.colors;
-      final t = ctx.text;
-
-      Widget item({
-        required IconData icon,
-        required Color fg,
-        required Color bg,
-        required String title,
-        required String subtitle,
-        required bool primary,
-        required VoidCallback onTap,
-      }) {
-        return Padding(
-          padding: const EdgeInsets.only(bottom: Space.s2 + 2),
-          child: Material(
-            color: c.bg,
-            borderRadius: Radii.cardBorder,
-            child: InkWell(
-              onTap: onTap,
-              borderRadius: Radii.cardBorder,
-              child: Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  borderRadius: Radii.cardBorder,
-                  border: Border.all(
-                    color: primary
-                        ? c.primary.withValues(alpha: 0.28)
-                        : c.border,
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: bg,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Icon(icon, color: fg, size: 24),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(title, style: t.bodyStrong.copyWith(color: c.text)),
-                          const SizedBox(height: 2),
-                          Text(subtitle,
-                              style: t.caption.copyWith(color: c.textMuted)),
-                        ],
-                      ),
-                    ),
-                    Icon(Icons.chevron_right, size: 18, color: c.textDim),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        );
-      }
-
-      void soon(String what) {
-        Navigator.of(ctx).pop();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('$what is not wired up yet.')),
-        );
-      }
-
-      return Padding(
-        padding: EdgeInsets.fromLTRB(
-          Space.gutter,
-          0,
-          Space.gutter,
-          MediaQuery.of(ctx).viewPadding.bottom + Space.s5,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(bottom: Space.s4),
-              child: Text('What happened?',
-                  style: t.titleM.copyWith(color: c.text)),
-            ),
-            item(
-              icon: Icons.receipt_long_outlined,
-              fg: c.onPrimary,
-              bg: c.primary,
-              title: 'Add expense',
-              subtitle: 'Diesel, toll, repair, driver advance',
-              primary: true,
-              onTap: () => soon('Add expense'),
-            ),
-            item(
-              icon: Icons.payments_outlined,
-              fg: c.success,
-              bg: c.tint(c.success),
-              title: 'Record payment',
-              subtitle: 'Money received from a party',
-              primary: false,
-              onTap: () => soon('Record payment'),
-            ),
-            item(
-              icon: Icons.photo_camera_outlined,
-              fg: c.info,
-              bg: c.tint(c.info),
-              title: 'Snap a document',
-              subtitle: 'POD, RC, insurance, permit',
-              primary: false,
-              onTap: () => soon('Document capture'),
-            ),
-            item(
-              icon: Icons.route_outlined,
-              fg: c.secondary,
-              bg: c.tint(c.secondary),
-              title: 'New trip',
-              subtitle: 'Three steps, not six',
-              primary: false,
-              onTap: () => soon('New trip'),
-            ),
-          ],
-        ),
-      );
-    },
-  );
-}
+/// Board 16. The real sheet lives with the capture feature; this keeps the
+/// shell's FAB pointing at one place.
+Future<void> showCaptureSheet(BuildContext context) => CaptureSheet.show(context);

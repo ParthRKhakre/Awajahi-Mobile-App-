@@ -1,0 +1,861 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_image_compress/flutter_image_compress.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
+
+import '../../../core/money/money.dart';
+import '../../../core/providers.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/tokens.dart';
+import '../../compliance/compliance_controller.dart';
+import '../../trips/trip_controller.dart';
+import '../capture_controller.dart';
+import '../models/expense_draft.dart';
+
+/// Boards 17, 18 and 19 — F5-01 … F5-04.
+///
+/// The camera opens first because the bill is the thing that gets lost: the
+/// amount is still in your head five minutes later, the paper is not. Skip is
+/// a real and prominent option, because forcing a photo to log a ₹300 toll
+/// would make people stop logging ₹300 tolls.
+class AddExpenseScreen extends ConsumerStatefulWidget {
+  const AddExpenseScreen({super.key, this.skipCamera = false});
+
+  /// The harness opens straight on the form; the app always starts at the
+  /// camera step.
+  final bool skipCamera;
+
+  @override
+  ConsumerState<AddExpenseScreen> createState() => _AddExpenseScreenState();
+}
+
+class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
+  late bool _onForm = widget.skipCamera;
+  ExpenseDraft _draft = const ExpenseDraft();
+  bool _saving = false;
+
+  final _amount = TextEditingController();
+  final _notes = TextEditingController();
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    _notes.dispose();
+    super.dispose();
+  }
+
+  void _set(ExpenseDraft d) => setState(() => _draft = d);
+
+  Future<void> _shoot(ImageSource source) async {
+    final shot = await ImagePicker().pickImage(
+      source: source,
+      imageQuality: 85,
+      maxWidth: 2000,
+    );
+    if (shot == null) return;
+
+    // Compressed into app storage before it is queued. A receipt sitting in
+    // the outbox for a day should not be a 6 MB original.
+    var file = File(shot.path);
+    try {
+      final dir = await getTemporaryDirectory();
+      final out =
+          '${dir.path}/receipt_${DateTime.now().millisecondsSinceEpoch}.jpg';
+      final result = await FlutterImageCompress.compressAndGetFile(
+        file.absolute.path,
+        out,
+        quality: 75,
+        minWidth: 1600,
+        minHeight: 1600,
+      );
+      if (result != null) file = File(result.path);
+    } catch (_) {
+      // Compression is an optimisation, not a requirement. The original still
+      // uploads fine.
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _draft = _draft.copyWith(
+        receiptPath: file.path,
+        receiptMime: 'image/jpeg',
+      );
+      _onForm = true;
+    });
+  }
+
+  Future<void> _save({required bool another}) async {
+    if (!_draft.canSubmit || _saving) return;
+    setState(() => _saving = true);
+
+    final online = ref.read(isOnlineProvider);
+    final err = await ref.read(captureControllerProvider).logExpense(_draft);
+    if (!mounted) return;
+
+    if (err != null) {
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(err.message)));
+      return;
+    }
+
+    HapticFeedback.mediumImpact();
+    if (another) {
+      // Expenses arrive in batches — a fuel stop is usually diesel and a toll
+      // within a minute of each other. Keep the category and the linkage,
+      // clear only what changes.
+      setState(() {
+        _saving = false;
+        _onForm = false;
+        _amount.clear();
+        _notes.clear();
+        _draft = _draft.copyWith(
+          amount: Money.zero,
+          notes: '',
+          clearSubCategory: true,
+          clearReceipt: true,
+        );
+      });
+      return;
+    }
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isDismissible: false,
+      enableDrag: false,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _SavedSheet(draft: _draft, online: online),
+    );
+    if (mounted) context.pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Scaffold(
+      backgroundColor: _onForm ? c.bg : Colors.black,
+      appBar: AppBar(
+        backgroundColor: _onForm ? c.bg : Colors.black,
+        leading: IconButton(
+          icon: const Icon(Icons.close),
+          onPressed: () => context.pop(),
+        ),
+        title: Text(_onForm ? 'Add expense' : 'Snap the bill'),
+      ),
+      body: _onForm ? _form(c) : _camera(c),
+      bottomNavigationBar: _onForm ? _bottomBar(c) : null,
+    );
+  }
+
+  // ── Board 17 ─────────────────────────────────────────────────────────
+  Widget _camera(AppColors c) {
+    final t = context.text;
+    return Column(
+      children: [
+        Expanded(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(Space.s6),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.receipt_long_outlined, size: 46, color: c.textDim),
+                  const SizedBox(height: Space.s4),
+                  Text('Photograph the bill',
+                      style: t.titleM.copyWith(color: Colors.white)),
+                  const SizedBox(height: Space.s2),
+                  Text(
+                    'The amount is still in your head in five minutes. '
+                    'The paper is not.',
+                    textAlign: TextAlign.center,
+                    style: t.body.copyWith(color: c.textMuted, height: 1.5),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+              Space.gutter, 0, Space.gutter, Space.s6),
+          child: Column(
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  _RoundButton(
+                    icon: Icons.image_outlined,
+                    size: 52,
+                    onTap: () => _shoot(ImageSource.gallery),
+                  ),
+                  // 72dp, dead centre in the thumb arc.
+                  _RoundButton(
+                    icon: Icons.photo_camera,
+                    size: 72,
+                    filled: true,
+                    onTap: () => _shoot(ImageSource.camera),
+                  ),
+                  const SizedBox(width: 52),
+                ],
+              ),
+              const SizedBox(height: Space.s5),
+              TextButton(
+                onPressed: () => setState(() => _onForm = true),
+                child: Text('Skip — no bill',
+                    style: t.bodyStrong.copyWith(color: c.primary)),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ── Board 18 ─────────────────────────────────────────────────────────
+  Widget _form(AppColors c) {
+    final t = context.text;
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(
+          Space.gutter, Space.s3, Space.gutter, Space.s8),
+      children: [
+        // The one field that must be right, so it is the biggest thing on the
+        // screen and it takes focus, which brings the numeric pad straight up.
+        TextField(
+          controller: _amount,
+          autofocus: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          style: t.display.copyWith(fontSize: 40).tnum,
+          decoration: InputDecoration(
+            prefixText: '₹ ',
+            prefixStyle: t.display.copyWith(fontSize: 40, color: c.textDim),
+            hintText: '0',
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            filled: false,
+            contentPadding: EdgeInsets.zero,
+          ),
+          onChanged: (v) =>
+              _set(_draft.copyWith(amount: Money.tryParse(v) ?? Money.zero)),
+        ),
+        Divider(height: Space.s5, color: c.border),
+
+        _Label('What was it for?'),
+        _Chips(
+          options: [
+            for (final cat in ExpenseCategory.values) (cat.label, cat)
+          ],
+          selected: _draft.category,
+          onSelect: (cat) => _set(_draft.copyWith(
+            category: cat,
+            clearSubCategory: true,
+            clearLink: true,
+            inferredTripFromLorry: false,
+          )),
+        ),
+        const SizedBox(height: Space.s4),
+        _SubCategoryField(
+          draft: _draft,
+          onPicked: (s) => _set(_draft.copyWith(subCategory: s)),
+        ),
+
+        if (_draft.category.needsLink) ...[
+          const SizedBox(height: Space.s5),
+          _Label('Attach to which ${_draft.category.linkLabel}?'),
+          _LinkPicker(
+            draft: _draft,
+            onPicked: (id, label, inferred) => _set(_draft.copyWith(
+              linkId: id,
+              linkLabel: label,
+              inferredTripFromLorry: inferred,
+            )),
+          ),
+        ],
+
+        const SizedBox(height: Space.s5),
+        _Label('Paid by'),
+        _Chips(
+          options: [for (final m in PaymentMode.values) (m.label, m)],
+          selected: _draft.mode,
+          onSelect: (m) => _set(_draft.copyWith(mode: m)),
+        ),
+
+        const SizedBox(height: Space.s5),
+        Row(children: [
+          Expanded(child: _Label('Note', optional: true)),
+          if (_draft.hasReceipt)
+            Row(children: [
+              Icon(Icons.attach_file, size: 14, color: c.success),
+              const SizedBox(width: 4),
+              Text('Bill attached',
+                  style: t.caption.copyWith(color: c.success)),
+              const SizedBox(width: 8),
+              GestureDetector(
+                onTap: () => _set(_draft.copyWith(clearReceipt: true)),
+                child: Text('Remove',
+                    style: t.caption.copyWith(color: c.textDim)),
+              ),
+            ]),
+        ]),
+        TextField(
+          controller: _notes,
+          decoration: const InputDecoration(hintText: 'Anything worth noting'),
+          onChanged: (v) => _set(_draft.copyWith(notes: v)),
+        ),
+      ],
+    );
+  }
+
+  Widget _bottomBar(AppColors c) {
+    final t = context.text;
+    final blocker = _draft.blocker;
+
+    return SafeArea(
+      child: Container(
+        decoration: BoxDecoration(
+          color: c.bg,
+          border: Border(top: BorderSide(color: c.border)),
+        ),
+        padding: const EdgeInsets.fromLTRB(
+            Space.gutter, Space.s3, Space.gutter, Space.s3),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (blocker != null) ...[
+              Text(blocker, style: t.caption.copyWith(color: c.textDim)),
+              const SizedBox(height: 8),
+            ],
+            Row(children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: _draft.canSubmit && !_saving
+                      ? () => _save(another: true)
+                      : null,
+                  child: const Text('Save & add another'),
+                ),
+              ),
+              const SizedBox(width: Space.s3),
+              Expanded(
+                child: FilledButton(
+                  onPressed: _draft.canSubmit && !_saving
+                      ? () => _save(another: false)
+                      : null,
+                  child: _saving
+                      ? SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: c.onPrimary),
+                        )
+                      : Text('Save',
+                          style: t.bodyStrong.copyWith(color: c.onPrimary)),
+                ),
+              ),
+            ]),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ── Board 19 ───────────────────────────────────────────────────────────
+
+/// Says "Saved", not "Failed".
+///
+/// Being offline is the expected condition here and the write is genuinely
+/// durable: the row is in the local outbox with an idempotency key and the
+/// photo is in app storage. "Not sent yet" is amber, not red — it resolves
+/// itself, and red would ask the user to do something there is nothing to do
+/// about.
+///
+/// It deliberately never claims "Sent". At this moment the row has been
+/// *queued*; the outbox drains after. And `isOnline` reports whether the
+/// phone has a connection, not whether the server answered — against an
+/// unreachable server it is true and the send has still not happened.
+class _SavedSheet extends StatelessWidget {
+  const _SavedSheet({required this.draft, required this.online});
+
+  final ExpenseDraft draft;
+  final bool online;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = context.text;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: c.surface3,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      padding: const EdgeInsets.fromLTRB(
+          Space.gutter, Space.s5, Space.gutter, Space.s5),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: c.tint(c.success),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(Icons.check, size: 22, color: c.success),
+              ),
+              const SizedBox(width: Space.s3),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Saved', style: t.titleM),
+                    Text(draft.outboxLabel,
+                        style: t.caption.copyWith(color: c.textMuted).tnum),
+                  ],
+                ),
+              ),
+            ]),
+            const SizedBox(height: Space.s4),
+            Container(
+              padding: const EdgeInsets.all(Space.s3 + 1),
+              decoration: BoxDecoration(
+                color: online ? c.tint(c.success) : c.tint(c.warning),
+                borderRadius: Radii.controlBorder,
+              ),
+              child: Row(children: [
+                Icon(online ? Icons.cloud_done_outlined : Icons.schedule,
+                    size: 17, color: online ? c.success : c.warning),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Text(
+                    online
+                        ? 'Sending now. It is saved on this phone either way.'
+                        : 'Not sent yet — it will go when you have signal. '
+                            'It is saved on this phone.',
+                    style: t.caption.copyWith(
+                        color: online ? c.success : c.warning, height: 1.5),
+                  ),
+                ),
+              ]),
+            ),
+            const SizedBox(height: Space.s5),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: Text('Done',
+                    style: t.bodyStrong.copyWith(color: c.onPrimary)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ── bits ───────────────────────────────────────────────────────────────
+
+class _RoundButton extends StatelessWidget {
+  const _RoundButton({
+    required this.icon,
+    required this.size,
+    required this.onTap,
+    this.filled = false,
+  });
+
+  final IconData icon;
+  final double size;
+  final VoidCallback onTap;
+  final bool filled;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: filled ? Colors.white : Colors.white24,
+          shape: BoxShape.circle,
+        ),
+        child: Icon(icon,
+            size: size * 0.4, color: filled ? c.bg : Colors.white),
+      ),
+    );
+  }
+}
+
+class _Label extends StatelessWidget {
+  const _Label(this.text, {this.optional = false});
+
+  final String text;
+  final bool optional;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = context.text;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 9),
+      child: Row(children: [
+        Text(text, style: t.label.copyWith(color: c.textMuted)),
+        if (optional) ...[
+          const SizedBox(width: 6),
+          Text('optional', style: t.caption.copyWith(color: c.textDim)),
+        ],
+      ]),
+    );
+  }
+}
+
+/// Chips rather than a dropdown: at four options a picker has not earned its
+/// extra tap.
+class _Chips<T> extends StatelessWidget {
+  const _Chips({
+    required this.options,
+    required this.selected,
+    required this.onSelect,
+  });
+
+  final List<(String, T)> options;
+  final T selected;
+  final ValueChanged<T> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = context.text;
+    return Wrap(
+      spacing: Space.s2,
+      runSpacing: Space.s2,
+      children: [
+        for (final (label, value) in options)
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => onSelect(value),
+            child: Container(
+              height: 36,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              decoration: BoxDecoration(
+                color: value == selected ? c.tint(c.primary) : Colors.transparent,
+                borderRadius: Radii.pillBorder,
+                border: Border.all(
+                  color: value == selected
+                      ? c.primary.withValues(alpha: 0.45)
+                      : c.border,
+                ),
+              ),
+              // A min-sized Row, not `alignment:` — Wrap hands its children a
+              // bounded maxWidth and an aligned Container fills it.
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    label,
+                    style: t.label.copyWith(
+                      color: value == selected ? c.primary : c.textMuted,
+                      fontWeight: value == selected
+                          ? FontWeight.w600
+                          : FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _SubCategoryField extends StatelessWidget {
+  const _SubCategoryField({required this.draft, required this.onPicked});
+
+  final ExpenseDraft draft;
+  final ValueChanged<String> onPicked;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = context.text;
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () async {
+        final picked = await showModalBottomSheet<String>(
+          context: context,
+          isScrollControlled: true,
+          backgroundColor: Colors.transparent,
+          builder: (_) => _SubCategorySheet(category: draft.category),
+        );
+        if (picked != null) onPicked(picked);
+      },
+      child: Container(
+        height: 52,
+        padding: const EdgeInsets.symmetric(horizontal: Space.s4),
+        decoration: BoxDecoration(
+          color: c.surface1,
+          borderRadius: Radii.controlBorder,
+          border: Border.all(color: c.border),
+        ),
+        child: Row(children: [
+          Expanded(
+            child: Text(
+              draft.subCategory ?? 'Choose',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: t.body.copyWith(
+                  color: draft.subCategory == null ? c.textDim : c.text),
+            ),
+          ),
+          Icon(Icons.expand_more, size: 20, color: c.textDim),
+        ]),
+      ),
+    );
+  }
+}
+
+class _SubCategorySheet extends StatelessWidget {
+  const _SubCategorySheet({required this.category});
+
+  final ExpenseCategory category;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = context.text;
+    final rows = category.subCategories;
+
+    return Container(
+      height: MediaQuery.sizeOf(context).height * 0.6,
+      decoration: BoxDecoration(
+        color: c.surface3,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      padding:
+          const EdgeInsets.fromLTRB(Space.gutter, Space.s4, Space.gutter, 0),
+      child: Column(children: [
+        Row(children: [
+          Text('What was it for?', style: t.titleM),
+          const Spacer(),
+          IconButton(
+            icon: Icon(Icons.close, size: 20, color: c.textMuted),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+        ]),
+        const SizedBox(height: Space.s2),
+        Expanded(
+          child: ListView.separated(
+            itemCount: rows.length,
+            separatorBuilder: (_, _) => Divider(height: 1, color: c.border),
+            itemBuilder: (context, i) => InkWell(
+              onTap: () => Navigator.of(context).pop(rows[i]),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: Space.s3 + 2),
+                child: Text(rows[i], style: t.body.copyWith(color: c.text)),
+              ),
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+/// Picks the trip, lorry or driver the expense hangs off.
+///
+/// Choosing a lorry infers the trip it is currently running, so the common
+/// case costs no extra taps — and the helper line says so out loud rather
+/// than doing it silently.
+class _LinkPicker extends ConsumerWidget {
+  const _LinkPicker({required this.draft, required this.onPicked});
+
+  final ExpenseDraft draft;
+  final void Function(String id, String label, bool inferred) onPicked;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final t = context.text;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => _open(context, ref),
+          child: Container(
+            height: 52,
+            padding: const EdgeInsets.symmetric(horizontal: Space.s4),
+            decoration: BoxDecoration(
+              color: c.surface1,
+              borderRadius: Radii.controlBorder,
+              border: Border.all(color: c.border),
+            ),
+            child: Row(children: [
+              Expanded(
+                child: Text(
+                  draft.linkLabel ?? 'Choose a ${draft.category.linkLabel}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: t.body.copyWith(
+                      color: draft.linkLabel == null ? c.textDim : c.text),
+                ),
+              ),
+              Icon(Icons.expand_more, size: 20, color: c.textDim),
+            ]),
+          ),
+        ),
+        if (draft.inferredTripFromLorry) ...[
+          const SizedBox(height: 7),
+          Row(children: [
+            Icon(Icons.auto_awesome, size: 13, color: c.primary),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                'Attached to the trip this lorry is running now.',
+                style: t.caption.copyWith(color: c.primary),
+              ),
+            ),
+          ]),
+        ],
+      ],
+    );
+  }
+
+  Future<void> _open(BuildContext context, WidgetRef ref) async {
+    // The sheet reads the lists itself. Computing them here would snapshot
+    // whatever had loaded at the moment of the tap -- and opening this screen
+    // straight from the FAB, without ever visiting Trips, means that is
+    // nothing at all.
+    final picked = await showModalBottomSheet<(String, String, bool)>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _LinkSheet(category: draft.category),
+    );
+    if (picked != null) onPicked(picked.$1, picked.$2, picked.$3);
+  }
+
+}
+
+class _LinkSheet extends ConsumerWidget {
+  const _LinkSheet({required this.category});
+
+  final ExpenseCategory category;
+
+  /// Everything comes from caches the app already keeps -- the trip list and
+  /// the fleet -- so the picker works with no signal, which is the whole
+  /// point of logging an expense at a fuel stop. Watched rather than read, so
+  /// a list still loading fills in underneath the open sheet.
+  List<(String, String, String?, bool)> _options(WidgetRef ref) {
+    switch (category) {
+      case ExpenseCategory.trip:
+        return [
+          for (final t in ref.watch(tripListProvider).trips)
+            if (t.isActive)
+              (t.id, t.route, '${t.number}  ·  ${t.truckNo ?? ""}'.trim(), false),
+        ];
+      case ExpenseCategory.truck:
+        final fleet = ref.watch(complianceControllerProvider).fleet;
+        return [
+          for (final truck in fleet?.trucks ?? [])
+            (truck.truckNo, truck.truckNo, null, false),
+        ];
+      case ExpenseCategory.driverAdvance:
+        // Drivers are only known through the trips they are on until the
+        // contacts phase lands, so this offers the ones actually driving.
+        final seen = <String>{};
+        final out = <(String, String, String?, bool)>[];
+        for (final t in ref.watch(tripListProvider).trips) {
+          final d = t.driver;
+          if (d == null || !seen.add(d.id)) continue;
+          out.add((d.id, d.name, t.truckNo, false));
+        }
+        return out;
+      case ExpenseCategory.office:
+        return const [];
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final t = context.text;
+    final options = _options(ref);
+    final title = 'Choose a ${category.linkLabel}';
+    final loading = ref.watch(tripListProvider).loading;
+
+    return Container(
+      height: MediaQuery.sizeOf(context).height * 0.6,
+      decoration: BoxDecoration(
+        color: c.surface3,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      padding:
+          const EdgeInsets.fromLTRB(Space.gutter, Space.s4, Space.gutter, 0),
+      child: Column(children: [
+        Row(children: [
+          Text(title, style: t.titleM),
+          const Spacer(),
+          IconButton(
+            icon: Icon(Icons.close, size: 20, color: c.textMuted),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+        ]),
+        const SizedBox(height: Space.s2),
+        Expanded(
+          child: options.isEmpty
+              ? Center(
+                  child: loading
+                      ? const CircularProgressIndicator()
+                      : Text('Nothing to choose from yet.',
+                          style: t.body.copyWith(color: c.textMuted)),
+                )
+              : ListView.separated(
+                  itemCount: options.length,
+                  separatorBuilder: (_, _) =>
+                      Divider(height: 1, color: c.border),
+                  itemBuilder: (context, i) {
+                    final (id, label, sub, inferred) = options[i];
+                    return InkWell(
+                      onTap: () =>
+                          Navigator.of(context).pop((id, label, inferred)),
+                      child: Padding(
+                        padding:
+                            const EdgeInsets.symmetric(vertical: Space.s3 + 2),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(label, style: t.body.copyWith(color: c.text)),
+                            if (sub != null && sub.isNotEmpty) ...[
+                              const SizedBox(height: 2),
+                              Text(sub,
+                                  style:
+                                      t.caption.copyWith(color: c.textDim)),
+                            ],
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ]),
+    );
+  }
+}

@@ -28,6 +28,8 @@ import 'features/fleet/fleet_repository.dart';
 import 'features/home/home_controller.dart';
 import 'core/money/money.dart';
 import 'features/trips/models/trip_draft.dart';
+import 'features/capture/screens/add_expense_screen.dart';
+import 'features/capture/screens/record_payment_screen.dart';
 import 'features/trips/screens/trip_create_screen.dart';
 import 'features/trips/screens/trip_detail_screen.dart';
 import 'features/trips/screens/trip_list_screen.dart';
@@ -617,6 +619,19 @@ final _previewRouter = GoRouter(
       ],
     ),
 
+    GoRoute(
+      path: '/capture/expense',
+      builder: (_, _) => const AddExpenseScreen(),
+    ),
+    GoRoute(
+      path: '/capture/expense-form',
+      builder: (_, _) => const AddExpenseScreen(skipCamera: true),
+    ),
+    GoRoute(
+      path: '/capture/payment',
+      builder: (_, _) => const RecordPaymentScreen(),
+    ),
+
     GoRoute(path: '/home', builder: (_, _) => const HomeScreen()),
     GoRoute(
       path: '/home-new',
@@ -675,6 +690,9 @@ class _Index extends StatelessWidget {
   const _Index();
 
   static const _routes = [
+    ('Add expense', 'Camera first, then the form', '/capture/expense'),
+    ('Expense form', 'Amount, category, attach-to', '/capture/expense-form'),
+    ('Record payment', 'Trip picker, outstanding prefill', '/capture/payment'),
     ('Trips', 'List, filter, infinite scroll', '/trips'),
     ('Trip detail', 'Timeline, money receipt, advance', '/trips/t-0184'),
     ('Trip settled', 'Zero balance reads green, not amber', '/trips/t-0179'),
