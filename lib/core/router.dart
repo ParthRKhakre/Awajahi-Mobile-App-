@@ -17,6 +17,7 @@ import '../features/documents/screens/document_upload_screen.dart';
 import '../features/compliance/screens/expiring_soon_screen.dart';
 import '../features/compliance/screens/lorry_compliance_screen.dart';
 import '../features/compliance/screens/reminders_screen.dart';
+import '../features/home/screens/home_screen.dart';
 import '../features/shell/app_shell.dart';
 import '../features/shell/phase_stubs.dart';
 
@@ -136,14 +137,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/',
-                builder: (_, _) => const PhaseStub(
-                  title: 'Home',
-                  phase: 'Phase 3 · Home',
-                  delivers:
-                      'Fleet and trip KPIs, the money strip, receivables with '
-                      'an overdue split, the expiring-documents alert and the '
-                      'recent activity feed. Designed on boards 09 and 10.',
-                ),
+                builder: (_, _) => const HomeScreen(),
               ),
             ],
           ),

@@ -23,6 +23,8 @@ import 'features/documents/screens/document_detail_screen.dart';
 import 'features/documents/screens/document_list_screen.dart';
 import 'features/documents/screens/document_upload_screen.dart';
 import 'features/fleet/fleet_repository.dart';
+import 'features/home/home_controller.dart';
+import 'features/home/screens/home_screen.dart';
 
 /// A preview harness — **not** part of the shipped app.
 ///
@@ -288,6 +290,103 @@ final _documents = <Map<String, dynamic>>[
   },
 ];
 
+
+/// The four payloads behind Home, as `dashboardService` and `MoneyController`
+/// actually shape them.
+///
+/// Money is in **rupees** throughout — that is what the server sends. The
+/// receivable figures are Strings because they are Decimal128 sums; the rest
+/// are Numbers. Both shapes appear here on purpose.
+Map<String, Object?> _homeBundle({
+  bool newAccount = false,
+  bool moneyDown = false,
+}) =>
+    {
+      'summary': {
+        'fleet': newAccount
+            ? {'total': 0, 'on_trip': 0, 'available': 0}
+            // 7 + 5 is 12, but one is in the workshop, so total is 13. The
+            // footnote must not imply the two add up.
+            : {'total': 13, 'on_trip': 7, 'available': 5},
+        'trips': newAccount
+            ? {'active': 0, 'in_transit': 0, 'completed_this_month': 0}
+            : {'active': 8, 'in_transit': 3, 'completed_this_month': 14},
+        'parties': {'total': newAccount ? 0 : 22},
+        'revenue': {
+          'current_month_inr': newAccount ? 0 : 1842000,
+          // null on a new account: last month was zero, so there is no
+          // comparison and the card must show nothing rather than "0%".
+          'mom_growth_pct': newAccount ? null : 16.6,
+        },
+      },
+      'receivables': newAccount
+          ? {'pending_receivable': 0, 'ageing': {}}
+          : {
+              'pending_receivable': '984000.00',
+              'pending_payable': 771000, // never rendered — see Receivables
+              'ageing': {
+                'b0_30': '708000.00',
+                'b31_60': '164000.00',
+                'b61_90': '78000.00',
+                'b91_plus': '34000.00',
+              },
+            },
+      // A section the server failed to return. The other three must still draw.
+      'money': moneyDown
+          ? null
+          : {
+              'money_in': 2400000, // the old double-counted figure
+              'cash_in': newAccount ? 0 : 1842000,
+              'money_out': newAccount ? 0 : 1196500,
+              'freight_revenue': 558000,
+            },
+      'activity': newAccount
+          ? []
+          : [
+              {
+                'id': 'a1',
+                'action': 'PAID',
+                'entity': 'INVOICE',
+                'summary': '₹40,000 received from Sharma Transport Co.',
+                'actor_name': 'Ravi Kumar',
+                'created_at': _iso(0),
+              },
+              {
+                'id': 'a2',
+                'action': 'CREATED',
+                'entity': 'INVOICE',
+                'summary': 'Invoice #INV-2026-0184 created for Mahalaxmi Steels',
+                'actor_name': 'Unknown',
+                'created_at': _iso(-1),
+              },
+              {
+                'id': 'a3',
+                'action': 'VOIDED',
+                'entity': 'INVOICE',
+                'summary': 'Invoice #INV-2026-0179 voided: duplicate',
+                'actor_name': 'Priya S',
+                'created_at': _iso(-3),
+              },
+              {
+                // An action no build has seen. Must still render.
+                'id': 'a4',
+                'action': 'REPOSSESSED',
+                'entity': 'LORRY',
+                'summary': 'CG 04 EF 9012 flagged by the financier',
+                'actor_name': 'System',
+                'created_at': _iso(-5),
+              },
+              {
+                // No summary at all — the row has to build its own line.
+                'id': 'a5',
+                'action': 'APPROVED',
+                'entity': 'INVOICE',
+                'actor_name': 'Ravi Kumar',
+                'created_at': _iso(-9),
+              },
+            ],
+    };
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -295,6 +394,7 @@ Future<void> main() async {
   // Signed out, so tenantIdProvider resolves to '_anon'.
   await db.writeCache(FleetRepository.cacheKey, '_anon', _fixture);
   await db.writeCache(DocumentRepository.cacheKey, '_anon', _documents);
+  await db.writeCache(HomeRepository.cacheKey, '_anon', _homeBundle());
 
   final api = await ApiClient.create(baseUrl: 'http://127.0.0.1:1/api');
 
@@ -349,6 +449,16 @@ final _previewRouter = GoRouter(
       builder: (_, _) => const ForcePasswordScreen(),
     ),
 
+    GoRoute(path: '/home', builder: (_, _) => const HomeScreen()),
+    GoRoute(
+      path: '/home-new',
+      builder: (_, _) => const _SeededHome(newAccount: true),
+    ),
+    GoRoute(
+      path: '/home-partial',
+      builder: (_, _) => const _SeededHome(moneyDown: true),
+    ),
+
     GoRoute(
       path: '/documents',
       builder: (_, _) => const DocumentListScreen(),
@@ -397,6 +507,9 @@ class _Index extends StatelessWidget {
   const _Index();
 
   static const _routes = [
+    ('Home', 'KPIs, money, receivables, activity', '/home'),
+    ('Home — day one', 'New account: the checklist', '/home-new'),
+    ('Home — a section down', 'Money failed, the rest must draw', '/home-partial'),
     ('Documents', 'Library, upload, viewer', '/documents'),
     ('Document — mismatch', 'Bytes disagree with the extension', '/documents/doc-ins-1'),
     ('Document — missing', 'Deep link to an id that is gone', '/documents/doc-nope'),
@@ -477,5 +590,48 @@ class _Index extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+/// Re-seeds the Home cache with a different fixture, then shows the real
+/// screen. The preview points at a dead port, so nothing overwrites it.
+class _SeededHome extends ConsumerStatefulWidget {
+  const _SeededHome({this.newAccount = false, this.moneyDown = false});
+
+  final bool newAccount;
+  final bool moneyDown;
+
+  @override
+  ConsumerState<_SeededHome> createState() => _SeededHomeState();
+}
+
+class _SeededHomeState extends ConsumerState<_SeededHome> {
+  bool _ready = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _seed();
+  }
+
+  Future<void> _seed() async {
+    await ref.read(databaseProvider).writeCache(
+          HomeRepository.cacheKey,
+          '_anon',
+          _homeBundle(
+            newAccount: widget.newAccount,
+            moneyDown: widget.moneyDown,
+          ),
+        );
+    ref.invalidate(homeControllerProvider);
+    if (mounted) setState(() => _ready = true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_ready) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    return const HomeScreen();
   }
 }
