@@ -60,7 +60,26 @@ class _DocumentUploadScreenState extends ConsumerState<DocumentUploadScreen> {
     super.dispose();
   }
 
-  Future<void> _adopt(File file, String mime) async {
+  /// Bytes as a person reads them. Anything under a megabyte was rendering
+  /// as "0.0 MB", which looks like the file failed to attach.
+  static String _sizeLabel(int b) {
+    if (b < 1024) return '$b B';
+    if (b < 1024 * 1024) return '${(b / 1024).round()} KB';
+    return '${(b / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
+
+  /// A filename worth showing. image_picker hands back its own temp name --
+  /// "scaled_dc8514e8-384d-4519-96b3-5a09e5c4.jpg" -- which is not a document
+  /// name anyone would choose, so a camera or gallery pick passes its own
+  /// suggestion instead and this only ever cleans up a real file's name.
+  static String _cleanName(String path) {
+    final base = path.split(Platform.pathSeparator).last;
+    final dot = base.lastIndexOf('.');
+    final stem = dot > 0 ? base.substring(0, dot) : base;
+    return stem.trim().isEmpty ? '' : stem;
+  }
+
+  Future<void> _adopt(File file, String mime, {String? suggested}) async {
     var chosen = file;
     var length = await file.length();
 
@@ -84,8 +103,7 @@ class _DocumentUploadScreenState extends ConsumerState<DocumentUploadScreen> {
 
     if (length > _maxBytes) {
       setState(() => _error =
-          'That file is ${(length / (1024 * 1024)).toStringAsFixed(1)} MB. '
-          'The limit is 5 MB.');
+          'That file is ${_sizeLabel(length)}. The limit is 5 MB.');
       return;
     }
 
@@ -95,7 +113,7 @@ class _DocumentUploadScreenState extends ConsumerState<DocumentUploadScreen> {
       _bytes = length;
       _error = null;
       if (_name.text.trim().isEmpty) {
-        _name.text = chosen.path.split(Platform.pathSeparator).last;
+        _name.text = suggested ?? _cleanName(chosen.path);
       }
     });
   }
@@ -106,14 +124,20 @@ class _DocumentUploadScreenState extends ConsumerState<DocumentUploadScreen> {
       imageQuality: 85,
       maxWidth: 2000,
     );
-    if (shot != null) await _adopt(File(shot.path), 'image/jpeg');
+    if (shot != null) {
+      await _adopt(File(shot.path), 'image/jpeg',
+          suggested: 'Photo ${shortDate(nowIst())}');
+    }
   }
 
   Future<void> _fromGallery() async {
     final shot = await ImagePicker().pickImage(source: ImageSource.gallery);
     if (shot != null) {
-      await _adopt(File(shot.path),
-          shot.path.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg');
+      await _adopt(
+        File(shot.path),
+        shot.path.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg',
+        suggested: 'Photo ${shortDate(nowIst())}',
+      );
     }
   }
 
@@ -373,9 +397,7 @@ class _DocumentUploadScreenState extends ConsumerState<DocumentUploadScreen> {
   }
 
   Widget _chosen(AppColors c, AppText t) {
-    final size = _bytes == null
-        ? ''
-        : '${(_bytes! / (1024 * 1024)).toStringAsFixed(1)} MB of 5 MB';
+    final size = _bytes == null ? '' : '${_sizeLabel(_bytes!)} of 5 MB';
     final isPdf = (_mime ?? '').contains('pdf');
     return Container(
       padding: const EdgeInsets.all(Space.s3 - 1),
@@ -404,7 +426,12 @@ class _DocumentUploadScreenState extends ConsumerState<DocumentUploadScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                _file!.path.split(Platform.pathSeparator).last,
+                // What the document will be called, not image_picker's temp
+                // filename — "scaled_d4711691-8f5e-4633-…" tells the person
+                // holding the phone nothing about what they just attached.
+                _name.text.trim().isNotEmpty
+                    ? _name.text.trim()
+                    : (isPdf ? 'PDF' : 'Photo'),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: t.bodyStrong.copyWith(color: c.text),
