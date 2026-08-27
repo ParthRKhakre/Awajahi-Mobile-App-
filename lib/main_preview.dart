@@ -26,6 +26,10 @@ import 'features/documents/screens/document_list_screen.dart';
 import 'features/documents/screens/document_upload_screen.dart';
 import 'features/fleet/fleet_repository.dart';
 import 'features/home/home_controller.dart';
+import 'features/money/money_controller.dart';
+import 'features/money/screens/money_screen.dart';
+import 'features/money/screens/reports_screen.dart';
+import 'features/money/screens/transactions_screen.dart';
 import 'core/money/money.dart';
 import 'features/trips/models/trip_draft.dart';
 import 'features/capture/screens/add_expense_screen.dart';
@@ -539,6 +543,19 @@ Future<void> main() async {
   await db.writeCache(DocumentRepository.cacheKey, '_anon', _documents);
   await db.writeCache(HomeRepository.cacheKey, '_anon', _homeBundle());
   await db.writeCache(TripRepository.cacheKey, '_anon', _tripPage());
+  await db.writeCache(MoneyRepository.overviewCacheKey, '_anon', {
+    // The old double-counting figure and the corrected one, side by side, so
+    // the screen can be seen taking the right one.
+    'money_in': 2400000,
+    'cash_in': 1842000,
+    'money_out': 1196500,
+    'breakdown_by_category': {
+      'truck': 486000,
+      'trip': 552500,
+      'driver_advance': 108000,
+      'office': 50000,
+    },
+  });
 
   final api = await ApiClient.create(baseUrl: 'http://127.0.0.1:1/api');
 
@@ -632,6 +649,28 @@ final _previewRouter = GoRouter(
       builder: (_, _) => const RecordPaymentScreen(),
     ),
 
+    GoRoute(
+      path: '/money',
+      builder: (_, _) => const MoneyScreen(),
+      routes: [
+        GoRoute(
+          path: 'transactions',
+          builder: (_, _) => const TransactionsScreen(),
+        ),
+        GoRoute(
+          path: 'reports',
+          builder: (_, _) => const ReportsListScreen(),
+          routes: [
+            GoRoute(
+              path: ':key',
+              builder: (_, s) =>
+                  ReportScreen(reportKey: s.pathParameters['key']!),
+            ),
+          ],
+        ),
+      ],
+    ),
+
     GoRoute(path: '/home', builder: (_, _) => const HomeScreen()),
     GoRoute(
       path: '/home-new',
@@ -690,6 +729,9 @@ class _Index extends StatelessWidget {
   const _Index();
 
   static const _routes = [
+    ('Money', 'Period chips, in/out/net, donut', '/money'),
+    ('Transactions', 'Direction, category, paging', '/money/transactions'),
+    ('Reports', 'Catalogue and generic renderer', '/money/reports'),
     ('Add expense', 'Camera first, then the form', '/capture/expense'),
     ('Expense form', 'Amount, category, attach-to', '/capture/expense-form'),
     ('Record payment', 'Trip picker, outstanding prefill', '/capture/payment'),

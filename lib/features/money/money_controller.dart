@@ -1,0 +1,223 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/db/database.dart';
+import '../../core/error/api_error.dart';
+import '../../core/net/api_client.dart';
+import '../../core/providers.dart';
+import '../auth/auth_controller.dart';
+import 'models/money_overview.dart';
+import 'models/report.dart';
+
+/// F6-01 … F6-06.
+class MoneyRepository {
+  MoneyRepository(this._api, this._db, this._tenantId);
+
+  final ApiClient _api;
+  final AppDatabase _db;
+  final String _tenantId;
+
+  /// Only the default period is cached — the one the screen opens on.
+  static const overviewCacheKey = 'money:overview';
+
+  Future<({MoneyOverview overview, DateTime fetchedAt})?> readCache() async {
+    final row = await _db.readCache(overviewCacheKey, _tenantId);
+    if (row == null) return null;
+    return (overview: MoneyOverview.fromJson(row.data), fetchedAt: row.fetchedAt);
+  }
+
+  /// `GET /api/money-overview?start_date&end_date`.
+  Future<MoneyOverview> overview(MoneyPeriod period) async {
+    final r = period.range();
+    final res = await _api.get<Map<dynamic, dynamic>>(
+      '/money-overview',
+      query: {'start_date': r.from, 'end_date': r.to},
+    );
+    final data = res['data'];
+    if (period == MoneyPeriod.thisMonth) {
+      await _db.writeCache(overviewCacheKey, _tenantId, data);
+    }
+    return MoneyOverview.fromJson(data);
+  }
+
+  /// `GET /api/expenses`.
+  ///
+  /// Paginates properly in Mongo **as long as no search term is sent** —
+  /// BE-03 fixed that path, and left the search path loading the tenant's
+  /// whole history into Node because its matcher works on labels that only
+  /// exist after enrichment. So this filters and never searches.
+  Future<TransactionPage> transactions({
+    required int page,
+    TxDirection direction = TxDirection.out,
+    String? category,
+    ({String from, String to})? range,
+    int limit = 20,
+  }) async {
+    final res = await _api.get<Map<dynamic, dynamic>>('/expenses', query: {
+      'page': page,
+      'limit': limit,
+      'type': direction.wire,
+      'category': ?category,
+      if (range != null) ...{'from_date': range.from, 'to_date': range.to},
+    });
+    return TransactionPage.fromJson(res);
+  }
+
+  /// `POST /api/expenses/:id/void`. Soft, and reversible only by someone with
+  /// database access — so the screen asks first.
+  Future<void> voidExpense(String id, {required String idempotencyKey}) {
+    return _api.post<dynamic>(
+      '/expenses/${Uri.encodeComponent(id)}/void',
+      idempotencyKey: idempotencyKey,
+    );
+  }
+
+  /// `GET /reports` — what this tenant can run.
+  Future<List<ReportMeta>> reports() async {
+    final res = await _api.get<Map<dynamic, dynamic>>('/reports');
+    return ReportMeta.decode(res['reports']);
+  }
+
+  /// `GET /reports/:key`. Answers at the top level, not under `data`.
+  Future<ReportResult> report(
+    String key, {
+    String? view,
+    String? period,
+    int page = 1,
+  }) async {
+    final res = await _api.get<Map<dynamic, dynamic>>(
+      '/reports/${Uri.encodeComponent(key)}',
+      query: {
+        'page': page,
+        'view': ?view,
+        'period': ?period,
+      },
+    );
+    return ReportResult.fromJson(res);
+  }
+}
+
+final moneyRepositoryProvider = Provider<MoneyRepository>((ref) {
+  return MoneyRepository(
+    ref.watch(apiClientProvider),
+    ref.watch(databaseProvider),
+    ref.watch(tenantIdProvider),
+  );
+});
+
+class MoneyState {
+  const MoneyState({
+    this.overview,
+    this.period = MoneyPeriod.thisMonth,
+    this.loading = false,
+    this.error,
+    this.offline = false,
+    this.fetchedAt,
+  });
+
+  final MoneyOverview? overview;
+  final MoneyPeriod period;
+  final bool loading;
+  final ApiError? error;
+  final bool offline;
+  final DateTime? fetchedAt;
+
+  bool get hasData => overview != null;
+
+  MoneyState copyWith({
+    MoneyOverview? overview,
+    bool clearOverview = false,
+    MoneyPeriod? period,
+    bool? loading,
+    ApiError? error,
+    bool clearError = false,
+    bool? offline,
+    DateTime? fetchedAt,
+  }) =>
+      MoneyState(
+        // Explicit, because `overview ?? this.overview` cannot express
+        // "drop it": switching period must not leave the old period's figure
+        // sitting under the new chip.
+        overview: clearOverview ? null : (overview ?? this.overview),
+        period: period ?? this.period,
+        loading: loading ?? this.loading,
+        error: clearError ? null : (error ?? this.error),
+        offline: offline ?? this.offline,
+        fetchedAt: fetchedAt ?? this.fetchedAt,
+      );
+}
+
+final moneyControllerProvider =
+    NotifierProvider<MoneyController, MoneyState>(MoneyController.new);
+
+class MoneyController extends Notifier<MoneyState> {
+  int _generation = 0;
+
+  @override
+  MoneyState build() {
+    Future.microtask(load);
+    return const MoneyState(loading: true);
+  }
+
+  MoneyRepository get _repo => ref.read(moneyRepositoryProvider);
+
+  Future<void> load() async {
+    final cached = await _repo.readCache();
+    if (cached != null) {
+      state = state.copyWith(
+        overview: cached.overview,
+        fetchedAt: cached.fetchedAt,
+        loading: false,
+        clearError: true,
+      );
+    }
+    await refresh(background: cached != null);
+  }
+
+  Future<void> refresh({bool background = false}) async {
+    final gen = ++_generation;
+    state = state.copyWith(
+      loading: !background && !state.hasData,
+      clearError: background,
+    );
+    try {
+      final o = await _repo.overview(state.period);
+      if (gen != _generation) return;
+      state = state.copyWith(
+        overview: o,
+        loading: false,
+        offline: false,
+        fetchedAt: DateTime.now().toUtc(),
+        clearError: true,
+      );
+    } on ApiError catch (e) {
+      if (gen != _generation) return;
+      state = state.copyWith(
+        loading: false,
+        offline: e.isTransport,
+        error: state.hasData ? null : e,
+        clearError: state.hasData,
+      );
+    }
+  }
+
+  void setPeriod(MoneyPeriod p) {
+    if (p == state.period) return;
+    // The cached figure belongs to the old period; showing it under the new
+    // chip would be a wrong number rather than a stale one.
+    state = state.copyWith(period: p, clearOverview: true, loading: true);
+    refresh();
+  }
+}
+
+/// The reports catalogue. Fetched once and kept — it changes when the server
+/// deploys, not while someone is looking at it.
+final reportsListProvider = FutureProvider<List<ReportMeta>>((ref) {
+  return ref.watch(moneyRepositoryProvider).reports();
+});
+
+/// One report, keyed by `key|view`.
+final reportProvider =
+    FutureProvider.family<ReportResult, ({String key, String? view})>(
+        (ref, arg) {
+  return ref.watch(moneyRepositoryProvider).report(arg.key, view: arg.view);
+});

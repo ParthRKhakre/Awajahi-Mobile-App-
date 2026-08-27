@@ -3,6 +3,33 @@
 Versions are `major.minor.patch+build`. The build number is what Android uses
 to decide an upgrade, so it only ever increases.
 
+## Phase 6 — Money & Reports
+
+Money overview with period chips and a spend donut, the transactions list,
+and one renderer that covers every report.
+
+Two of board 14 and 15's standing caveats are now obsolete, because the
+backend they warned about was fixed on the way here:
+
+- "Net is indicative" -- the only figure the server offered folded trip
+  freight in alongside the payments that collect it. It now returns `cash_in`,
+  so the screen shows the honest number and the caveat appears only against a
+  server old enough to lack it.
+- "Cache hard for 15 minutes because the endpoint is slow" -- BE-03 made the
+  non-search path paginate in Mongo. The list pages normally now. The search
+  path still loads everything, which is why this screen filters and never
+  searches.
+
+Reports are read from `GET /reports` rather than hardcoded. Each declares its
+own columns with types, so one screen renders all of them and a report
+registered on the server appears without an app release. Rows are laid out as
+cards, not a table: five columns on a 360dp phone is a horizontal scroll
+nobody reads.
+
+Money out is never red. Direction is carried three ways -- the sign, the
+arrow, and green only on the incoming side -- so it survives sunlight and
+colour blindness. Red on that list means a voided entry and nothing else.
+
 ## Phase 5 — Capture
 
 The **+** sheet, add-expense with a camera-first flow, and record-payment.

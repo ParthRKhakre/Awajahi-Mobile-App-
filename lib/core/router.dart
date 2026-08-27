@@ -20,6 +20,9 @@ import '../features/compliance/screens/reminders_screen.dart';
 import '../features/capture/screens/add_expense_screen.dart';
 import '../features/capture/screens/record_payment_screen.dart';
 import '../features/home/screens/home_screen.dart';
+import '../features/money/screens/money_screen.dart';
+import '../features/money/screens/reports_screen.dart';
+import '../features/money/screens/transactions_screen.dart';
 import '../features/trips/screens/trip_create_screen.dart';
 import '../features/trips/screens/trip_detail_screen.dart';
 import '../features/trips/screens/trip_list_screen.dart';
@@ -180,14 +183,24 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/money',
-                builder: (_, _) => const PhaseStub(
-                  title: 'Money',
-                  phase: 'In build',
-                  delivers:
-                      'Money in, out and net for any period, spend by '
-                      'category, the full transaction list and your reports — '
-                      'your cash position on a phone.',
-                ),
+                builder: (_, _) => const MoneyScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'transactions',
+                    builder: (_, _) => const TransactionsScreen(),
+                  ),
+                  GoRoute(
+                    path: 'reports',
+                    builder: (_, _) => const ReportsListScreen(),
+                    routes: [
+                      GoRoute(
+                        path: ':key',
+                        builder: (_, s) =>
+                            ReportScreen(reportKey: s.pathParameters['key']!),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ],
           ),

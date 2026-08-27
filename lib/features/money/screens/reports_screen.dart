@@ -1,0 +1,346 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/tokens.dart';
+import '../../../ui/widgets/states.dart';
+import '../models/report.dart';
+import '../money_controller.dart';
+
+/// F6-04 — the catalogue.
+///
+/// Read from `GET /reports` rather than hardcoded, so a report registered on
+/// the server appears here without an app release.
+class ReportsListScreen extends ConsumerWidget {
+  const ReportsListScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final t = context.text;
+    final reports = ref.watch(reportsListProvider);
+
+    return Scaffold(
+      backgroundColor: c.bg,
+      appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => context.pop(),
+        ),
+        title: const Text('Reports'),
+      ),
+      body: reports.when(
+        loading: () => ListView(
+          padding: const EdgeInsets.fromLTRB(
+              Space.gutter, Space.s3, Space.gutter, Space.s8),
+          children: const [
+            SkeletonBox(width: double.infinity, height: 64, radius: 12),
+            SizedBox(height: Space.s3),
+            SkeletonBox(width: double.infinity, height: 64, radius: 12),
+            SizedBox(height: Space.s3),
+            SkeletonBox(width: double.infinity, height: 64, radius: 12),
+          ],
+        ),
+        error: (_, _) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(Space.s6),
+            child: ErrorState(
+              message: "Couldn't load reports",
+              onRetry: () => ref.invalidate(reportsListProvider),
+            ),
+          ),
+        ),
+        data: (rows) {
+          if (rows.isEmpty) {
+            return Center(
+              child: Text('No reports available.',
+                  style: t.body.copyWith(color: c.textMuted)),
+            );
+          }
+          return ListView.separated(
+            padding: const EdgeInsets.fromLTRB(
+                Space.gutter, Space.s3, Space.gutter, Space.s8),
+            itemCount: rows.length,
+            separatorBuilder: (_, _) => const SizedBox(height: Space.s3),
+            itemBuilder: (context, i) {
+              final r = rows[i];
+              return InkWell(
+                onTap: () => context
+                    .push('/money/reports/${Uri.encodeComponent(r.key)}'),
+                borderRadius: Radii.cardBorder,
+                child: Container(
+                  padding: const EdgeInsets.all(Space.s4),
+                  decoration: BoxDecoration(
+                    color: c.card,
+                    borderRadius: Radii.cardBorder,
+                    border: Border.all(color: c.border),
+                  ),
+                  child: Row(children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: c.tint(c.primary),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(Icons.bar_chart,
+                          size: 18, color: c.primary),
+                    ),
+                    const SizedBox(width: Space.s3),
+                    Expanded(
+                      child: Text(r.label,
+                          style: t.body.copyWith(color: c.text)),
+                    ),
+                    Icon(Icons.chevron_right, size: 18, color: c.textDim),
+                  ]),
+                ),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// F6-05, F6-06 — one renderer for every report.
+///
+/// The screen knows nothing about any particular report. It reads the columns
+/// the server declares, formats each cell by its declared type, and lays the
+/// rows out as cards rather than a table: a five-column table on a 360dp
+/// phone is a horizontal scroll nobody reads.
+class ReportScreen extends ConsumerStatefulWidget {
+  const ReportScreen({super.key, required this.reportKey});
+
+  final String reportKey;
+
+  @override
+  ConsumerState<ReportScreen> createState() => _ReportScreenState();
+}
+
+class _ReportScreenState extends ConsumerState<ReportScreen> {
+  String? _view;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final async =
+        ref.watch(reportProvider((key: widget.reportKey, view: _view)));
+
+    return Scaffold(
+      backgroundColor: c.bg,
+      appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => context.pop(),
+        ),
+        title: Text(async.valueOrNull?.label ?? 'Report'),
+      ),
+      body: async.when(
+        loading: () => ListView(
+          padding: const EdgeInsets.fromLTRB(
+              Space.gutter, Space.s3, Space.gutter, Space.s8),
+          children: const [
+            SkeletonBox(width: double.infinity, height: 96, radius: 12),
+            SizedBox(height: Space.s3),
+            SkeletonBox(width: double.infinity, height: 96, radius: 12),
+          ],
+        ),
+        error: (_, _) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(Space.s6),
+            child: ErrorState(
+              message: "Couldn't run this report",
+              onRetry: () => ref.invalidate(
+                  reportProvider((key: widget.reportKey, view: _view))),
+            ),
+          ),
+        ),
+        data: (r) => _body(r),
+      ),
+    );
+  }
+
+  Widget _body(ReportResult r) {
+    final c = context.colors;
+    final t = context.text;
+    final columns = r.visibleColumns;
+
+    if (r.isEmpty) {
+      return Column(children: [
+        if (r.views.length > 1) _views(r),
+        Expanded(
+          child: EmptyState(
+            icon: Icons.bar_chart,
+            title: 'Nothing in this report',
+            body: 'There is no data for this period yet.',
+          ),
+        ),
+      ]);
+    }
+
+    return Column(children: [
+      if (r.views.length > 1) _views(r),
+      Expanded(
+        child: ListView.separated(
+          padding: const EdgeInsets.fromLTRB(
+              Space.gutter, Space.s3, Space.gutter, Space.s8),
+          itemCount: r.rows.length + (r.totals != null ? 1 : 0),
+          separatorBuilder: (_, _) => const SizedBox(height: Space.s3),
+          itemBuilder: (context, i) {
+            if (i >= r.rows.length) return _totals(r, columns);
+            return _card(r.rows[i], columns);
+          },
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(
+            Space.gutter, 0, Space.gutter, Space.s3),
+        child: Row(children: [
+          Text('${r.rows.length} of ${r.totalRows}',
+              style: t.caption.copyWith(color: c.textDim).tnum),
+          const Spacer(),
+          if (r.hasMore)
+            Text('Page ${r.page} of ${r.totalPages}',
+                style: t.caption.copyWith(color: c.textDim).tnum),
+        ]),
+      ),
+    ]);
+  }
+
+  Widget _views(ReportResult r) {
+    final c = context.colors;
+    final t = context.text;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+          Space.gutter, Space.s3, Space.gutter, 0),
+      child: SizedBox(
+        height: 34,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          children: [
+            for (final v in r.views)
+              Padding(
+                padding: const EdgeInsets.only(right: Space.s2),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => setState(() => _view = v),
+                  child: Container(
+                    height: 34,
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    decoration: BoxDecoration(
+                      color:
+                          v == r.view ? c.tint(c.primary) : Colors.transparent,
+                      borderRadius: Radii.pillBorder,
+                      border: Border.all(
+                        color: v == r.view
+                            ? c.primary.withValues(alpha: 0.45)
+                            : c.border,
+                      ),
+                    ),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Text(
+                        // The server's view keys are machine words.
+                        v.isEmpty
+                            ? v
+                            : v[0].toUpperCase() + v.substring(1),
+                        style: t.label.copyWith(
+                          color: v == r.view ? c.primary : c.textMuted,
+                          fontWeight:
+                              v == r.view ? FontWeight.w600 : FontWeight.w500,
+                        ),
+                      ),
+                    ]),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// One row as a card.
+  ///
+  /// The first text column becomes the heading, the numeric columns are laid
+  /// out as label/value pairs beneath it. That reads on a phone; a table does
+  /// not.
+  Widget _card(Map<String, Object?> row, List<ReportColumn> columns) {
+    final c = context.colors;
+    final t = context.text;
+
+    final heading = columns.firstWhere(
+      (col) => !col.isNumeric,
+      orElse: () => columns.first,
+    );
+    final rest = columns.where((col) => col.key != heading.key).toList();
+
+    return Container(
+      padding: const EdgeInsets.all(Space.s4),
+      decoration: BoxDecoration(
+        color: c.card,
+        borderRadius: Radii.cardBorder,
+        border: Border.all(color: c.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(heading.format(row[heading.key]),
+              style: t.bodyStrong.copyWith(color: c.text)),
+          const SizedBox(height: Space.s3 - 2),
+          for (var i = 0; i < rest.length; i++) ...[
+            if (i != 0) const SizedBox(height: 6),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(rest[i].label,
+                  style: t.caption.copyWith(color: c.textMuted)),
+              const SizedBox(width: Space.s4),
+              Expanded(
+                child: Text(
+                  rest[i].format(row[rest[i].key]),
+                  textAlign: TextAlign.right,
+                  style: t.label.copyWith(color: c.text).tnum,
+                ),
+              ),
+            ]),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _totals(ReportResult r, List<ReportColumn> columns) {
+    final c = context.colors;
+    final t = context.text;
+    final totals = r.totals!;
+    final shown =
+        columns.where((col) => col.isNumeric && totals[col.key] != null);
+
+    if (shown.isEmpty) return const SizedBox.shrink();
+
+    return Container(
+      padding: const EdgeInsets.all(Space.s4),
+      decoration: BoxDecoration(
+        color: c.tint(c.primary),
+        borderRadius: Radii.cardBorder,
+        border: Border.all(color: c.primary.withValues(alpha: 0.28)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Total', style: t.bodyStrong.copyWith(color: c.primary)),
+          const SizedBox(height: Space.s3 - 2),
+          for (final col in shown) ...[
+            Row(children: [
+              Text(col.label, style: t.caption.copyWith(color: c.textMuted)),
+              const Spacer(),
+              Text(col.format(totals[col.key]),
+                  style: t.label.copyWith(color: c.text).tnum),
+            ]),
+            const SizedBox(height: 6),
+          ],
+        ],
+      ),
+    );
+  }
+}

@@ -1,0 +1,243 @@
+import '../../../core/money/money.dart';
+import '../../../core/time/ist.dart';
+
+/// Phase 6 — Money & Reports. Boards 14 and 15.
+
+/// The period chips. Ranges are computed in IST, because a fleet's "this
+/// month" ends at midnight in India, not at UTC midnight.
+enum MoneyPeriod {
+  thisMonth('This month'),
+  lastMonth('Last month'),
+  last30('Last 30 days'),
+  thisYear('This year');
+
+  const MoneyPeriod(this.label);
+
+  final String label;
+
+  /// Inclusive from/to as `YYYY-MM-DD`, which is what the endpoint's
+  /// `start_date` / `end_date` take.
+  ({String from, String to}) range({DateTime? now}) {
+    final today = istStartOfDay(now ?? DateTime.now().toUtc());
+    switch (this) {
+      case MoneyPeriod.thisMonth:
+        final first = DateTime.utc(today.year, today.month, 1);
+        return (from: apiDate(first), to: apiDate(today));
+      case MoneyPeriod.lastMonth:
+        final first = DateTime.utc(today.year, today.month - 1, 1);
+        final last = DateTime.utc(today.year, today.month, 1)
+            .subtract(const Duration(days: 1));
+        return (from: apiDate(first), to: apiDate(last));
+      case MoneyPeriod.last30:
+        return (
+          from: apiDate(today.subtract(const Duration(days: 29))),
+          to: apiDate(today),
+        );
+      case MoneyPeriod.thisYear:
+        return (from: apiDate(DateTime.utc(today.year, 1, 1)), to: apiDate(today));
+    }
+  }
+}
+
+/// One slice of the spend donut.
+class SpendSlice {
+  const SpendSlice({required this.key, required this.label, required this.amount});
+
+  final String key;
+  final String label;
+  final Money amount;
+
+  /// The four buckets the server breaks spend into, in a fixed order so the
+  /// donut does not reshuffle between refreshes. "Other" is always last.
+  static const _labels = {
+    'truck': 'Lorry',
+    'trip': 'Trip',
+    'driver_advance': 'Driver',
+    'office': 'Office',
+  };
+
+  static List<SpendSlice> decode(Object? raw) {
+    if (raw is! Map) return const [];
+    final out = <SpendSlice>[];
+    for (final entry in _labels.entries) {
+      final amount = Money.from(raw[entry.key]);
+      if (amount.paise > 0) {
+        out.add(SpendSlice(key: entry.key, label: entry.value, amount: amount));
+      }
+    }
+    // Anything the server starts breaking out that this build has not seen
+    // folds into one slice rather than disappearing from a total.
+    var other = 0;
+    raw.forEach((k, v) {
+      if (!_labels.containsKey(k.toString())) other += Money.from(v).paise;
+    });
+    if (other > 0) {
+      out.add(SpendSlice(
+        key: 'other',
+        label: 'Other',
+        amount: Money.fromPaise(other),
+      ));
+    }
+    return out;
+  }
+}
+
+/// `GET /api/money-overview`.
+class MoneyOverview {
+  const MoneyOverview({
+    required this.moneyIn,
+    required this.moneyOut,
+    required this.slices,
+    required this.exact,
+  });
+
+  final Money moneyIn;
+  final Money moneyOut;
+  final List<SpendSlice> slices;
+
+  /// True when the server returned `cash_in` — the figure that counts a
+  /// settled trip's freight once rather than twice.
+  ///
+  /// Board 14 carried an "indicative" caveat under Net because the only
+  /// figure available double-counted. The backend now breaks out the honest
+  /// one, so the caveat is shown only against a server that predates it.
+  final bool exact;
+
+  Money get net => Money.fromPaise(moneyIn.paise - moneyOut.paise);
+
+  Money get totalSpend =>
+      Money.fromPaise(slices.fold(0, (a, s) => a + s.amount.paise));
+
+  bool get isEmpty => moneyIn.paise == 0 && moneyOut.paise == 0;
+
+  static const zero = MoneyOverview(
+    moneyIn: Money.zero,
+    moneyOut: Money.zero,
+    slices: [],
+    exact: true,
+  );
+
+  factory MoneyOverview.fromJson(Object? data) {
+    if (data is! Map) return zero;
+    final cash = data['cash_in'];
+    return MoneyOverview(
+      moneyIn: Money.from(cash ?? data['money_in']),
+      moneyOut: Money.from(data['money_out']),
+      slices: SpendSlice.decode(data['breakdown_by_category']),
+      exact: cash != null,
+    );
+  }
+}
+
+/// Which side of the ledger the transactions list is showing.
+enum TxDirection {
+  out('debit', 'Out'),
+  inward('credit', 'In');
+
+  const TxDirection(this.wire, this.label);
+
+  final String wire;
+  final String label;
+}
+
+/// One row of `GET /api/expenses`.
+class Transaction {
+  const Transaction({
+    required this.id,
+    required this.title,
+    required this.amount,
+    required this.incoming,
+    this.date,
+    this.attachedTo,
+    this.mode,
+    this.hasReceipt = false,
+    this.voided = false,
+  });
+
+  final String id;
+  final String title;
+  final Money amount;
+
+  /// Drives the sign, the arrow direction and the colour. Money out is never
+  /// red — spending diesel is not an error.
+  final bool incoming;
+
+  final DateTime? date;
+
+  /// What the money is attached to — lorry, trip, customer, driver. Without
+  /// it, "₹14,200 diesel" three weeks later is useless.
+  final String? attachedTo;
+
+  final String? mode;
+  final bool hasReceipt;
+  final bool voided;
+
+  static String? _str(Object? v) {
+    final s = v?.toString().trim();
+    return (s == null || s.isEmpty) ? null : s;
+  }
+
+  static String _title(String raw) {
+    final s = raw.replaceAll('_', ' ').trim();
+    return s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+  }
+
+  factory Transaction.fromJson(Map<dynamic, dynamic> j) {
+    final sub = _str(j['sub_category']);
+    final cat = _str(j['category']);
+    final status = _str(j['status'])?.toLowerCase();
+
+    // populateExpenses attaches these labels; which one is present depends on
+    // what the expense was linked to.
+    final attached = _str(j['truck_no']) ??
+        _str(j['trip_route']) ??
+        _str(j['route']) ??
+        _str(j['party_name']) ??
+        _str(j['driver_name']);
+
+    return Transaction(
+      id: _str(j['expense_id']) ?? _str(j['_id']) ?? '',
+      title: _title(sub ?? cat ?? 'Transaction'),
+      amount: Money.from(j['amount']),
+      incoming: _str(j['transaction_type'])?.toLowerCase() == 'credit',
+      date: DateTime.tryParse(j['date']?.toString() ?? ''),
+      attachedTo: attached,
+      mode: _str(j['payment_mode']) == null
+          ? null
+          : _title(_str(j['payment_mode'])!),
+      hasReceipt: _str(j['receipt_url']) != null ||
+          (j['attachments'] is List && (j['attachments'] as List).isNotEmpty),
+      voided: status == 'voided' || status == 'void',
+    );
+  }
+}
+
+/// One page of the transactions list.
+class TransactionPage {
+  const TransactionPage({
+    required this.rows,
+    required this.total,
+    required this.page,
+  });
+
+  final List<Transaction> rows;
+  final int total;
+  final int page;
+
+  static const empty = TransactionPage(rows: [], total: 0, page: 1);
+
+  bool hasMoreAfter(int seen) => seen < total && rows.isNotEmpty;
+
+  factory TransactionPage.fromJson(Map<dynamic, dynamic> res) {
+    final raw = res['data'];
+    return TransactionPage(
+      rows: [
+        if (raw is List)
+          for (final r in raw)
+            if (r is Map) Transaction.fromJson(r),
+      ].where((t) => t.id.isNotEmpty).toList(),
+      total: (res['total'] as num?)?.toInt() ?? 0,
+      page: (res['page'] as num?)?.toInt() ?? 1,
+    );
+  }
+}
