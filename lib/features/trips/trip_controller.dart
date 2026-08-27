@@ -6,6 +6,8 @@ import '../../core/net/api_client.dart';
 import '../../core/providers.dart';
 import '../auth/auth_controller.dart';
 import 'models/trip.dart';
+import 'models/trip_draft.dart';
+import 'models/trip_ledger.dart';
 
 /// F4-01 … F4-10.
 class TripRepository {
@@ -62,6 +64,80 @@ class TripRepository {
     // the path taken; read the value, not the shape.
     final t = data['trip'] is Map ? data['trip'] as Map : data;
     return Trip.fromJson(t);
+  }
+
+  /// F4-06 — the three ledgers behind the detail tabs.
+  ///
+  /// Each is a bare array under `data`, newest first, and each is gated on a
+  /// different permission: charges on `trips:read`, payments on
+  /// `party_payments:read`, expenses on `expenses:read`. A role can hold one
+  /// and not another, so they are fetched independently and a 403 on one must
+  /// not blank the others.
+  Future<Object?> _ledger(String id, String path) async {
+    final res = await _api.get<Map<dynamic, dynamic>>(
+      '/trips/${Uri.encodeComponent(id)}/$path',
+    );
+    return res['data'];
+  }
+
+  Future<List<LedgerEntry>> charges(String id) async =>
+      TripCharges.decode(await _ledger(id, 'charges'));
+
+  Future<List<LedgerEntry>> payments(String id) async =>
+      TripPayments.decode(await _ledger(id, 'payments'));
+
+  Future<List<LedgerEntry>> expenses(String id) async =>
+      TripExpenses.decode(await _ledger(id, 'expenses'));
+
+  /// Pickers for the create form.
+  ///
+  /// Parties and suppliers come back unpaginated — `pageParams()` returns null
+  /// when the caller does not ask — so these are one call each, not a scroll.
+  Future<List<PickOption>> parties() async {
+    final res = await _api.get<Map<dynamic, dynamic>>('/parties');
+    return PickOption.parties(res['data']);
+  }
+
+  Future<List<PickOption>> suppliers() async {
+    final res = await _api.get<Map<dynamic, dynamic>>('/suppliers');
+    return PickOption.suppliers(res['data']);
+  }
+
+  /// `GET /trips/availability` — every lorry and driver, each flagged busy if
+  /// it is already on an active trip overlapping this date. It returns all of
+  /// them rather than only the free ones, so the UI labels rather than hides.
+  Future<({List<PickOption> trucks, List<PickOption> drivers})> availability({
+    required bool hired,
+    String? supplierId,
+    DateTime? startDate,
+  }) async {
+    final res = await _api.get<Map<dynamic, dynamic>>(
+      '/trips/availability',
+      query: {
+        'ownership_mode': hired ? 'supplier' : 'self',
+        if (hired && supplierId != null) 'supplier_id': supplierId,
+        if (startDate != null)
+          'start_date': startDate.toUtc().toIso8601String(),
+      },
+    );
+    final data = res['data'];
+    final m = data is Map ? data : const {};
+    return (
+      trucks: PickOption.trucks(m['trucks']),
+      drivers: PickOption.drivers(m['drivers']),
+    );
+  }
+
+  /// F4-08 — `POST /trips`. Requires `X-Idempotency-Key`; the server refuses
+  /// the request outright without one.
+  Future<Trip?> create(TripDraft draft, {required String idempotencyKey}) async {
+    final res = await _api.post<Map<dynamic, dynamic>>(
+      '/trips',
+      body: draft.toJson(),
+      idempotencyKey: idempotencyKey,
+    );
+    final data = res['data'];
+    return data is Map ? Trip.fromJson(data) : null;
   }
 
   /// F4-07 — `PATCH /trips/:id/status`.
@@ -277,3 +353,70 @@ final tripByIdProvider = Provider.family<Trip?, String>((ref, id) {
   }
   return null;
 });
+
+
+/// Which tab of the detail screen is showing.
+enum TripTab {
+  charges('Charges'),
+  payments('Payments'),
+  expenses('Expenses'),
+  docs('Docs');
+
+  const TripTab(this.label);
+
+  final String label;
+}
+
+class LedgerState {
+  const LedgerState({this.ledger, this.loading = false, this.denied = false, this.failed = false});
+
+  final Ledger? ledger;
+  final bool loading;
+
+  /// The role cannot read this ledger. A permanently empty tab with no
+  /// explanation reads as "there is nothing here", which is a different and
+  /// untrue claim.
+  final bool denied;
+
+  final bool failed;
+}
+
+/// One trip's three ledgers, each fetched the first time its tab is opened.
+///
+/// Keyed by trip id so moving between trips does not show the previous one's
+/// rows for a frame.
+final tripLedgersProvider =
+    NotifierProvider.family<TripLedgersController, Map<TripTab, LedgerState>, String>(
+        TripLedgersController.new);
+
+class TripLedgersController
+    extends FamilyNotifier<Map<TripTab, LedgerState>, String> {
+  @override
+  Map<TripTab, LedgerState> build(String tripId) => const {};
+
+  /// Fetches a tab once. Re-opening a tab shows what was already loaded
+  /// rather than flashing a spinner over rows that have not changed.
+  Future<void> ensure(TripTab tab, {bool force = false}) async {
+    final existing = state[tab];
+    if (!force && existing != null && (existing.loading || existing.ledger != null)) {
+      return;
+    }
+    state = {...state, tab: const LedgerState(loading: true)};
+
+    try {
+      final repo = ref.read(tripRepositoryProvider);
+      final rows = switch (tab) {
+        TripTab.charges => await repo.charges(arg),
+        TripTab.payments => await repo.payments(arg),
+        TripTab.expenses => await repo.expenses(arg),
+        TripTab.docs => <LedgerEntry>[],
+      };
+      state = {...state, tab: LedgerState(ledger: Ledger.of(rows))};
+    } on ApiError catch (e) {
+      state = {
+        ...state,
+        tab: LedgerState(denied: e.status == 403, failed: e.status != 403),
+      };
+    }
+  }
+}

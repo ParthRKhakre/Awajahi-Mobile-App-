@@ -1,0 +1,347 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/tokens.dart';
+import '../../../core/time/ist.dart';
+import '../../../ui/widgets/states.dart';
+import '../../documents/document_controller.dart';
+import '../../documents/models/document.dart';
+import '../models/trip_ledger.dart';
+import '../trip_controller.dart';
+
+/// Board 12's segmented control and the panel under it.
+class TripTabs extends ConsumerStatefulWidget {
+  const TripTabs({super.key, required this.tripId});
+
+  final String tripId;
+
+  @override
+  ConsumerState<TripTabs> createState() => _TripTabsState();
+}
+
+class _TripTabsState extends ConsumerState<TripTabs> {
+  TripTab _tab = TripTab.charges;
+
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(
+        () => ref.read(tripLedgersProvider(widget.tripId).notifier).ensure(_tab));
+  }
+
+  void _select(TripTab tab) {
+    setState(() => _tab = tab);
+    ref.read(tripLedgersProvider(widget.tripId).notifier).ensure(tab);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final states = ref.watch(tripLedgersProvider(widget.tripId));
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _Segments(selected: _tab, onSelect: _select),
+        const SizedBox(height: Space.s3),
+        Container(
+          width: double.infinity,
+          decoration: BoxDecoration(
+            color: c.card,
+            borderRadius: Radii.cardBorder,
+            border: Border.all(color: c.border),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: Space.s4),
+          child: _tab == TripTab.docs
+              ? _DocsPanel(tripId: widget.tripId)
+              : _LedgerPanel(tab: _tab, state: states[_tab]),
+        ),
+      ],
+    );
+  }
+}
+
+class _Segments extends StatelessWidget {
+  const _Segments({required this.selected, required this.onSelect});
+
+  final TripTab selected;
+  final ValueChanged<TripTab> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = context.text;
+
+    return Container(
+      height: 38,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: c.surface1,
+        borderRadius: Radii.controlBorder,
+      ),
+      child: Row(
+        children: [
+          for (final tab in TripTab.values)
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => onSelect(tab),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: tab == selected ? c.surface3 : Colors.transparent,
+                    borderRadius: BorderRadius.circular(7),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    tab.label,
+                    style: t.label.copyWith(
+                      color: tab == selected ? c.text : c.textMuted,
+                      fontWeight:
+                          tab == selected ? FontWeight.w600 : FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LedgerPanel extends StatelessWidget {
+  const _LedgerPanel({required this.tab, required this.state});
+
+  final TripTab tab;
+  final LedgerState? state;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = context.text;
+
+    if (state == null || state!.loading) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: Space.s5),
+        child: Column(children: [
+          SkeletonBox(width: double.infinity, height: 16),
+          SizedBox(height: Space.s3),
+          SkeletonBox(width: double.infinity, height: 16),
+        ]),
+      );
+    }
+
+    if (state!.denied) {
+      return _Note(
+        icon: Icons.lock_outline,
+        // Not "nothing here" — this role is not allowed to see it, which is a
+        // different fact and one the reader can act on.
+        text: 'Your role cannot see ${tab.label.toLowerCase()} on a trip.',
+      );
+    }
+
+    if (state!.failed) {
+      return _Note(
+        icon: Icons.cloud_off_outlined,
+        text: "Couldn't load ${tab.label.toLowerCase()}.",
+      );
+    }
+
+    final ledger = state!.ledger ?? Ledger.empty;
+    if (ledger.isEmpty) {
+      return _Note(
+        icon: Icons.receipt_long_outlined,
+        text: switch (tab) {
+          TripTab.charges => 'No charges on this trip.',
+          TripTab.payments => 'Nothing received against this trip yet.',
+          TripTab.expenses => 'No expenses logged for this trip.',
+          TripTab.docs => 'No papers filed against this trip.',
+        },
+      );
+    }
+
+    return Column(
+      children: [
+        for (var i = 0; i < ledger.entries.length; i++) ...[
+          if (i != 0) Divider(height: 1, color: c.border),
+          _Row(entry: ledger.entries[i]),
+        ],
+        Divider(height: 1, color: c.border),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: Space.s3 + 1),
+          child: Row(
+            children: [
+              Text('${ledger.entries.length} '
+                  '${ledger.entries.length == 1 ? "entry" : "entries"}',
+                  style: t.caption.copyWith(color: c.textDim)),
+              const Spacer(),
+              Text(ledger.total.format(),
+                  style: t.bodyStrong.copyWith(color: c.text).tnum),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _Row extends StatelessWidget {
+  const _Row({required this.entry});
+
+  final LedgerEntry entry;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = context.text;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: Space.s3),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(entry.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: t.body.copyWith(color: c.text)),
+                    ),
+                    if (entry.hasAttachment) ...[
+                      const SizedBox(width: 6),
+                      Icon(Icons.attach_file, size: 13, color: c.textDim),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  [
+                    if (entry.date != null) shortDate(entry.date!),
+                    if (entry.tag != null) entry.tag!,
+                    if (entry.note != null) entry.note!,
+                  ].join('  ·  '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: t.caption.copyWith(color: c.textDim),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: Space.s3),
+          Text(
+            entry.signPositive
+                ? entry.amount.format(signed: true)
+                : entry.amount.format(),
+            style: t.body
+                .copyWith(color: entry.signPositive ? c.success : c.text)
+                .tnum,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The Docs tab reads the document library the app already keeps rather than
+/// asking the server again: papers are filed against a trip by `owner_type`
+/// and `owner_id`, so the rows are already in hand and the tab works offline.
+class _DocsPanel extends ConsumerWidget {
+  const _DocsPanel({required this.tripId});
+
+  final String tripId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final t = context.text;
+    final state = ref.watch(documentControllerProvider);
+
+    if (state.library == null) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: Space.s5),
+        child: SkeletonBox(width: double.infinity, height: 16),
+      );
+    }
+
+    final docs = ref
+        .read(documentControllerProvider.notifier)
+        .all
+        .where((d) => d.ownerType == DocOwner.trip && d.ownerId == tripId)
+        .toList();
+
+    if (docs.isEmpty) {
+      return const _Note(
+        icon: Icons.folder_open_outlined,
+        text: 'No papers filed against this trip.',
+      );
+    }
+
+    return Column(
+      children: [
+        for (var i = 0; i < docs.length; i++) ...[
+          if (i != 0) Divider(height: 1, color: c.border),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: Space.s3),
+            child: Row(
+              children: [
+                Icon(
+                  docs[i].isPdf
+                      ? Icons.picture_as_pdf_outlined
+                      : Icons.image_outlined,
+                  size: 18,
+                  color: c.textMuted,
+                ),
+                const SizedBox(width: Space.s3),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(docs[i].name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: t.body.copyWith(color: c.text)),
+                      const SizedBox(height: 2),
+                      Text(docs[i].subtitle,
+                          style: t.caption.copyWith(color: c.textDim).tnum),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _Note extends StatelessWidget {
+  const _Note({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = context.text;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: Space.s5),
+      child: Row(
+        children: [
+          Icon(icon, size: 17, color: c.textDim),
+          const SizedBox(width: Space.s3),
+          Expanded(
+            child: Text(text, style: t.body.copyWith(color: c.textMuted)),
+          ),
+        ],
+      ),
+    );
+  }
+}

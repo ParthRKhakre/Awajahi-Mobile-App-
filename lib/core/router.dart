@@ -18,6 +18,7 @@ import '../features/compliance/screens/expiring_soon_screen.dart';
 import '../features/compliance/screens/lorry_compliance_screen.dart';
 import '../features/compliance/screens/reminders_screen.dart';
 import '../features/home/screens/home_screen.dart';
+import '../features/trips/screens/trip_create_screen.dart';
 import '../features/trips/screens/trip_detail_screen.dart';
 import '../features/trips/screens/trip_list_screen.dart';
 import '../features/shell/app_shell.dart';
@@ -149,6 +150,10 @@ final routerProvider = Provider<GoRouter>((ref) {
                 path: '/trips',
                 builder: (_, _) => const TripListScreen(),
                 routes: [
+                  GoRoute(
+                    path: 'new',
+                    builder: (_, _) => const TripCreateScreen(),
+                  ),
                   GoRoute(
                     path: ':id',
                     builder: (_, s) =>

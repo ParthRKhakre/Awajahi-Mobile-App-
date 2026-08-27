@@ -3,6 +3,39 @@
 Versions are `major.minor.patch+build`. The build number is what Android uses
 to decide an upgrade, so it only ever increases.
 
+## Phase 4 — Trips
+
+Trip list with search, status filters and infinite scroll; detail with the
+six-rung timeline and a money receipt; the charges, payments, expenses and
+docs tabs; the one-step status advance; and create-trip in three steps.
+
+The list is the only place infinite scroll is safe -- `GET /trips` is the one
+list endpoint that paginates properly. It de-dupes by id, because a row
+inserted server-side between two page fetches shifts everything down and the
+same trip arrives twice.
+
+The timeline is read-only. `PATCH /trips/:id/status` is strictly forward,
+exactly one step and irreversible, so the only way to move is the button at
+the bottom, which names the step and asks first.
+
+The money card sums what is on screen rather than reading `/pnl`, so the
+arithmetic a reader can do with their eyes always agrees with the total, and
+it stays truthful with no signal. Deducted charges get their own line -- the
+design's receipt omits them, and without that line the figures do not add up.
+
+The three ledgers come from three collections with three money types on the
+wire: charges and payments are plain Numbers, expenses are Decimal128 that
+serialises to a String. Each is gated on a different permission, so they are
+fetched independently and a 403 on one says so rather than showing an empty
+tab that reads as "nothing here". The docs tab reads the document library the
+app already keeps, so it costs no request and works offline.
+
+Create validates against the server's own rules before it posts -- party,
+start date, FM number and a lorry, plus a supplier and a hire cost above zero
+for a hired one -- so nothing is submitted only to come back as a 400 listing
+what was missing. Switching between own and hired clears the lorry, since
+availability is scoped by ownership.
+
 ## 0.5.2+3 — 28 Aug 2026
 
 First run against a real production account, which is what surfaced these.

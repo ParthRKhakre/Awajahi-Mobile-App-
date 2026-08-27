@@ -7,6 +7,8 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../ui/widgets/states.dart';
+import '../../auth/auth_controller.dart';
+import '../../auth/session.dart';
 import '../models/trip.dart';
 import '../trip_controller.dart';
 import '../widgets/trip_bits.dart';
@@ -69,7 +71,17 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
 
     return Scaffold(
       backgroundColor: c.bg,
-      appBar: AppBar(title: const Text('Trips')),
+      appBar: AppBar(
+        title: const Text('Trips'),
+        actions: [
+          if (ref.watch(permissionsProvider).can(Res.trips, Act.create))
+            IconButton(
+              tooltip: 'New trip',
+              icon: const Icon(Icons.add),
+              onPressed: () => context.push('/trips/new'),
+            ),
+        ],
+      ),
       body: RefreshIndicator(
         color: c.primary,
         backgroundColor: c.surface2,

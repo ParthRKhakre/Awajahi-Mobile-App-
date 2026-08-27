@@ -26,6 +26,9 @@ import 'features/documents/screens/document_list_screen.dart';
 import 'features/documents/screens/document_upload_screen.dart';
 import 'features/fleet/fleet_repository.dart';
 import 'features/home/home_controller.dart';
+import 'core/money/money.dart';
+import 'features/trips/models/trip_draft.dart';
+import 'features/trips/screens/trip_create_screen.dart';
 import 'features/trips/screens/trip_detail_screen.dart';
 import 'features/trips/screens/trip_list_screen.dart';
 import 'features/trips/trip_controller.dart';
@@ -271,6 +274,26 @@ final _documents = <Map<String, dynamic>>[
     'uploaded_date': _iso(-3),
   },
   {
+    'document_id': 'doc-pod-t0184',
+    'owner_type': 'trip',
+    'owner_id': 't-0184',
+    'display_name': 'POD — Raipur delivery',
+    'doc_type': 'POD',
+    'mime_type': 'application/pdf',
+    'size_bytes': 88_000,
+    'uploaded_date': null,
+  },
+  {
+    'document_id': 'doc-eway-t0184',
+    'owner_type': 'trip',
+    'owner_id': 't-0184',
+    'display_name': 'E-way bill 4412887',
+    'doc_type': 'E-way bill',
+    'mime_type': 'application/pdf',
+    'size_bytes': 41_000,
+    'uploaded_date': null,
+  },
+  {
     'document_id': 'doc-pod-1',
     'owner_type': 'trip',
     'owner_id': 'TRIP-2026-0881',
@@ -491,6 +514,20 @@ Map<String, Object?> _tripPage() => {
       ],
     };
 
+/// Step one already satisfied, so the later steps can be looked at.
+TripDraft _seedDraft() => TripDraft(
+      origin: 'Nagpur',
+      destination: 'Raipur',
+      partyId: 'p1',
+      partyName: 'Sharma Transport Co.',
+      startDate: DateTime.now(),
+      truckNo: 'MH 12 AB 1234',
+      driverName: 'Ravi Kumar',
+      freight: Money.fromRupees(68000),
+      fmNo: 'FM-2026-118',
+      lr: 'LR-88213',
+    );
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -564,6 +601,15 @@ final _previewRouter = GoRouter(
       path: '/trips',
       builder: (_, _) => const TripListScreen(),
       routes: [
+        GoRoute(path: 'new', builder: (_, _) => const TripCreateScreen()),
+        GoRoute(
+          path: 'new-lorry',
+          builder: (_, _) => TripCreateScreen(initialStep: 1, initial: _seedDraft()),
+        ),
+        GoRoute(
+          path: 'new-freight',
+          builder: (_, _) => TripCreateScreen(initialStep: 2, initial: _seedDraft()),
+        ),
         GoRoute(
           path: ':id',
           builder: (_, s) => TripDetailScreen(id: s.pathParameters['id']!),
@@ -632,6 +678,9 @@ class _Index extends StatelessWidget {
     ('Trips', 'List, filter, infinite scroll', '/trips'),
     ('Trip detail', 'Timeline, money receipt, advance', '/trips/t-0184'),
     ('Trip settled', 'Zero balance reads green, not amber', '/trips/t-0179'),
+    ('New trip', 'Three steps, pickers, validation', '/trips/new'),
+    ('New trip step 2', 'Lorry, hired toggle, hire cost', '/trips/new-lorry'),
+    ('New trip step 3', 'Freight, LR rule, summary', '/trips/new-freight'),
     ('Home', 'KPIs, money, receivables, activity', '/home'),
     ('Home — day one', 'New account: the checklist', '/home-new'),
     ('Home — a section down', 'Money failed, the rest must draw', '/home-partial'),

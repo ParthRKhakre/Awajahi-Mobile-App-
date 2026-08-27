@@ -13,6 +13,7 @@ import '../../auth/session.dart';
 import '../models/trip.dart';
 import '../trip_controller.dart';
 import '../widgets/trip_bits.dart';
+import '../widgets/trip_tabs.dart';
 
 /// Boards 12 and 13 — F4-04, 05, 07.
 class TripDetailScreen extends ConsumerStatefulWidget {
@@ -105,6 +106,8 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
             TripTimeline(status: trip.status),
             const SizedBox(height: Space.s3),
             _MoneyReceipt(trip: trip),
+            const SizedBox(height: Space.s4),
+            TripTabs(tripId: trip.id),
             const SizedBox(height: Space.s5),
             _Details(trip: trip),
           ],
