@@ -495,6 +495,11 @@ class _NothingChecked extends ConsumerWidget {
     final blocked = summary.needIdentityCount;
     final ready = summary.fleetSize - blocked;
 
+    // "We haven't looked up challans for any of your lorries" is the wrong
+    // sentence when there are no lorries, and the button under it starts a
+    // fleet-wide lookup that bills per vehicle -- against a fleet of nothing.
+    final noFleet = summary.fleetSize == 0;
+
     return Padding(
       padding: const EdgeInsets.only(top: 44),
       child: Column(
@@ -506,17 +511,26 @@ class _NothingChecked extends ConsumerWidget {
               color: c.surface2,
               borderRadius: BorderRadius.circular(20),
             ),
-            child: Icon(Icons.receipt_long_outlined, size: 32, color: c.textDim),
+            child: Icon(
+              noFleet
+                  ? Icons.local_shipping_outlined
+                  : Icons.receipt_long_outlined,
+              size: 32,
+              color: c.textDim,
+            ),
           ),
           const SizedBox(height: Space.s5),
-          Text('Nothing checked yet', style: t.titleM.copyWith(color: c.text)),
+          Text(noFleet ? 'No lorries yet' : 'Nothing checked yet',
+              style: t.titleM.copyWith(color: c.text)),
           const SizedBox(height: Space.s2),
           Text(
-            "We haven't looked up challans for any of your lorries.",
+            noFleet
+                ? 'Add a lorry and its challans will be checked here.'
+                : "We haven't looked up challans for any of your lorries.",
             textAlign: TextAlign.center,
             style: t.body.copyWith(color: c.textMuted, height: 1.55),
           ),
-          const SizedBox(height: Space.s6 - 2),
+          if (!noFleet) const SizedBox(height: Space.s6 - 2),
           if (blocked > 0)
             Container(
               padding: const EdgeInsets.all(Space.s4),
@@ -551,16 +565,18 @@ class _NothingChecked extends ConsumerWidget {
                 ],
               ),
             ),
-          const SizedBox(height: Space.s3 + 2),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              onPressed: () => context.push('/challans/sync'),
-              child: Text(blocked > 0
-                  ? 'Set up $blocked ${blocked == 1 ? 'lorry' : 'lorries'}'
-                  : 'Check all lorries'),
+          if (!noFleet) ...[
+            const SizedBox(height: Space.s3 + 2),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: () => context.push('/challans/sync'),
+                child: Text(blocked > 0
+                    ? 'Set up $blocked ${blocked == 1 ? 'lorry' : 'lorries'}'
+                    : 'Check all lorries'),
+              ),
             ),
-          ),
+          ],
           if (ready > 0) ...[
             const SizedBox(height: Space.s3),
             Text(

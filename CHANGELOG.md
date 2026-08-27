@@ -3,6 +3,23 @@
 Versions are `major.minor.patch+build`. The build number is what Android uses
 to decide an upgrade, so it only ever increases.
 
+## 0.5.2+3 — 28 Aug 2026
+
+First run against a real production account, which is what surfaced these.
+
+- **Challans offered "Check all lorries" on an account with no lorries.**
+  That button starts a fleet-wide lookup billed per vehicle. Compliance
+  already distinguished the no-fleet case; Challans now matches it and drops
+  the button entirely when the fleet is empty.
+- Documents drew a filter row reading "All 0" and a sort note above its own
+  empty state — three pieces of furniture describing nothing.
+- The More tab's content ran under the floating action button, half hiding
+  the permission chips.
+
+Also verified on the real account: login, the session surviving an in-place
+upgrade, and every screen decoding genuinely empty API responses without
+error.
+
 ## 0.5.1+2 — 28 Aug 2026
 
 Fixes found by exercising the first code-shrunk build.

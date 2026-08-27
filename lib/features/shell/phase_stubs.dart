@@ -43,8 +43,11 @@ class PhaseStub extends ConsumerWidget {
       backgroundColor: c.bg,
       appBar: AppBar(title: Text(title)),
       body: ListView(
+        // Extra bottom room: this sits inside the tab shell, and the FAB
+        // floats over the last row otherwise -- the permission chips were
+        // half hidden behind it.
         padding: const EdgeInsets.fromLTRB(
-            Space.gutter, 0, Space.gutter, Space.s8),
+            Space.gutter, 0, Space.gutter, Space.s8 * 2),
         children: [
           if (user != null && showDiagnostics) ...[
             Card(

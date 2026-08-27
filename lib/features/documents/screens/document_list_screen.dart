@@ -90,9 +90,14 @@ class DocumentListScreen extends ConsumerWidget {
           ),
           const SizedBox(height: Space.s3),
         ],
-        _Filters(state: state),
-        const SizedBox(height: Space.s2 + 2),
-        _Summary(lib: lib),
+        // A filter row reading "All 0" over a sort note, above an empty
+        // state, is three pieces of furniture describing nothing. On a brand
+        // new account the empty state should stand alone.
+        if (!lib.isEmpty || state.filter != null) ...[
+          _Filters(state: state),
+          const SizedBox(height: Space.s2 + 2),
+          _Summary(lib: lib),
+        ],
         if (queuedUploads.isNotEmpty) ...[
           const SizedBox(height: Space.s3),
           _QueuedUploads(rows: queuedUploads),
