@@ -147,12 +147,12 @@ final routerProvider = Provider<GoRouter>((ref) {
                 path: '/trips',
                 builder: (_, _) => const PhaseStub(
                   title: 'Trips',
-                  phase: 'Phase 4 · Trips',
+                  phase: 'In build',
                   delivers:
-                      'Paginated trip list with search and status filters, '
-                      'trip detail with the six-step timeline, charges, '
-                      'payments and expenses tabs, and the one-step status '
-                      'move. Designed on boards 11 to 13.',
+                      'Every trip with search and status filters, the full '
+                      'timeline from booking to POD, and its charges, '
+                      'payments and expenses — so you can answer any trip '
+                      'question from the roadside.',
                 ),
               ),
             ],
@@ -163,11 +163,11 @@ final routerProvider = Provider<GoRouter>((ref) {
                 path: '/money',
                 builder: (_, _) => const PhaseStub(
                   title: 'Money',
-                  phase: 'Phase 6 · Money & Reports',
+                  phase: 'In build',
                   delivers:
-                      'In, out and net for the period, the category donut, the '
-                      'transactions list and the five reports. Designed on '
-                      'boards 14 and 15.',
+                      'Money in, out and net for any period, spend by '
+                      'category, the full transaction list and your reports — '
+                      'your cash position on a phone.',
                 ),
               ),
             ],
@@ -178,11 +178,10 @@ final routerProvider = Provider<GoRouter>((ref) {
                 path: '/more',
                 builder: (_, _) => const PhaseStub(
                   title: 'More',
-                  phase: 'Phases 1, 2 and 7',
+                  phase: 'In build',
                   delivers:
-                      'Challans and Compliance are built. Documents needs '
-                      'BE-03 first; share links need BE-06 and BE-07. Then '
-                      'Contacts and Fleet.',
+                      'Parties, suppliers, lorries and drivers — full lookup '
+                      'for every contact and vehicle on your books.',
                   showDiagnostics: true,
                 ),
               ),

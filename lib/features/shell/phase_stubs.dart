@@ -46,7 +46,7 @@ class PhaseStub extends ConsumerWidget {
         padding: const EdgeInsets.fromLTRB(
             Space.gutter, 0, Space.gutter, Space.s8),
         children: [
-          if (user != null) ...[
+          if (user != null && showDiagnostics) ...[
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(Space.s4),
@@ -94,7 +94,7 @@ class PhaseStub extends ConsumerWidget {
                 children: [
                   Text(phase, style: t.eyebrow.copyWith(color: c.primary)),
                   const SizedBox(height: Space.s2),
-                  Text('Not built yet', style: t.titleM.copyWith(color: c.text)),
+                  Text('Coming soon', style: t.titleM.copyWith(color: c.text)),
                   const SizedBox(height: Space.s2),
                   Text(delivers,
                       style: t.body.copyWith(color: c.textMuted, height: 1.5)),

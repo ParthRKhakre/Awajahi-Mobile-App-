@@ -1,6 +1,16 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Flutter declares INTERNET only in the debug and profile manifests, for
+         the hot-reload channel. A release build without this line has no
+         network at all, and every request fails as a transport error that is
+         indistinguishable from genuinely being offline. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- connectivity_plus, which gates the outbox drain. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
     <application
-        android:label="awajahi"
+        android:label="Awajahi"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

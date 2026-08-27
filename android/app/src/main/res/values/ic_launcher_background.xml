@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The primary brand green. The adaptive foreground is the ink glyph
+         alone, so this tile carries the colour and survives whatever mask
+         the launcher applies. -->
+    <color name="ic_launcher_background">#10B981</color>
+</resources>
