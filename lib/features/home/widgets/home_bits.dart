@@ -186,7 +186,11 @@ class ActivityRow extends StatelessWidget {
 
     final when = item.at;
     final trailing = [
-      if (when != null) relative(when).toLowerCase(),
+      // Not lowercased. Past a week `relative` returns an absolute date, and
+      // folding that gives "9 aug" — the same bug the compliance screens had.
+      // This line stands alone rather than sitting mid-sentence, so it wants
+      // `relative` as-is, not `relativePhrase`.
+      if (when != null) relative(when),
       if (item.hasActor) item.actorName,
     ].join('  ·  ');
 

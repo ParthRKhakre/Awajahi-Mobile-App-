@@ -188,7 +188,11 @@ class TripListState {
   final bool hasMore;
 
   bool get hasData => trips.isNotEmpty;
-  bool get isFiltered => filter != TripFilter.active || search.trim().isNotEmpty;
+  /// "Active" is the default, but it is still a filter: an account whose
+  /// trips have all been delivered opens on an empty list, and telling that
+  /// owner "trips you create will show up here" is both wrong and a dead end.
+  bool get isFiltered =>
+      filter != TripFilter.all || search.trim().isNotEmpty;
 
   TripListState copyWith({
     List<Trip>? trips,

@@ -140,10 +140,19 @@ class Receivables {
 
 /// `GET /api/money-overview`.
 class MoneyStrip {
-  const MoneyStrip({required this.moneyIn, required this.moneyOut});
+  const MoneyStrip({
+    required this.moneyIn,
+    required this.moneyOut,
+    this.exact = true,
+  });
 
   final Money moneyIn;
   final Money moneyOut;
+
+  /// True when the server returned `cash_in`. Against one that has not been
+  /// upgraded, the figure counts settled freight twice — and Home has to say
+  /// so, or the Money tab carries a caveat that Home silently contradicts.
+  final bool exact;
 
   Money get net => Money.fromPaise(moneyIn.paise - moneyOut.paise);
 
@@ -152,10 +161,11 @@ class MoneyStrip {
     // and adds accrued freight revenue on top of the party payments that
     // settle it, so a paid trip is counted twice. Prefer the honest one; fall
     // back only for a server that predates the fix.
-    final cash = j['cash_in'] ?? j['money_in'];
+    final cash = j['cash_in'];
     return MoneyStrip(
-      moneyIn: Money.from(cash),
+      moneyIn: Money.from(cash ?? j['money_in']),
       moneyOut: Money.from(j['money_out']),
+      exact: cash != null,
     );
   }
 }

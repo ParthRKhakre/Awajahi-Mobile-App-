@@ -8,6 +8,7 @@ import '../../../core/theme/tokens.dart';
 import '../../../core/time/ist.dart';
 import '../../../ui/widgets/states.dart';
 import '../../auth/auth_controller.dart';
+import '../../auth/screens/tenant_switcher.dart';
 import '../../compliance/compliance_controller.dart';
 import '../home_controller.dart';
 import '../models/dashboard.dart';
@@ -223,10 +224,19 @@ class _Greeting extends ConsumerWidget {
     // so this shows the person and falls back to the role only when the role
     // says something. For an owner it does not; for an accountant looking at
     // someone else's books it very much does.
-    final role = user?.memberships
+    final membership = user?.memberships
         .where((m) => m.ownerId == user.activeTenantId)
-        .firstOrNull
-        ?.roleName;
+        .firstOrNull;
+    final multi = user?.hasMultipleTenants ?? false;
+
+    // The company where the server names it, the person otherwise. Board 09
+    // puts the company here; until the switcher had somewhere to go, the name
+    // was not worth fetching.
+    final title = membership?.companyName?.trim().isNotEmpty == true
+        ? membership!.companyName!.trim()
+        : (user?.name.isNotEmpty == true ? user!.name : 'Awajahi');
+
+    final role = membership?.roleName;
     final tenant = (role == null || role.toLowerCase() == 'owner') ? null : role;
 
     return Padding(
@@ -240,13 +250,28 @@ class _Greeting extends ConsumerWidget {
                 Text(longDate(nowIst()),
                     style: t.caption.copyWith(color: c.textDim).tnum),
                 const SizedBox(height: 1),
-                Text(
-                  // The company, not the person. Whose books am I looking at
-                  // is the question a multi-tenant owner actually has.
-                  user?.name.isNotEmpty == true ? user!.name : 'Awajahi',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: t.titleM,
+                // Tappable only when there is somewhere to go: a chevron on
+                // a single-company account is a control that does nothing.
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: multi ? () => TenantSwitcher.show(context) : null,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: t.titleM,
+                        ),
+                      ),
+                      if (multi) ...[
+                        const SizedBox(width: 5),
+                        Icon(Icons.expand_more, size: 17, color: c.textDim),
+                      ],
+                    ],
+                  ),
                 ),
                 if (tenant != null && tenant.isNotEmpty)
                   Text(tenant, style: t.caption.copyWith(color: c.textDim)),
@@ -371,6 +396,21 @@ class _MoneyCard extends StatelessWidget {
             ),
           ),
         ]),
+        // The same caveat the Money tab carries. Showing it there and not
+        // here would let one screen quietly contradict the other.
+        if (!money.exact) ...[
+          const SizedBox(height: Space.s3),
+          Row(children: [
+            Icon(Icons.info_outline, size: 12, color: c.textDim),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                'Indicative — settled freight is counted twice.',
+                style: t.caption.copyWith(color: c.textDim),
+              ),
+            ),
+          ]),
+        ],
       ]),
     );
   }

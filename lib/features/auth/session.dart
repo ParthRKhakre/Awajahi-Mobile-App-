@@ -88,9 +88,26 @@ class TenantMembership {
   const TenantMembership({
     required this.ownerId,
     required this.roleName,
+    this.companyName,
     this.linkedEntityId,
     this.status,
   });
+
+  /// The company this membership is *in*. Null against a server that predates
+  /// it, in which case the switcher falls back to the role — which is the
+  /// state that made a switcher useless in the first place.
+  final String? companyName;
+
+  /// What to show in the switcher: the company where it is known, the role
+  /// otherwise, and never an empty row.
+  String get label {
+    final n = companyName?.trim();
+    if (n != null && n.isNotEmpty) return n;
+    final r = roleName.trim();
+    return r.isEmpty ? 'Company' : '${r[0].toUpperCase()}${r.substring(1)}';
+  }
+
+  bool get isActive => status == null || status == 'active';
 
   final String ownerId;
   final String roleName;
@@ -100,6 +117,7 @@ class TenantMembership {
   factory TenantMembership.fromJson(Map<dynamic, dynamic> j) => TenantMembership(
         ownerId: j['owner_id']?.toString() ?? '',
         roleName: j['role_name']?.toString() ?? '',
+        companyName: j['company_name']?.toString(),
         linkedEntityId: j['linked_entity_id']?.toString(),
         status: j['status']?.toString(),
       );
@@ -107,6 +125,7 @@ class TenantMembership {
   Map<String, dynamic> toJson() => {
         'owner_id': ownerId,
         'role_name': roleName,
+        'company_name': companyName,
         'linked_entity_id': linkedEntityId,
         'status': status,
       };

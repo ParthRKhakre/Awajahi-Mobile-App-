@@ -135,9 +135,12 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
           height: MediaQuery.sizeOf(context).height * 0.5,
           child: EmptyState(
             icon: state.isFiltered ? Icons.search_off : Icons.route_outlined,
-            title: state.isFiltered ? 'No trips match' : 'No trips yet',
+            title: state.isFiltered
+                ? 'No ${state.filter.label.toLowerCase()} trips'
+                : 'No trips yet',
             body: state.isFiltered
-                ? 'Nothing under this filter. Try another, or clear the search.'
+                ? 'Nothing under this filter. There may be trips under '
+                    'another one.'
                 : 'Trips you create will show up here, newest first.',
             action: state.isFiltered
                 ? OutlinedButton(
@@ -146,9 +149,9 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
                       _debounce?.cancel();
                       ref.read(tripListProvider.notifier)
                         ..setSearch('')
-                        ..setFilter(TripFilter.active);
+                        ..setFilter(TripFilter.all);
                     },
-                    child: const Text('Clear filters'),
+                    child: const Text('Show all trips'),
                   )
                 : null,
           ),
