@@ -19,6 +19,7 @@ import '../features/compliance/screens/lorry_compliance_screen.dart';
 import '../features/compliance/screens/reminders_screen.dart';
 import '../features/capture/screens/add_expense_screen.dart';
 import '../features/capture/screens/record_payment_screen.dart';
+import '../features/contacts/screens/contacts_screen.dart';
 import '../features/home/screens/home_screen.dart';
 import '../features/money/screens/money_screen.dart';
 import '../features/money/screens/reports_screen.dart';
@@ -92,6 +93,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/capture/payment',
         builder: (_, _) => const RecordPaymentScreen(),
+      ),
+
+      GoRoute(
+        path: '/contacts',
+        builder: (_, _) => const ContactsScreen(),
       ),
 
       GoRoute(
@@ -210,10 +216,10 @@ final routerProvider = Provider<GoRouter>((ref) {
                 path: '/more',
                 builder: (_, _) => const PhaseStub(
                   title: 'More',
-                  phase: 'In build',
+                  phase: 'Everything so far',
                   delivers:
-                      'Parties, suppliers, lorries and drivers — full lookup '
-                      'for every contact and vehicle on your books.',
+                      'Profile, company and team settings are still to come. '
+                      'Everything you have today is below.',
                   showDiagnostics: true,
                 ),
               ),

@@ -3,6 +3,24 @@
 Versions are `major.minor.patch+build`. The build number is what Android uses
 to decide an upgrade, so it only ever increases.
 
+## Phase 7 — Contacts & Fleet
+
+Customers, suppliers, drivers and lorries behind one screen — the last
+"Coming soon" card in the app.
+
+The reason they are not one generic list is the balance. `Party.balance` is
+computed as what the customer still owes, so positive means **they owe us**.
+`Driver.current_balance` carries the opposite convention, commented on its own
+model as "Positive = we owe, Negative = driver owes". Showing both as
+"Balance ₹5,000" would tell an owner to chase money they actually owe, so the
+direction travels with the number and the figure is shown unsigned — the
+label carries the sign. Amber appears only where there is money to collect.
+
+Lorries read the fleet cache that Challans and Compliance already keep, so
+that list costs no request and works from first launch. The other three
+arrive whole (BE-03 made paging opt-in) and are cached, so searching is a
+local scan and works with no signal.
+
 ## Phase 6 — Money & Reports
 
 Money overview with period chips and a spend donut, the transactions list,

@@ -210,6 +210,14 @@ class _LiveModules extends ConsumerWidget {
             subtitle: 'Every paper, filed by what it belongs to',
             path: '/documents',
           ),
+          Divider(height: 1, color: c.border),
+          _ModuleRow(
+            icon: Icons.people_outline,
+            colour: c.secondary,
+            title: 'Contacts & fleet',
+            subtitle: 'Customers, suppliers, drivers and lorries',
+            path: '/contacts',
+          ),
         ]),
       ),
     );

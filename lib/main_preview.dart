@@ -26,6 +26,9 @@ import 'features/documents/screens/document_list_screen.dart';
 import 'features/documents/screens/document_upload_screen.dart';
 import 'features/fleet/fleet_repository.dart';
 import 'features/home/home_controller.dart';
+import 'features/contacts/contacts_controller.dart';
+import 'features/contacts/models/contact.dart';
+import 'features/contacts/screens/contacts_screen.dart';
 import 'features/money/money_controller.dart';
 import 'features/money/screens/money_screen.dart';
 import 'features/money/screens/reports_screen.dart';
@@ -543,6 +546,34 @@ Future<void> main() async {
   await db.writeCache(DocumentRepository.cacheKey, '_anon', _documents);
   await db.writeCache(HomeRepository.cacheKey, '_anon', _homeBundle());
   await db.writeCache(TripRepository.cacheKey, '_anon', _tripPage());
+  await db.writeCache(
+      ContactsRepository.cacheKeyFor(ContactKind.customers), '_anon', [
+    {'party_id': 'p1', 'name': 'Sharma Transport Co.', 'phone': '9822041567',
+     'balance': 32500, 'trip_count': 12},
+    {'party_id': 'p2', 'name': 'Mahalaxmi Steels', 'phone': '9890112233',
+     'balance': 112000, 'trip_count': 4},
+    // An overpayment: we owe them, which must flip the label.
+    {'party_id': 'p3', 'name': 'Guwahati Traders', 'balance': -1500,
+     'trip_count': 1},
+    {'party_id': 'p4', 'name': 'Eastern Freight Movers', 'balance': 0,
+     'trip_count': 7},
+  ]);
+  await db.writeCache(
+      ContactsRepository.cacheKeyFor(ContactKind.drivers), '_anon', [
+    // Decimal128 on the wire, and positive means WE owe.
+    {'driver_id': 'd1', 'name': 'Ravi Kumar', 'contact_number': '9822000111',
+     'current_balance': '5000.00', 'status': 'active'},
+    // Negative: the driver is carrying an advance.
+    {'driver_id': 'd2', 'name': 'Imran Shaikh', 'contact_number': '9890222333',
+     'current_balance': '-2000.00', 'status': 'active'},
+    {'driver_id': 'd3', 'name': 'Sunil Yadav', 'current_balance': '0',
+     'status': 'blacklisted', 'supplier_id': 's1'},
+  ]);
+  await db.writeCache(
+      ContactsRepository.cacheKeyFor(ContactKind.suppliers), '_anon', [
+    {'supplier_id': 's1', 'name': 'Verma Carriers', 'balance': 50000},
+    {'supplier_id': 's2', 'name': 'Highway Logistics', 'balance': 0},
+  ]);
   await db.writeCache(MoneyRepository.overviewCacheKey, '_anon', {
     // The old double-counting figure and the corrected one, side by side, so
     // the screen can be seen taking the right one.
@@ -671,6 +702,12 @@ final _previewRouter = GoRouter(
       ],
     ),
 
+    GoRoute(path: '/contacts', builder: (_, _) => const ContactsScreen()),
+    GoRoute(
+      path: '/contacts-drivers',
+      builder: (_, _) => const ContactsScreen(initial: ContactKind.drivers),
+    ),
+
     GoRoute(path: '/home', builder: (_, _) => const HomeScreen()),
     GoRoute(
       path: '/home-new',
@@ -729,6 +766,8 @@ class _Index extends StatelessWidget {
   const _Index();
 
   static const _routes = [
+    ('Contacts & fleet', 'Four lists, two balance directions', '/contacts'),
+    ('Drivers', 'Positive means YOU owe them', '/contacts-drivers'),
     ('Money', 'Period chips, in/out/net, donut', '/money'),
     ('Transactions', 'Direction, category, paging', '/money/transactions'),
     ('Reports', 'Catalogue and generic renderer', '/money/reports'),
