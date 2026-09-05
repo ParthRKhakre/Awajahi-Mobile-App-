@@ -246,6 +246,14 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
+  /// The status of one row, or null once it has been purged.
+  Future<OutboxStatus?> statusOf(String id) async {
+    final row = await (select(
+      outboxEntries,
+    )..where((t) => t.id.equals(id))).getSingleOrNull();
+    return row?.status;
+  }
+
   Future<void> setAttachmentKey(String id, String key) {
     return (update(outboxEntries)..where((t) => t.id.equals(id))).write(
       OutboxEntriesCompanion(attachmentKey: Value(key)),

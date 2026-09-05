@@ -8,6 +8,7 @@ import '../../core/error/api_error.dart';
 import '../../core/net/api_client.dart';
 import '../../core/outbox/outbox.dart';
 import '../../core/providers.dart';
+import '../../core/refresh.dart';
 import '../auth/auth_controller.dart';
 import 'models/document.dart';
 
@@ -254,6 +255,12 @@ class DocumentController extends Notifier<DocumentState> {
 
   @override
   DocumentState build() {
+    listenForRevalidate(
+      ref,
+      ttl: AppDatabase.listTtl,
+      fetchedAt: () => state.fetchedAt,
+      refresh: () => refresh(background: true),
+    );
     Future.microtask(load);
     return const DocumentState();
   }

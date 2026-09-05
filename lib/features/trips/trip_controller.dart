@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/db/database.dart';
+import '../../core/refresh.dart';
 import '../../core/error/api_error.dart';
 import '../../core/net/api_client.dart';
 import '../../core/providers.dart';
@@ -243,6 +244,15 @@ class TripListController extends Notifier<TripListState> {
 
   @override
   TripListState build() {
+    // Nothing rebuilds this controller: the Trips branch of the shell is kept
+    // alive, so build() runs once per launch. Without this the list showed
+    // whatever it fetched at startup until somebody pulled down.
+    listenForRevalidate(
+      ref,
+      ttl: AppDatabase.listTtl,
+      fetchedAt: () => state.fetchedAt,
+      refresh: () => refresh(background: true),
+    );
     Future.microtask(load);
     return const TripListState(loading: true);
   }

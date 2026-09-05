@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/error/api_error.dart';
+import '../../core/db/database.dart';
+import '../../core/refresh.dart';
 import '../../core/time/ist.dart';
 import '../fleet/fleet_repository.dart';
 import 'models/compliance.dart';
@@ -72,6 +74,12 @@ final truckComplianceProvider = Provider.family<TruckCompliance?, String>((
 class ComplianceController extends Notifier<ComplianceState> {
   @override
   ComplianceState build() {
+    listenForRevalidate(
+      ref,
+      ttl: AppDatabase.listTtl,
+      fetchedAt: () => state.fetchedAt,
+      refresh: () => refresh(background: true),
+    );
     Future.microtask(load);
     return const ComplianceState();
   }

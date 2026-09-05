@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/db/database.dart';
+import '../../core/refresh.dart';
 import '../../core/error/api_error.dart';
 import '../../core/net/api_client.dart';
 import '../../core/providers.dart';
@@ -122,6 +123,12 @@ final homeControllerProvider = NotifierProvider<HomeController, HomeState>(
 class HomeController extends Notifier<HomeState> {
   @override
   HomeState build() {
+    listenForRevalidate(
+      ref,
+      ttl: AppDatabase.dashboardTtl,
+      fetchedAt: () => state.fetchedAt,
+      refresh: () => refresh(background: true),
+    );
     Future.microtask(load);
     return const HomeState();
   }

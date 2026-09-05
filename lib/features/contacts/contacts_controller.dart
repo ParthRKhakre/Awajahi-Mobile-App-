@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/db/database.dart';
 import '../../core/net/api_client.dart';
 import '../../core/providers.dart';
+import '../../core/refresh.dart';
 import '../auth/auth_controller.dart';
 import '../fleet/fleet_repository.dart';
 import 'models/contact.dart';
@@ -86,6 +87,12 @@ final contactsProvider =
 class ContactsController extends FamilyNotifier<ContactsState, ContactKind> {
   @override
   ContactsState build(ContactKind arg) {
+    listenForRevalidate(
+      ref,
+      ttl: AppDatabase.listTtl,
+      fetchedAt: () => state.fetchedAt,
+      refresh: () => refresh(background: true),
+    );
     Future.microtask(load);
     return const ContactsState(loading: true);
   }

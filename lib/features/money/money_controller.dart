@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/db/database.dart';
+import '../../core/refresh.dart';
 import '../../core/error/api_error.dart';
 import '../../core/net/api_client.dart';
 import '../../core/providers.dart';
@@ -156,6 +157,12 @@ class MoneyController extends Notifier<MoneyState> {
 
   @override
   MoneyState build() {
+    listenForRevalidate(
+      ref,
+      ttl: AppDatabase.dashboardTtl,
+      fetchedAt: () => state.fetchedAt,
+      refresh: () => refresh(background: true),
+    );
     Future.microtask(load);
     return const MoneyState(loading: true);
   }

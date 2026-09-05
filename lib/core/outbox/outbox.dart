@@ -41,6 +41,13 @@ class Outbox {
 
   bool _draining = false;
 
+  /// Fired after a drain in which at least one row reached the server.
+  ///
+  /// Cached reads are known-stale at that moment, not merely old: this app
+  /// changed the server state, so the trip list, the money figures and the
+  /// ledgers are all describing a world one write out of date.
+  void Function()? onSent;
+
   /// Queues a mutation and returns its idempotency key.
   ///
   /// [label] is what the pending-items list shows the user — "Diesel ₹14,200".
@@ -87,18 +94,27 @@ class Outbox {
   Future<void> drain() async {
     if (_draining) return;
     _draining = true;
+    var sentAny = false;
     try {
       await _db.recoverInflight();
       while (true) {
         final entry = await _db.nextPending();
         if (entry == null) break;
+        final before = entry.id;
         final keepGoing = await _send(entry);
+        // A row that left the queue is a row the server now has. Rows that
+        // failed permanently also leave, so this asks the table rather than
+        // assuming — it is the difference between "we sent something" and
+        // "we tried".
+        final still = await _db.statusOf(before);
+        if (still == OutboxStatus.done) sentAny = true;
         if (!keepGoing) break;
       }
       await _db.purgeSent();
     } finally {
       _draining = false;
     }
+    if (sentAny) onSent?.call();
   }
 
   /// Returns false when the drain should stop — no connection, so the next row

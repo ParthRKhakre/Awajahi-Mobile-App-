@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/db/database.dart';
+import '../../core/refresh.dart';
 import '../fleet/fleet_repository.dart';
 import '../../core/error/api_error.dart';
 import '../../core/outbox/outbox.dart';
@@ -81,6 +82,12 @@ final truckChallansProvider = Provider.family<TruckChallans?, String>((
 class ChallanController extends Notifier<ChallanState> {
   @override
   ChallanState build() {
+    listenForRevalidate(
+      ref,
+      ttl: AppDatabase.listTtl,
+      fetchedAt: () => state.fetchedAt,
+      refresh: () => refresh(background: true),
+    );
     Future.microtask(load);
     return const ChallanState();
   }

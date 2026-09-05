@@ -3,6 +3,40 @@
 Versions are `major.minor.patch+build`. The build number is what Android uses
 to decide an upgrade, so it only ever increases.
 
+## 0.9.7+11 — 6 Sep 2026
+
+**The app refreshes itself.** It had been fetching once per launch and then
+going quiet: every controller loads from `build()`, which runs once, and a
+controller inside the tab shell is never rebuilt — `indexedStack` keeps all
+four branches alive, so switching to Trips did not re-run it. On resume the
+app drained the outbox and nothing else, pushing what the device owed the
+server without ever pulling what the server had. A trip advanced on the web
+stayed invisible until somebody pulled down.
+
+The cache TTLs were written for exactly this and had never been consulted
+after the first load. They are now.
+
+Two kinds of signal, because they deserve different answers. Coming back to
+the foreground *might* mean new state — the phone may have been in a pocket
+for six hours or six seconds, and refetching after six seconds wastes a
+fleet owner's data, so it is gated on each feature's TTL. A queued write
+reaching the server is not a guess: this app changed that state, so every
+TTL is wrong and everything refreshes regardless of age.
+
+Refreshes are always in the background. What is on screen stays there while
+the request runs — a spinner over good data because someone unlocked their
+phone is worse than data a few seconds old.
+
+Wired into all seven feature controllers: trips, home, money, challans,
+compliance, documents and contacts.
+
+The outbox asks the database whether a row actually reached `done` rather
+than assuming a finished send succeeded — rows that fail permanently also
+leave the queue, and that is the difference between having sent something
+and having tried.
+
+391 tests to 403.
+
 ## 0.9.6+10 — 6 Sep 2026
 
 **The From/To list is the web app's list.** `indianRoutes.js` ported city
