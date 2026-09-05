@@ -37,7 +37,9 @@ class ExpiryBadge extends StatelessWidget {
       height: compact ? 18 : 22,
       padding: EdgeInsets.symmetric(horizontal: compact ? 7 : 9),
       decoration: BoxDecoration(
-        color: entry.isRecorded ? c.tint(colour) : c.textMuted.withValues(alpha: 0.10),
+        color: entry.isRecorded
+            ? c.tint(colour)
+            : c.textMuted.withValues(alpha: 0.10),
         borderRadius: Radii.pillBorder,
       ),
       // A Row with mainAxisSize.min, not `alignment` — an unconstrained
@@ -134,20 +136,30 @@ class BlacklistCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Blacklisted by the RTO',
-                    style: t.bodyStrong.copyWith(color: c.danger)),
+                Text(
+                  'Blacklisted by the RTO',
+                  style: t.bodyStrong.copyWith(color: c.danger),
+                ),
                 const SizedBox(height: 5),
                 // The RTO's own wording, rendered verbatim — not paraphrased.
                 if (reasons.isEmpty)
-                  Text('No reason given.',
-                      style: t.caption.copyWith(color: c.textMuted, height: 1.55))
+                  Text(
+                    'No reason given.',
+                    style: t.caption.copyWith(color: c.textMuted, height: 1.55),
+                  )
                 else
-                  ...reasons.map((r) => Padding(
-                        padding: const EdgeInsets.only(bottom: 2),
-                        child: Text('· $r',
-                            style: t.caption
-                                .copyWith(color: c.textMuted, height: 1.55)),
-                      )),
+                  ...reasons.map(
+                    (r) => Padding(
+                      padding: const EdgeInsets.only(bottom: 2),
+                      child: Text(
+                        '· $r',
+                        style: t.caption.copyWith(
+                          color: c.textMuted,
+                          height: 1.55,
+                        ),
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -184,9 +196,11 @@ class ComplianceCounters extends StatelessWidget {
             children: [
               Text('$n', style: t.titleL.copyWith(color: colour).tnum),
               const SizedBox(height: 2),
-              Text(label,
-                  style: t.caption.copyWith(color: c.textMuted),
-                  textAlign: TextAlign.center),
+              Text(
+                label,
+                style: t.caption.copyWith(color: c.textMuted),
+                textAlign: TextAlign.center,
+              ),
             ],
           ),
         ),
@@ -195,9 +209,19 @@ class ComplianceCounters extends StatelessWidget {
 
     return Row(
       children: [
-        cell(fleet.expiredCount, 'Expired', c.danger, outline: fleet.expiredCount > 0),
+        cell(
+          fleet.expiredCount,
+          'Expired',
+          c.danger,
+          outline: fleet.expiredCount > 0,
+        ),
         const SizedBox(width: Space.s2 + 2),
-        cell(fleet.soonCount, 'Next 30 days', c.warning, outline: fleet.soonCount > 0),
+        cell(
+          fleet.soonCount,
+          'Next 30 days',
+          c.warning,
+          outline: fleet.soonCount > 0,
+        ),
         const SizedBox(width: Space.s2 + 2),
         cell(fleet.validCount, 'All valid', c.success),
         if (fleet.unknownCount > 0) ...[

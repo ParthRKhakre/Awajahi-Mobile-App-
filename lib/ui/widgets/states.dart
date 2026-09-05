@@ -74,8 +74,11 @@ class QueuedChip extends StatelessWidget {
           const SizedBox(width: 6),
           Text(
             '$count waiting to sync',
-            style: context.text.caption
-                .copyWith(color: c.warning, fontSize: 11, fontWeight: FontWeight.w600),
+            style: context.text.caption.copyWith(
+              color: c.warning,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ],
       ),
@@ -122,7 +125,11 @@ class _Centred extends StatelessWidget {
               child: Icon(icon, size: 32, color: iconColor),
             ),
             const SizedBox(height: Space.s5),
-            Text(title, style: t.titleM.copyWith(color: c.text), textAlign: TextAlign.center),
+            Text(
+              title,
+              style: t.titleM.copyWith(color: c.text),
+              textAlign: TextAlign.center,
+            ),
             const SizedBox(height: Space.s2),
             Text(
               body,
@@ -232,7 +239,11 @@ class _SkeletonBoxState extends State<SkeletonBox>
   @override
   void initState() {
     super.initState();
-    if (!WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations) {
+    if (!WidgetsBinding
+        .instance
+        .platformDispatcher
+        .accessibilityFeatures
+        .disableAnimations) {
       _ctrl.repeat();
     }
   }

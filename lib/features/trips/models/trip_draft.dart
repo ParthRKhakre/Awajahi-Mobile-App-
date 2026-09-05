@@ -33,19 +33,19 @@ class PickOption {
       _decode(data, idKeys: const ['supplier_id'], nameKeys: const ['name']);
 
   static List<PickOption> trucks(Object? data) => _decode(
-        data,
-        // A truck is addressed by its plate on a trip, not by truck_id.
-        idKeys: const ['truck_no'],
-        nameKeys: const ['truck_no'],
-        subKeys: const ['truck_type', 'ownership'],
-      );
+    data,
+    // A truck is addressed by its plate on a trip, not by truck_id.
+    idKeys: const ['truck_no'],
+    nameKeys: const ['truck_no'],
+    subKeys: const ['truck_type', 'ownership'],
+  );
 
   static List<PickOption> drivers(Object? data) => _decode(
-        data,
-        idKeys: const ['driver_id'],
-        nameKeys: const ['name'],
-        subKeys: const ['contact_number'],
-      );
+    data,
+    idKeys: const ['driver_id'],
+    nameKeys: const ['name'],
+    subKeys: const ['contact_number'],
+  );
 
   static List<PickOption> _decode(
     Object? data, {
@@ -60,12 +60,14 @@ class PickOption {
       final id = _first(row, idKeys);
       final name = _first(row, nameKeys);
       if (id == null || name == null) continue;
-      out.add(PickOption(
-        id: id,
-        label: name,
-        sublabel: _first(row, subKeys),
-        busy: row['busy'] == true,
-      ));
+      out.add(
+        PickOption(
+          id: id,
+          label: name,
+          sublabel: _first(row, subKeys),
+          busy: row['busy'] == true,
+        ),
+      );
     }
     return out;
   }
@@ -133,8 +135,7 @@ class TripDraft {
       startDate != null;
 
   bool get step2Done =>
-      truckNo != null &&
-      (!hired || (supplierId != null && hireCost.paise > 0));
+      truckNo != null && (!hired || (supplierId != null && hireCost.paise > 0));
 
   bool get step3Done =>
       freight.paise > 0 && fmNo.trim().isNotEmpty && lrLooksValid(lr);
@@ -160,43 +161,39 @@ class TripDraft {
     Money? freight,
     String? lr,
     String? fmNo,
-  }) =>
-      TripDraft(
-        origin: origin ?? this.origin,
-        destination: destination ?? this.destination,
-        partyId: partyId ?? this.partyId,
-        partyName: partyName ?? this.partyName,
-        startDate: startDate ?? this.startDate,
-        hired: hired ?? this.hired,
-        truckNo: clearTruck ? null : (truckNo ?? this.truckNo),
-        driverId: clearDriver ? null : (driverId ?? this.driverId),
-        driverName: clearDriver ? null : (driverName ?? this.driverName),
-        supplierId: clearSupplier ? null : (supplierId ?? this.supplierId),
-        supplierName: clearSupplier ? null : (supplierName ?? this.supplierName),
-        hireCost: hireCost ?? this.hireCost,
-        freight: freight ?? this.freight,
-        lr: lr ?? this.lr,
-        fmNo: fmNo ?? this.fmNo,
-      );
+  }) => TripDraft(
+    origin: origin ?? this.origin,
+    destination: destination ?? this.destination,
+    partyId: partyId ?? this.partyId,
+    partyName: partyName ?? this.partyName,
+    startDate: startDate ?? this.startDate,
+    hired: hired ?? this.hired,
+    truckNo: clearTruck ? null : (truckNo ?? this.truckNo),
+    driverId: clearDriver ? null : (driverId ?? this.driverId),
+    driverName: clearDriver ? null : (driverName ?? this.driverName),
+    supplierId: clearSupplier ? null : (supplierId ?? this.supplierId),
+    supplierName: clearSupplier ? null : (supplierName ?? this.supplierName),
+    hireCost: hireCost ?? this.hireCost,
+    freight: freight ?? this.freight,
+    lr: lr ?? this.lr,
+    fmNo: fmNo ?? this.fmNo,
+  );
 
   /// The POST body. Money goes over as a plain decimal string in **rupees**,
   /// which is what `Trip.amount` and `truck_hire_cost` are.
   Map<String, dynamic> toJson() => {
-        'party_id': partyId,
-        'route': {
-          'origin': origin.trim(),
-          'destination': destination.trim(),
-        },
-        'start_date': startDate!.toUtc().toIso8601String(),
-        'truck_no': truckNo,
-        if (driverId != null) 'driver_id': driverId,
-        'ownership_mode': hired ? 'supplier' : 'self',
-        if (hired) ...{
-          'supplier_id': supplierId,
-          'truck_hire_cost': hireCost.toJson(),
-        },
-        'amount': freight.toJson(),
-        'fm_no': fmNo.trim(),
-        if (lr.trim().isNotEmpty) 'lr': lr.trim().toUpperCase(),
-      };
+    'party_id': partyId,
+    'route': {'origin': origin.trim(), 'destination': destination.trim()},
+    'start_date': startDate!.toUtc().toIso8601String(),
+    'truck_no': truckNo,
+    if (driverId != null) 'driver_id': driverId,
+    'ownership_mode': hired ? 'supplier' : 'self',
+    if (hired) ...{
+      'supplier_id': supplierId,
+      'truck_hire_cost': hireCost.toJson(),
+    },
+    'amount': freight.toJson(),
+    'fm_no': fmNo.trim(),
+    if (lr.trim().isNotEmpty) 'lr': lr.trim().toUpperCase(),
+  };
 }

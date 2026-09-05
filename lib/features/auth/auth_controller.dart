@@ -39,8 +39,9 @@ final authRepositoryProvider = Provider<AuthRepository>(
   (ref) => AuthRepository(ref.watch(apiClientProvider)),
 );
 
-final authControllerProvider =
-    NotifierProvider<AuthController, AuthState>(AuthController.new);
+final authControllerProvider = NotifierProvider<AuthController, AuthState>(
+  AuthController.new,
+);
 
 /// The signed-in user, or null. Convenience for widgets that only need the
 /// user and not the whole state machine.
@@ -70,7 +71,9 @@ class AuthController extends Notifier<AuthState> {
     final api = ref.read(apiClientProvider);
     api.onSessionLost = () {
       if (state is! AuthSignedOut) {
-        state = const AuthSignedOut(notice: 'Your session expired. Log in again.');
+        state = const AuthSignedOut(
+          notice: 'Your session expired. Log in again.',
+        );
       }
     };
     api.onPasswordChangeRequired = () {
@@ -95,8 +98,9 @@ class AuthController extends Notifier<AuthState> {
       .writeCache(_sessionKey, _sessionScope, user.toJson());
 
   Future<SessionUser?> _lastKnownSession() async {
-    final row =
-        await ref.read(databaseProvider).readCache(_sessionKey, _sessionScope);
+    final row = await ref
+        .read(databaseProvider)
+        .readCache(_sessionKey, _sessionScope);
     final data = row?.data;
     if (data is! Map) return null;
     try {

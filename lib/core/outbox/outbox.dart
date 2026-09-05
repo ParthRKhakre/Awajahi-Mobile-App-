@@ -118,7 +118,8 @@ class Outbox {
           await _db.markStatus(
             entry.id,
             OutboxStatus.failed,
-            lastError: 'The file was removed from the device before it could '
+            lastError:
+                'The file was removed from the device before it could '
                 'be uploaded.',
           );
           return true;
@@ -171,7 +172,11 @@ class Outbox {
   Future<bool> _handleFailure(OutboxEntry entry, ApiError e) async {
     // Nothing reached the server. Not a failure — put it back and stop.
     if (e.isTransport) {
-      await _db.markStatus(entry.id, OutboxStatus.pending, lastError: e.message);
+      await _db.markStatus(
+        entry.id,
+        OutboxStatus.pending,
+        lastError: e.message,
+      );
       return false;
     }
 
@@ -181,7 +186,8 @@ class Outbox {
       await _db.markStatus(
         entry.id,
         OutboxStatus.failed,
-        lastError: 'Idempotency key reused with a different body — '
+        lastError:
+            'Idempotency key reused with a different body — '
             'the queued request was mutated after enqueue.',
       );
       return true;
@@ -190,7 +196,11 @@ class Outbox {
     // The session is gone. Leave the row pending; it will go out after the
     // next login rather than being thrown away.
     if (e.isFatalAuth || e.code == ApiErrorCode.passwordChangeRequired) {
-      await _db.markStatus(entry.id, OutboxStatus.pending, lastError: e.message);
+      await _db.markStatus(
+        entry.id,
+        OutboxStatus.pending,
+        lastError: e.message,
+      );
       return false;
     }
 
@@ -209,9 +219,7 @@ class Outbox {
     }
 
     // Exponential backoff, capped at five minutes.
-    final delay = Duration(
-      seconds: (1 << attempts).clamp(2, 300),
-    );
+    final delay = Duration(seconds: (1 << attempts).clamp(2, 300));
     await _db.markStatus(
       entry.id,
       OutboxStatus.pending,
@@ -236,7 +244,10 @@ class Outbox {
     final mime = entry.attachmentMime ?? 'image/jpeg';
     final presign = await _api.post<Map<dynamic, dynamic>>(
       '/expenses/presign',
-      body: {'file_name': path.split(Platform.pathSeparator).last, 'file_type': mime},
+      body: {
+        'file_name': path.split(Platform.pathSeparator).last,
+        'file_type': mime,
+      },
     );
     final data = presign['data'];
     if (data is! Map) return null;
@@ -270,7 +281,9 @@ final outboxProvider = Provider<Outbox>(
 ///
 /// Keyed by tenant rather than reading the session directly, so `core/` never
 /// has to import `features/auth/`. Call sites pass `ref.watch(tenantIdProvider)`.
-final pendingWritesProvider =
-    StreamProvider.family<List<OutboxEntry>, String>((ref, tenantId) {
+final pendingWritesProvider = StreamProvider.family<List<OutboxEntry>, String>((
+  ref,
+  tenantId,
+) {
   return ref.watch(databaseProvider).watchUnsent(tenantId);
 });

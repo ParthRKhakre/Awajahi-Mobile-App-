@@ -55,7 +55,9 @@ class _ChassisEngineScreenState extends ConsumerState<ChassisEngineScreen> {
       _saving = true;
       _error = null;
     });
-    final err = await ref.read(challanControllerProvider.notifier).saveIdentity(
+    final err = await ref
+        .read(challanControllerProvider.notifier)
+        .saveIdentity(
           widget.truckNo,
           chassis: _chassis.text,
           engine: _engine.text,
@@ -76,8 +78,9 @@ class _ChassisEngineScreenState extends ConsumerState<ChassisEngineScreen> {
       _saving = true;
       _error = null;
     });
-    final err =
-        await ref.read(challanControllerProvider.notifier).rcSync(widget.truckNo);
+    final err = await ref
+        .read(challanControllerProvider.notifier)
+        .rcSync(widget.truckNo);
     if (!mounted) return;
     setState(() {
       _saving = false;
@@ -102,12 +105,19 @@ class _ChassisEngineScreenState extends ConsumerState<ChassisEngineScreen> {
           top: false,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(
-                Space.gutter, 0, Space.gutter, Space.s4),
+              Space.gutter,
+              0,
+              Space.gutter,
+              Space.s4,
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('Run an RC sync?', style: t.titleM.copyWith(color: c.text)),
+                Text(
+                  'Run an RC sync?',
+                  style: t.titleM.copyWith(color: c.text),
+                ),
                 const SizedBox(height: 6),
                 Text(
                   'This fetches the chassis, engine and all six expiry dates '
@@ -120,20 +130,27 @@ class _ChassisEngineScreenState extends ConsumerState<ChassisEngineScreen> {
                   decoration: BoxDecoration(
                     color: c.tint(c.warning),
                     borderRadius: Radii.controlBorder,
-                    border: Border.all(color: c.warning.withValues(alpha: 0.30)),
+                    border: Border.all(
+                      color: c.warning.withValues(alpha: 0.30),
+                    ),
                   ),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(Icons.warning_amber_rounded,
-                          size: 18, color: c.warning),
+                      Icon(
+                        Icons.warning_amber_rounded,
+                        size: 18,
+                        color: c.warning,
+                      ),
                       const SizedBox(width: 9),
                       Expanded(
                         child: Text(
                           'Costs one paid lookup, and each lorry is capped at '
                           'five for its lifetime.',
-                          style:
-                              t.caption.copyWith(color: c.warning, height: 1.5),
+                          style: t.caption.copyWith(
+                            color: c.warning,
+                            height: 1.5,
+                          ),
                         ),
                       ),
                     ],
@@ -147,8 +164,10 @@ class _ChassisEngineScreenState extends ConsumerState<ChassisEngineScreen> {
                 const SizedBox(height: Space.s2 + 2),
                 TextButton(
                   onPressed: () => Navigator.of(ctx).pop(false),
-                  child: Text("I'll type them in",
-                      style: t.label.copyWith(color: c.textMuted)),
+                  child: Text(
+                    "I'll type them in",
+                    style: t.label.copyWith(color: c.textMuted),
+                  ),
                 ),
               ],
             ),
@@ -167,6 +186,7 @@ class _ChassisEngineScreenState extends ConsumerState<ChassisEngineScreen> {
       backgroundColor: c.bg,
       appBar: AppBar(
         leading: IconButton(
+          tooltip: 'Back',
           icon: const Icon(Icons.arrow_back),
           onPressed: () => context.pop(),
         ),
@@ -174,7 +194,11 @@ class _ChassisEngineScreenState extends ConsumerState<ChassisEngineScreen> {
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(
-            Space.gutter, 0, Space.gutter, Space.s8),
+          Space.gutter,
+          0,
+          Space.gutter,
+          Space.s8,
+        ),
         children: [
           Container(
             padding: const EdgeInsets.all(Space.s3),
@@ -230,8 +254,10 @@ class _ChassisEngineScreenState extends ConsumerState<ChassisEngineScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Fetch from the RC',
-                              style: t.bodyStrong.copyWith(color: c.text)),
+                          Text(
+                            'Fetch from the RC',
+                            style: t.bodyStrong.copyWith(color: c.text),
+                          ),
                           const SizedBox(height: 2),
                           Text(
                             'Fills chassis, engine and all six expiry dates',
@@ -255,10 +281,16 @@ class _ChassisEngineScreenState extends ConsumerState<ChassisEngineScreen> {
                 const SizedBox(height: Space.s2 + 2),
                 Row(
                   children: [
-                    Icon(Icons.warning_amber_rounded, size: 14, color: c.warning),
+                    Icon(
+                      Icons.warning_amber_rounded,
+                      size: 14,
+                      color: c.warning,
+                    ),
                     const SizedBox(width: 7),
-                    Text('Costs one paid lookup',
-                        style: t.caption.copyWith(color: c.warning)),
+                    Text(
+                      'Costs one paid lookup',
+                      style: t.caption.copyWith(color: c.warning),
+                    ),
                   ],
                 ),
               ],
@@ -271,8 +303,10 @@ class _ChassisEngineScreenState extends ConsumerState<ChassisEngineScreen> {
               Expanded(child: Divider(color: c.border)),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: Space.s3),
-                child: Text('or type them in',
-                    style: t.caption.copyWith(color: c.textDim)),
+                child: Text(
+                  'or type them in',
+                  style: t.caption.copyWith(color: c.textDim),
+                ),
               ),
               Expanded(child: Divider(color: c.border)),
             ],
@@ -321,8 +355,11 @@ class _ChassisEngineScreenState extends ConsumerState<ChassisEngineScreen> {
             children: [
               Padding(
                 padding: const EdgeInsets.only(top: 2),
-                child:
-                    Icon(Icons.photo_camera_outlined, size: 16, color: c.textDim),
+                child: Icon(
+                  Icons.photo_camera_outlined,
+                  size: 16,
+                  color: c.textDim,
+                ),
               ),
               const SizedBox(width: 9),
               Expanded(
@@ -339,7 +376,11 @@ class _ChassisEngineScreenState extends ConsumerState<ChassisEngineScreen> {
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(
-              Space.gutter, 0, Space.gutter, Space.s3),
+            Space.gutter,
+            0,
+            Space.gutter,
+            Space.s3,
+          ),
           child: FilledButton(
             onPressed: _valid && !_saving ? _save : null,
             child: _saving
@@ -347,7 +388,9 @@ class _ChassisEngineScreenState extends ConsumerState<ChassisEngineScreen> {
                     width: 20,
                     height: 20,
                     child: CircularProgressIndicator(
-                        strokeWidth: 2.2, color: c.onPrimary),
+                      strokeWidth: 2.2,
+                      color: c.onPrimary,
+                    ),
                   )
                 : const Text('Save and check challans'),
           ),
@@ -363,6 +406,5 @@ class _Upper extends TextInputFormatter {
   TextEditingValue formatEditUpdate(
     TextEditingValue oldValue,
     TextEditingValue newValue,
-  ) =>
-      newValue.copyWith(text: newValue.text.toUpperCase());
+  ) => newValue.copyWith(text: newValue.text.toUpperCase());
 }

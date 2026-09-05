@@ -25,8 +25,11 @@ enum MoneyPeriod {
         return (from: apiDate(first), to: apiDate(today));
       case MoneyPeriod.lastMonth:
         final first = DateTime.utc(today.year, today.month - 1, 1);
-        final last = DateTime.utc(today.year, today.month, 1)
-            .subtract(const Duration(days: 1));
+        final last = DateTime.utc(
+          today.year,
+          today.month,
+          1,
+        ).subtract(const Duration(days: 1));
         return (from: apiDate(first), to: apiDate(last));
       case MoneyPeriod.last30:
         return (
@@ -34,14 +37,21 @@ enum MoneyPeriod {
           to: apiDate(today),
         );
       case MoneyPeriod.thisYear:
-        return (from: apiDate(DateTime.utc(today.year, 1, 1)), to: apiDate(today));
+        return (
+          from: apiDate(DateTime.utc(today.year, 1, 1)),
+          to: apiDate(today),
+        );
     }
   }
 }
 
 /// One slice of the spend donut.
 class SpendSlice {
-  const SpendSlice({required this.key, required this.label, required this.amount});
+  const SpendSlice({
+    required this.key,
+    required this.label,
+    required this.amount,
+  });
 
   final String key;
   final String label;
@@ -72,11 +82,13 @@ class SpendSlice {
       if (!_labels.containsKey(k.toString())) other += Money.from(v).paise;
     });
     if (other > 0) {
-      out.add(SpendSlice(
-        key: 'other',
-        label: 'Other',
-        amount: Money.fromPaise(other),
-      ));
+      out.add(
+        SpendSlice(
+          key: 'other',
+          label: 'Other',
+          amount: Money.fromPaise(other),
+        ),
+      );
     }
     return out;
   }
@@ -189,7 +201,8 @@ class Transaction {
 
     // populateExpenses attaches these labels; which one is present depends on
     // what the expense was linked to.
-    final attached = _str(j['truck_no']) ??
+    final attached =
+        _str(j['truck_no']) ??
         _str(j['trip_route']) ??
         _str(j['route']) ??
         _str(j['party_name']) ??
@@ -205,7 +218,8 @@ class Transaction {
       mode: _str(j['payment_mode']) == null
           ? null
           : _title(_str(j['payment_mode'])!),
-      hasReceipt: _str(j['receipt_url']) != null ||
+      hasReceipt:
+          _str(j['receipt_url']) != null ||
           (j['attachments'] is List && (j['attachments'] as List).isNotEmpty),
       voided: status == 'voided' || status == 'void',
     );

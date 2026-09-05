@@ -22,7 +22,10 @@ class MoneyRepository {
   Future<({MoneyOverview overview, DateTime fetchedAt})?> readCache() async {
     final row = await _db.readCache(overviewCacheKey, _tenantId);
     if (row == null) return null;
-    return (overview: MoneyOverview.fromJson(row.data), fetchedAt: row.fetchedAt);
+    return (
+      overview: MoneyOverview.fromJson(row.data),
+      fetchedAt: row.fetchedAt,
+    );
   }
 
   /// `GET /api/money-overview?start_date&end_date`.
@@ -52,13 +55,16 @@ class MoneyRepository {
     ({String from, String to})? range,
     int limit = 20,
   }) async {
-    final res = await _api.get<Map<dynamic, dynamic>>('/expenses', query: {
-      'page': page,
-      'limit': limit,
-      'type': direction.wire,
-      'category': ?category,
-      if (range != null) ...{'from_date': range.from, 'to_date': range.to},
-    });
+    final res = await _api.get<Map<dynamic, dynamic>>(
+      '/expenses',
+      query: {
+        'page': page,
+        'limit': limit,
+        'type': direction.wire,
+        'category': ?category,
+        if (range != null) ...{'from_date': range.from, 'to_date': range.to},
+      },
+    );
     return TransactionPage.fromJson(res);
   }
 
@@ -86,11 +92,7 @@ class MoneyRepository {
   }) async {
     final res = await _api.get<Map<dynamic, dynamic>>(
       '/reports/${Uri.encodeComponent(key)}',
-      query: {
-        'page': page,
-        'view': ?view,
-        'period': ?period,
-      },
+      query: {'page': page, 'view': ?view, 'period': ?period},
     );
     return ReportResult.fromJson(res);
   }
@@ -132,22 +134,22 @@ class MoneyState {
     bool clearError = false,
     bool? offline,
     DateTime? fetchedAt,
-  }) =>
-      MoneyState(
-        // Explicit, because `overview ?? this.overview` cannot express
-        // "drop it": switching period must not leave the old period's figure
-        // sitting under the new chip.
-        overview: clearOverview ? null : (overview ?? this.overview),
-        period: period ?? this.period,
-        loading: loading ?? this.loading,
-        error: clearError ? null : (error ?? this.error),
-        offline: offline ?? this.offline,
-        fetchedAt: fetchedAt ?? this.fetchedAt,
-      );
+  }) => MoneyState(
+    // Explicit, because `overview ?? this.overview` cannot express
+    // "drop it": switching period must not leave the old period's figure
+    // sitting under the new chip.
+    overview: clearOverview ? null : (overview ?? this.overview),
+    period: period ?? this.period,
+    loading: loading ?? this.loading,
+    error: clearError ? null : (error ?? this.error),
+    offline: offline ?? this.offline,
+    fetchedAt: fetchedAt ?? this.fetchedAt,
+  );
 }
 
-final moneyControllerProvider =
-    NotifierProvider<MoneyController, MoneyState>(MoneyController.new);
+final moneyControllerProvider = NotifierProvider<MoneyController, MoneyState>(
+  MoneyController.new,
+);
 
 class MoneyController extends Notifier<MoneyState> {
   int _generation = 0;
@@ -217,7 +219,9 @@ final reportsListProvider = FutureProvider<List<ReportMeta>>((ref) {
 
 /// One report, keyed by `key|view`.
 final reportProvider =
-    FutureProvider.family<ReportResult, ({String key, String? view})>(
-        (ref, arg) {
-  return ref.watch(moneyRepositoryProvider).report(arg.key, view: arg.view);
-});
+    FutureProvider.family<ReportResult, ({String key, String? view})>((
+      ref,
+      arg,
+    ) {
+      return ref.watch(moneyRepositoryProvider).report(arg.key, view: arg.view);
+    });

@@ -56,23 +56,29 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   void _submitPassword() {
     if (_email.text.trim().isEmpty || _password.text.isEmpty) return;
-    _run(() => ref
-        .read(authControllerProvider.notifier)
-        .loginWithPassword(_email.text, _password.text));
+    _run(
+      () => ref
+          .read(authControllerProvider.notifier)
+          .loginWithPassword(_email.text, _password.text),
+    );
   }
 
   void _submitPhone() {
     final digits = _phone.text.replaceAll(RegExp(r'\D'), '');
     if (digits.length != 10) {
-      setState(() => _error = ApiError(
-            code: ApiErrorCode.unknown,
-            message: 'Enter a 10-digit mobile number.',
-          ));
+      setState(
+        () => _error = ApiError(
+          code: ApiErrorCode.unknown,
+          message: 'Enter a 10-digit mobile number.',
+        ),
+      );
       return;
     }
     final e164 = '+91$digits';
     _run(() async {
-      final session = await ref.read(authControllerProvider.notifier).sendOtp(e164);
+      final session = await ref
+          .read(authControllerProvider.notifier)
+          .sendOtp(e164);
       if (!mounted) return;
       context.push('/otp', extra: (phone: e164, sessionId: session.sessionId));
     });
@@ -101,8 +107,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             Expanded(
               child: SingleChildScrollView(
                 padding: EdgeInsets.fromLTRB(
-                    Space.gutter, keyboardUp ? Space.s4 : 40,
-                    Space.gutter, Space.s6),
+                  Space.gutter,
+                  keyboardUp ? Space.s4 : 40,
+                  Space.gutter,
+                  Space.s6,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -110,7 +119,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       _Mark(),
                       const SizedBox(height: Space.s8 - 4),
                     ],
-                    Text('Welcome back', style: t.titleL.copyWith(color: c.text)),
+                    Text(
+                      'Welcome back',
+                      style: t.titleL.copyWith(color: c.text),
+                    ),
                     const SizedBox(height: 6),
                     Text(
                       _mode == _Mode.password
@@ -152,7 +164,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 border: Border(top: BorderSide(color: c.border)),
               ),
               padding: const EdgeInsets.fromLTRB(
-                  Space.gutter, Space.s3, Space.gutter, Space.s3),
+                Space.gutter,
+                Space.s3,
+                Space.gutter,
+                Space.s3,
+              ),
               child: Column(
                 children: [
                   SizedBox(
@@ -161,8 +177,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       onPressed: _busy
                           ? null
                           : (_mode == _Mode.password
-                              ? _submitPassword
-                              : _submitPhone),
+                                ? _submitPassword
+                                : _submitPhone),
                       child: _busy
                           ? SizedBox(
                               width: 20,
@@ -172,7 +188,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 color: c.onPrimary,
                               ),
                             )
-                          : Text(_mode == _Mode.password ? 'Log in' : 'Send code'),
+                          : Text(
+                              _mode == _Mode.password ? 'Log in' : 'Send code',
+                            ),
                     ),
                   ),
                   if (!keyboardUp) ...[
@@ -192,82 +210,90 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   List<Widget> _passwordFields(AppColors c, AppText t) => [
-        TextField(
-          controller: _email,
-          keyboardType: TextInputType.emailAddress,
-          autocorrect: false,
-          textInputAction: TextInputAction.next,
-          decoration: const InputDecoration(
-            labelText: 'Email',
-            prefixIcon: Icon(Icons.mail_outline, size: 20),
+    TextField(
+      controller: _email,
+      keyboardType: TextInputType.emailAddress,
+      autocorrect: false,
+      textInputAction: TextInputAction.next,
+      decoration: const InputDecoration(
+        labelText: 'Email',
+        prefixIcon: Icon(Icons.mail_outline, size: 20),
+      ),
+    ),
+    const SizedBox(height: Space.s4),
+    TextField(
+      controller: _password,
+      obscureText: _obscure,
+      textInputAction: TextInputAction.done,
+      onSubmitted: (_) => _submitPassword(),
+      decoration: InputDecoration(
+        labelText: 'Password',
+        prefixIcon: const Icon(Icons.lock_outline, size: 20),
+        suffixIcon: IconButton(
+          icon: Icon(
+            _obscure
+                ? Icons.visibility_outlined
+                : Icons.visibility_off_outlined,
+            size: 20,
           ),
+          onPressed: () => setState(() => _obscure = !_obscure),
+          tooltip: _obscure ? 'Show password' : 'Hide password',
         ),
-        const SizedBox(height: Space.s4),
-        TextField(
-          controller: _password,
-          obscureText: _obscure,
-          textInputAction: TextInputAction.done,
-          onSubmitted: (_) => _submitPassword(),
-          decoration: InputDecoration(
-            labelText: 'Password',
-            prefixIcon: const Icon(Icons.lock_outline, size: 20),
-            suffixIcon: IconButton(
-              icon: Icon(
-                _obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined,
-                size: 20,
-              ),
-              onPressed: () => setState(() => _obscure = !_obscure),
-              tooltip: _obscure ? 'Show password' : 'Hide password',
-            ),
-          ),
-        ),
-        const SizedBox(height: Space.s3),
-        Align(
-          alignment: Alignment.centerRight,
-          child: TextButton(
-            onPressed: _busy ? null : _forgot,
-            child: const Text('Forgot password?'),
-          ),
-        ),
-      ];
+      ),
+    ),
+    const SizedBox(height: Space.s3),
+    Align(
+      alignment: Alignment.centerRight,
+      child: TextButton(
+        onPressed: _busy ? null : _forgot,
+        child: const Text('Forgot password?'),
+      ),
+    ),
+  ];
 
   List<Widget> _phoneFields(AppColors c, AppText t) => [
-        TextField(
-          controller: _phone,
-          keyboardType: TextInputType.phone,
-          textInputAction: TextInputAction.done,
-          onSubmitted: (_) => _submitPhone(),
-          inputFormatters: [
-            FilteringTextInputFormatter.digitsOnly,
-            LengthLimitingTextInputFormatter(10),
-          ],
-          style: t.body.copyWith(color: c.text).tnum,
-          decoration: InputDecoration(
-            labelText: 'Mobile number',
-            prefixIcon: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 14, 8, 14),
-              child: Text('+91', style: t.body.copyWith(color: c.textMuted).tnum),
-            ),
-            prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
-            helperText: 'Standard SMS rates apply',
-          ),
+    TextField(
+      controller: _phone,
+      keyboardType: TextInputType.phone,
+      textInputAction: TextInputAction.done,
+      onSubmitted: (_) => _submitPhone(),
+      inputFormatters: [
+        FilteringTextInputFormatter.digitsOnly,
+        LengthLimitingTextInputFormatter(10),
+      ],
+      style: t.body.copyWith(color: c.text).tnum,
+      decoration: InputDecoration(
+        labelText: 'Mobile number',
+        prefixIcon: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 14, 8, 14),
+          child: Text('+91', style: t.body.copyWith(color: c.textMuted).tnum),
         ),
-      ];
+        prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
+        helperText: 'Standard SMS rates apply',
+      ),
+    ),
+  ];
 
   Future<void> _forgot() async {
     final email = _email.text.trim();
     if (email.isEmpty) {
-      setState(() => _error = ApiError(
-            code: ApiErrorCode.unknown,
-            message: 'Enter your email first, then tap Forgot password.',
-          ));
+      setState(
+        () => _error = ApiError(
+          code: ApiErrorCode.unknown,
+          message: 'Enter your email first, then tap Forgot password.',
+        ),
+      );
       return;
     }
     await _run(() async {
       await ref.read(authRepositoryProvider).forgotPassword(email);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('If $email has an account, a reset link is on its way.')),
+        SnackBar(
+          content: Text(
+            'If $email has an account, a reset link is on its way.',
+          ),
+        ),
       );
     });
   }
@@ -316,7 +342,9 @@ class _Segmented extends StatelessWidget {
             height: 38,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: on ? (c.isLight ? c.surface1 : c.surface3) : Colors.transparent,
+              color: on
+                  ? (c.isLight ? c.surface1 : c.surface3)
+                  : Colors.transparent,
               borderRadius: BorderRadius.circular(8),
             ),
             child: Text(
@@ -338,7 +366,9 @@ class _Segmented extends StatelessWidget {
         color: c.surface2,
         borderRadius: Radii.controlBorder,
       ),
-      child: Row(children: [seg(_Mode.password, 'Password'), seg(_Mode.otp, 'OTP')]),
+      child: Row(
+        children: [seg(_Mode.password, 'Password'), seg(_Mode.otp, 'OTP')],
+      ),
     );
   }
 }
@@ -418,7 +448,10 @@ class _Notice extends StatelessWidget {
           Expanded(
             child: Text(
               text,
-              style: context.text.label.copyWith(color: c.textMuted, height: 1.5),
+              style: context.text.label.copyWith(
+                color: c.textMuted,
+                height: 1.5,
+              ),
             ),
           ),
         ],

@@ -59,7 +59,9 @@ class _ForcePasswordScreenState extends ConsumerState<ForcePasswordScreen> {
       _error = null;
     });
     try {
-      await ref.read(authControllerProvider.notifier).changePassword(
+      await ref
+          .read(authControllerProvider.notifier)
+          .changePassword(
             currentPassword: _current.text,
             newPassword: _next.text,
           );
@@ -87,7 +89,11 @@ class _ForcePasswordScreenState extends ConsumerState<ForcePasswordScreen> {
               Expanded(
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.fromLTRB(
-                      Space.gutter, 36, Space.gutter, Space.s4),
+                    Space.gutter,
+                    36,
+                    Space.gutter,
+                    Space.s4,
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -100,24 +106,34 @@ class _ForcePasswordScreenState extends ConsumerState<ForcePasswordScreen> {
                             color: c.tint(c.warning),
                             borderRadius: BorderRadius.circular(15),
                           ),
-                          child: Icon(Icons.lock_outline,
-                              size: 24, color: c.warning),
+                          child: Icon(
+                            Icons.lock_outline,
+                            size: 24,
+                            color: c.warning,
+                          ),
                         ),
                       ),
                       const SizedBox(height: Space.s6 - 2),
-                      Text('Set your own password',
-                          style: t.titleL.copyWith(color: c.text)),
+                      Text(
+                        'Set your own password',
+                        style: t.titleL.copyWith(color: c.text),
+                      ),
                       const SizedBox(height: Space.s2),
                       Text(
                         'Your account is still on the temporary password your '
                         'administrator created. You have to replace it before '
                         'you can use the app.',
-                        style: t.body.copyWith(color: c.textMuted, height: 1.55),
+                        style: t.body.copyWith(
+                          color: c.textMuted,
+                          height: 1.55,
+                        ),
                       ),
                       const SizedBox(height: 14),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 11),
+                          horizontal: 12,
+                          vertical: 11,
+                        ),
                         decoration: BoxDecoration(
                           color: c.surface1,
                           border: Border.all(color: c.border),
@@ -126,7 +142,11 @@ class _ForcePasswordScreenState extends ConsumerState<ForcePasswordScreen> {
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Icon(Icons.info_outline, size: 18, color: c.textDim),
+                            Icon(
+                              Icons.info_outline,
+                              size: 18,
+                              color: c.textDim,
+                            ),
                             const SizedBox(width: 9),
                             Expanded(
                               child: Text(
@@ -134,7 +154,9 @@ class _ForcePasswordScreenState extends ConsumerState<ForcePasswordScreen> {
                                 'including here. You\'ll log in once more with '
                                 'the new password.',
                                 style: t.caption.copyWith(
-                                    color: c.textMuted, height: 1.5),
+                                  color: c.textMuted,
+                                  height: 1.5,
+                                ),
                               ),
                             ),
                           ],
@@ -142,8 +164,10 @@ class _ForcePasswordScreenState extends ConsumerState<ForcePasswordScreen> {
                       ),
                       const SizedBox(height: Space.s6 - 2),
                       if (_error != null) ...[
-                        Text(_error!.message,
-                            style: t.label.copyWith(color: c.danger)),
+                        Text(
+                          _error!.message,
+                          style: t.label.copyWith(color: c.danger),
+                        ),
                         const SizedBox(height: Space.s3),
                       ],
                       TextField(
@@ -166,15 +190,20 @@ class _ForcePasswordScreenState extends ConsumerState<ForcePasswordScreen> {
                       _Rule(ok: _longEnough, text: 'At least 8 characters'),
                       _Rule(ok: _hasNumber, text: 'One number'),
                       _Rule(
-                          ok: _hasLetter,
-                          text: "One letter that isn't a number"),
+                        ok: _hasLetter,
+                        text: "One letter that isn't a number",
+                      ),
                     ],
                   ),
                 ),
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(
-                    Space.gutter, 0, Space.gutter, Space.s3),
+                  Space.gutter,
+                  0,
+                  Space.gutter,
+                  Space.s3,
+                ),
                 child: Column(
                   children: [
                     SizedBox(
@@ -186,7 +215,9 @@ class _ForcePasswordScreenState extends ConsumerState<ForcePasswordScreen> {
                                 width: 20,
                                 height: 20,
                                 child: CircularProgressIndicator(
-                                    strokeWidth: 2.2, color: c.onPrimary),
+                                  strokeWidth: 2.2,
+                                  color: c.onPrimary,
+                                ),
                               )
                             : const Text('Set password and continue'),
                       ),
@@ -194,10 +225,13 @@ class _ForcePasswordScreenState extends ConsumerState<ForcePasswordScreen> {
                     TextButton(
                       onPressed: _busy
                           ? null
-                          : () =>
-                              ref.read(authControllerProvider.notifier).logout(),
-                      child: Text('Log out instead',
-                          style: t.label.copyWith(color: c.textMuted)),
+                          : () => ref
+                                .read(authControllerProvider.notifier)
+                                .logout(),
+                      child: Text(
+                        'Log out instead',
+                        style: t.label.copyWith(color: c.textMuted),
+                      ),
                     ),
                   ],
                 ),
@@ -223,13 +257,17 @@ class _Rule extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 6),
       child: Row(
         children: [
-          Icon(ok ? Icons.check : Icons.close,
-              size: 14, color: ok ? c.success : c.textDim),
+          Icon(
+            ok ? Icons.check : Icons.close,
+            size: 14,
+            color: ok ? c.success : c.textDim,
+          ),
           const SizedBox(width: Space.s2),
           Text(
             text,
-            style: context.text.caption
-                .copyWith(color: ok ? c.textMuted : c.textDim),
+            style: context.text.caption.copyWith(
+              color: ok ? c.textMuted : c.textDim,
+            ),
           ),
         ],
       ),

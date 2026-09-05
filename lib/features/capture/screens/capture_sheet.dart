@@ -70,7 +70,11 @@ class CaptureSheet extends ConsumerWidget {
         borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
       ),
       padding: const EdgeInsets.fromLTRB(
-          Space.gutter, Space.s3, Space.gutter, Space.s5),
+        Space.gutter,
+        Space.s3,
+        Space.gutter,
+        Space.s5,
+      ),
       child: SafeArea(
         top: false,
         child: Column(
@@ -184,10 +188,12 @@ class _Tile extends StatelessWidget {
                 children: [
                   Text(action.title, style: t.body.copyWith(color: c.text)),
                   const SizedBox(height: 1),
-                  Text(action.body,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: t.caption.copyWith(color: c.textMuted)),
+                  Text(
+                    action.body,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: t.caption.copyWith(color: c.textMuted),
+                  ),
                 ],
               ),
             ),

@@ -94,7 +94,8 @@ class ApiError implements Exception {
   /// A retry might succeed after a refresh. The interceptor handles these; by
   /// the time one reaches UI code it has already failed twice.
   bool get isRecoverable =>
-      code == ApiErrorCode.invalidAccessToken || code == ApiErrorCode.csrfInvalid;
+      code == ApiErrorCode.invalidAccessToken ||
+      code == ApiErrorCode.csrfInvalid;
 
   /// The UI should have prevented this by hiding the control. Worth reporting.
   bool get isPermissionBug =>
@@ -151,7 +152,10 @@ class ApiError implements Exception {
       );
     }
 
-    return ApiError(code: ApiErrorCode.unknown, message: 'Something went wrong.');
+    return ApiError(
+      code: ApiErrorCode.unknown,
+      message: 'Something went wrong.',
+    );
   }
 
   factory ApiError.fromResponse(Object? body, {int? status, String? path}) {
@@ -211,7 +215,9 @@ class ApiError implements Exception {
     }
     if (status == null) return 'Something went wrong.';
     if (status == 404) return "That isn't there any more.";
-    if (status >= 500) return "The server had a problem. This is on our side, not yours.";
+    if (status >= 500) {
+      return "The server had a problem. This is on our side, not yours.";
+    }
     if (status == 413) return 'That file is too large. The limit is 5 MB.';
     if (status >= 400) return "That didn't work.";
     return 'Something went wrong.';

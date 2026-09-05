@@ -66,16 +66,16 @@ String _iso(int daysFromNow) =>
 /// Provider records are `Schema.Types.Mixed`, so these use the real key names
 /// and the real day-first date format the provider sends.
 List<Map<String, dynamic>> _challans(List<List<Object>> rows) => [
-      for (final r in rows)
-        {
-          'challan_number': r[0],
-          'date': r[1],
-          'offense': r[2],
-          'amount': r[3],
-          'state': r[4],
-          'status': r[5],
-        },
-    ];
+  for (final r in rows)
+    {
+      'challan_number': r[0],
+      'date': r[1],
+      'offense': r[2],
+      'amount': r[3],
+      'state': r[4],
+      'status': r[5],
+    },
+];
 
 final _fixture = [
   {
@@ -112,8 +112,22 @@ final _fixture = [
       'challan_pending_count': 2,
       'challan_total_pending_amount': 13500,
       'challans': _challans([
-        ['CH2026CG0021907', '11/08/2026 14:22', 'No valid fitness certificate', 10000, 'Chhattisgarh', 'Unpaid'],
-        ['CH2026CG0019338', '27/07/2026 09:05', 'Improper parking on highway', 3500, 'Chhattisgarh', 'Unpaid'],
+        [
+          'CH2026CG0021907',
+          '11/08/2026 14:22',
+          'No valid fitness certificate',
+          10000,
+          'Chhattisgarh',
+          'Unpaid',
+        ],
+        [
+          'CH2026CG0019338',
+          '27/07/2026 09:05',
+          'Improper parking on highway',
+          3500,
+          'Chhattisgarh',
+          'Unpaid',
+        ],
       ]),
     },
   },
@@ -146,9 +160,30 @@ final _fixture = [
       'challan_pending_count': 3,
       'challan_total_pending_amount': 11000,
       'challans': _challans([
-        ['CH2026MH0083019', '16/08/2026 18:40', 'Signal jump', 5000, 'Maharashtra', 'Unpaid'],
-        ['CH2026TS0044120', '05/08/2026 11:12', 'Over-speeding', 2000, 'Telangana', 'Unpaid'],
-        ['CH2026MH0076554', '21/07/2026 07:55', 'Driving without permit for route', 4000, 'Maharashtra', 'Unpaid'],
+        [
+          'CH2026MH0083019',
+          '16/08/2026 18:40',
+          'Signal jump',
+          5000,
+          'Maharashtra',
+          'Unpaid',
+        ],
+        [
+          'CH2026TS0044120',
+          '05/08/2026 11:12',
+          'Over-speeding',
+          2000,
+          'Telangana',
+          'Unpaid',
+        ],
+        [
+          'CH2026MH0076554',
+          '21/07/2026 07:55',
+          'Driving without permit for route',
+          4000,
+          'Maharashtra',
+          'Unpaid',
+        ],
       ]),
     },
   },
@@ -157,7 +192,8 @@ final _fixture = [
     'model': 'Eicher Pro 3015',
     'ownership': 'Self',
     'data': {
-      'chassis': 'MC2EA18C1PH', 'engine': 'E483CD1122',
+      'chassis': 'MC2EA18C1PH',
+      'engine': 'E483CD1122',
       'rc_expiry_date': _iso(244),
       'vehicle_insurance_upto': _iso(38),
       'vehicle_tax_upto': _iso(190),
@@ -170,7 +206,14 @@ final _fixture = [
       'challan_pending_count': 0,
       'challan_total_pending_amount': 0,
       'challans': _challans([
-        ['CH2026GJ0018855', '03/06/2026 16:30', 'Overloading', 12000, 'Gujarat', 'Paid'],
+        [
+          'CH2026GJ0018855',
+          '03/06/2026 16:30',
+          'Overloading',
+          12000,
+          'Gujarat',
+          'Paid',
+        ],
       ]),
     },
   },
@@ -179,7 +222,8 @@ final _fixture = [
     'model': 'Tata 3118',
     'ownership': 'Self',
     'data': {
-      'chassis': 'MAT448067P9D', 'engine': '40M8C7654321',
+      'chassis': 'MAT448067P9D',
+      'engine': '40M8C7654321',
       'rc_expiry_date': _iso(1640),
       'vehicle_insurance_upto': _iso(308),
       'vehicle_tax_upto': _iso(473),
@@ -210,9 +254,30 @@ final _fixture = [
       'challan_pending_count': 3,
       'challan_total_pending_amount': 19000,
       'challans': _challans([
-        ['CH2026MH0071882', '14/07/2026 14:58', 'Overloading — 2.4T excess', 16000, 'Maharashtra', 'Unpaid'],
-        ['CH2026MH0084271', '18/08/2026 10:15', 'Over-speeding', 2000, 'Maharashtra', 'Unpaid'],
-        ['CH2026MH0079143', '02/08/2026 08:44', 'Without seat belt', 1000, 'Maharashtra', 'Unpaid'],
+        [
+          'CH2026MH0071882',
+          '14/07/2026 14:58',
+          'Overloading — 2.4T excess',
+          16000,
+          'Maharashtra',
+          'Unpaid',
+        ],
+        [
+          'CH2026MH0084271',
+          '18/08/2026 10:15',
+          'Over-speeding',
+          2000,
+          'Maharashtra',
+          'Unpaid',
+        ],
+        [
+          'CH2026MH0079143',
+          '02/08/2026 08:44',
+          'Without seat belt',
+          1000,
+          'Maharashtra',
+          'Unpaid',
+        ],
       ]),
     },
   },
@@ -327,7 +392,6 @@ final _documents = <Map<String, dynamic>>[
   },
 ];
 
-
 /// The four payloads behind Home, as `dashboardService` and `MoneyController`
 /// actually shape them.
 ///
@@ -337,205 +401,242 @@ final _documents = <Map<String, dynamic>>[
 Map<String, Object?> _homeBundle({
   bool newAccount = false,
   bool moneyDown = false,
-}) =>
-    {
-      'summary': {
-        'fleet': newAccount
-            ? {'total': 0, 'on_trip': 0, 'available': 0}
-            // 7 + 5 is 12, but one is in the workshop, so total is 13. The
-            // footnote must not imply the two add up.
-            : {'total': 13, 'on_trip': 7, 'available': 5},
-        'trips': newAccount
-            ? {'active': 0, 'in_transit': 0, 'completed_this_month': 0}
-            : {'active': 8, 'in_transit': 3, 'completed_this_month': 14},
-        'parties': {'total': newAccount ? 0 : 22},
-        'revenue': {
-          'current_month_inr': newAccount ? 0 : 1842000,
-          // null on a new account: last month was zero, so there is no
-          // comparison and the card must show nothing rather than "0%".
-          'mom_growth_pct': newAccount ? null : 16.6,
+}) => {
+  'summary': {
+    'fleet': newAccount
+        ? {'total': 0, 'on_trip': 0, 'available': 0}
+        // 7 + 5 is 12, but one is in the workshop, so total is 13. The
+        // footnote must not imply the two add up.
+        : {'total': 13, 'on_trip': 7, 'available': 5},
+    'trips': newAccount
+        ? {'active': 0, 'in_transit': 0, 'completed_this_month': 0}
+        : {'active': 8, 'in_transit': 3, 'completed_this_month': 14},
+    'parties': {'total': newAccount ? 0 : 22},
+    'revenue': {
+      'current_month_inr': newAccount ? 0 : 1842000,
+      // null on a new account: last month was zero, so there is no
+      // comparison and the card must show nothing rather than "0%".
+      'mom_growth_pct': newAccount ? null : 16.6,
+    },
+  },
+  'receivables': newAccount
+      ? {'pending_receivable': 0, 'ageing': {}}
+      : {
+          'pending_receivable': '984000.00',
+          'pending_payable': 771000, // never rendered — see Receivables
+          'ageing': {
+            'b0_30': '708000.00',
+            'b31_60': '164000.00',
+            'b61_90': '78000.00',
+            'b91_plus': '34000.00',
+          },
         },
-      },
-      'receivables': newAccount
-          ? {'pending_receivable': 0, 'ageing': {}}
-          : {
-              'pending_receivable': '984000.00',
-              'pending_payable': 771000, // never rendered — see Receivables
-              'ageing': {
-                'b0_30': '708000.00',
-                'b31_60': '164000.00',
-                'b61_90': '78000.00',
-                'b91_plus': '34000.00',
-              },
-            },
-      // A section the server failed to return. The other three must still draw.
-      'money': moneyDown
-          ? null
-          : {
-              'money_in': 2400000, // the old double-counted figure
-              'cash_in': newAccount ? 0 : 1842000,
-              'money_out': newAccount ? 0 : 1196500,
-              'freight_revenue': 558000,
-            },
-      'activity': newAccount
-          ? []
-          : [
-              {
-                'id': 'a1',
-                'action': 'PAID',
-                'entity': 'INVOICE',
-                'summary': '₹40,000 received from Sharma Transport Co.',
-                'actor_name': 'Ravi Kumar',
-                'created_at': _iso(0),
-              },
-              {
-                'id': 'a2',
-                'action': 'CREATED',
-                'entity': 'INVOICE',
-                'summary': 'Invoice #INV-2026-0184 created for Mahalaxmi Steels',
-                'actor_name': 'Unknown',
-                'created_at': _iso(-1),
-              },
-              {
-                'id': 'a3',
-                'action': 'VOIDED',
-                'entity': 'INVOICE',
-                'summary': 'Invoice #INV-2026-0179 voided: duplicate',
-                'actor_name': 'Priya S',
-                'created_at': _iso(-3),
-              },
-              {
-                // An action no build has seen. Must still render.
-                'id': 'a4',
-                'action': 'REPOSSESSED',
-                'entity': 'LORRY',
-                'summary': 'CG 04 EF 9012 flagged by the financier',
-                'actor_name': 'System',
-                'created_at': _iso(-5),
-              },
-              {
-                // No summary at all — the row has to build its own line.
-                'id': 'a5',
-                'action': 'APPROVED',
-                'entity': 'INVOICE',
-                'actor_name': 'Ravi Kumar',
-                'created_at': _iso(-9),
-              },
-            ],
-    };
-
+  // A section the server failed to return. The other three must still draw.
+  'money': moneyDown
+      ? null
+      : {
+          'money_in': 2400000, // the old double-counted figure
+          'cash_in': newAccount ? 0 : 1842000,
+          'money_out': newAccount ? 0 : 1196500,
+          'freight_revenue': 558000,
+        },
+  'activity': newAccount
+      ? []
+      : [
+          {
+            'id': 'a1',
+            'action': 'PAID',
+            'entity': 'INVOICE',
+            'summary': '₹40,000 received from Sharma Transport Co.',
+            'actor_name': 'Ravi Kumar',
+            'created_at': _iso(0),
+          },
+          {
+            'id': 'a2',
+            'action': 'CREATED',
+            'entity': 'INVOICE',
+            'summary': 'Invoice #INV-2026-0184 created for Mahalaxmi Steels',
+            'actor_name': 'Unknown',
+            'created_at': _iso(-1),
+          },
+          {
+            'id': 'a3',
+            'action': 'VOIDED',
+            'entity': 'INVOICE',
+            'summary': 'Invoice #INV-2026-0179 voided: duplicate',
+            'actor_name': 'Priya S',
+            'created_at': _iso(-3),
+          },
+          {
+            // An action no build has seen. Must still render.
+            'id': 'a4',
+            'action': 'REPOSSESSED',
+            'entity': 'LORRY',
+            'summary': 'CG 04 EF 9012 flagged by the financier',
+            'actor_name': 'System',
+            'created_at': _iso(-5),
+          },
+          {
+            // No summary at all — the row has to build its own line.
+            'id': 'a5',
+            'action': 'APPROVED',
+            'entity': 'INVOICE',
+            'actor_name': 'Ravi Kumar',
+            'created_at': _iso(-9),
+          },
+        ],
+};
 
 /// `GET /trips` page 1, shaped exactly as `listTripsEnriched` returns it: the
 /// four contact lookups are objects or null, and pnl is computed in the
 /// pipeline. Deliberately awkward — a trip at every rung, a nameless party, a
 /// settled trip, an overpaid one, an unknown status and a row with no id.
 Map<String, Object?> _tripPage() => {
-      'total': 9,
-      'page': 1,
-      'limit': 20,
-      'trips': [
-        {
-          'trip_id': 't-0184', 'trip_number': 'AWJ-2026-0184', 'status': 2,
-          'route': {'origin': 'Nagpur', 'destination': 'Raipur'},
-          'amount': 68000, 'truck_no': 'MH 12 AB 1234', 'lr': 'LR-88213',
-          'start_date': _iso(-4),
-          'party': {'party_id': 'p1', 'name': 'Sharma Transport Co.'},
-          'driver': {'driver_id': 'd1', 'name': 'Ravi Kumar'},
-          'ownership_mode': 'self',
-          'pnl': {'charges_to_bill': 4500, 'charges_not_to_bill': 0,
-                  'total_payments': 40000, 'balance': 32500},
-        },
-        {
-          'trip_id': 't-0183', 'trip_number': 'AWJ-2026-0183', 'status': 1,
-          'route': {'origin': 'Kolhapur', 'destination': 'Hyderabad'},
-          'amount': 112000, 'truck_no': 'MH 09 CD 5678',
-          'start_date': _iso(-2),
-          'party': {'party_id': 'p2', 'name': 'Mahalaxmi Steels'},
-          'driver': {'driver_id': 'd2', 'name': 'Imran Shaikh'},
-          // Decimal128 sums arrive as Strings.
-          'pnl': {'charges_to_bill': '0', 'charges_not_to_bill': '0',
-                  'total_payments': '0', 'balance': '112000.00'},
-        },
-        {
-          'trip_id': 't-0182', 'trip_number': 'AWJ-2026-0182', 'status': 3,
-          'route': {'origin': 'Bhilai', 'destination': 'Guwahati'},
-          'amount': 168000, 'truck_no': 'CG 04 EF 9012',
-          'start_date': _iso(-9),
-          'party': {'party_id': 'p3', 'name': 'Guwahati Traders'},
-          'supplier': {'supplier_id': 's1', 'name': 'Verma Carriers'},
-          'ownership_mode': 'supplier',
-          'pnl': {'charges_to_bill': 12000, 'charges_not_to_bill': 8000,
-                  'total_payments': 104000, 'balance': 68000},
-        },
-        {
-          'trip_id': 't-0181', 'trip_number': 'AWJ-2026-0181', 'status': 0,
-          'route': {'origin': 'Pune', 'destination': 'Surat'},
-          'amount': 54000, 'truck_no': 'MH 15 GH 3456',
-          'start_date': _iso(0),
-          // An id with no name — must read as missing, not as a blank line.
-          'party': {'party_id': 'p4', 'name': '   '},
-          'pnl': {'charges_to_bill': 0, 'charges_not_to_bill': 0,
-                  'total_payments': 0, 'balance': 54000},
-        },
-        {
-          'trip_id': 't-0179', 'trip_number': 'AWJ-2026-0179', 'status': 5,
-          'route': {'origin': 'Indore', 'destination': 'Nagpur'},
-          'amount': 47000, 'truck_no': 'MH 12 AB 1234',
-          'start_date': _iso(-21), 'end_date': _iso(-16),
-          'party': {'party_id': 'p1', 'name': 'Sharma Transport Co.'},
-          'invoice': true,
-          // Settled: a zero balance reads success, never amber.
-          'pnl': {'charges_to_bill': 0, 'charges_not_to_bill': 0,
-                  'total_payments': 47000, 'balance': 0},
-        },
-        {
-          'trip_id': 't-0178', 'trip_number': 'AWJ-2026-0178', 'status': 4,
-          'route': {'origin': 'Raipur', 'destination': 'Kolkata'},
-          'amount': 88000, 'truck_no': 'CG 07 PQ 4455',
-          'start_date': _iso(-13),
-          'party': {'party_id': 'p5', 'name': 'Eastern Freight Movers'},
-          // Overpaid — goes negative rather than clamping.
-          'pnl': {'charges_to_bill': 0, 'charges_not_to_bill': 0,
-                  'total_payments': 90000, 'balance': -2000},
-        },
-        {
-          // A status this build has never seen.
-          'trip_id': 't-0177', 'trip_number': 'AWJ-2026-0177', 'status': 47,
-          'route': {'origin': 'Jaipur', 'destination': 'Delhi'},
-          'amount': 39000, 'truck_no': 'RJ 14 XY 7788',
-          'start_date': _iso(-30),
-          'pnl': {'charges_to_bill': 0, 'charges_not_to_bill': 0,
-                  'total_payments': 0, 'balance': 39000},
-        },
-        {
-          // No trip_number — falls back to the id rather than rendering blank.
-          'trip_id': 't-0176', 'status': 5,
-          'route': {'origin': 'Ludhiana', 'destination': 'Mumbai'},
-          'amount': 126000, 'start_date': _iso(-45),
-          'pnl': {'charges_to_bill': 0, 'charges_not_to_bill': 0,
-                  'total_payments': 126000, 'balance': 0},
-        },
-        {
-          // No id at all — dropped.
-          'trip_number': 'GHOST', 'status': 0,
-          'route': {'origin': 'Nowhere', 'destination': 'Nowhere'},
-        },
-      ],
-    };
+  'total': 9,
+  'page': 1,
+  'limit': 20,
+  'trips': [
+    {
+      'trip_id': 't-0184',
+      'trip_number': 'AWJ-2026-0184',
+      'status': 2,
+      'route': {'origin': 'Nagpur', 'destination': 'Raipur'},
+      'amount': 68000,
+      'truck_no': 'MH 12 AB 1234',
+      'lr': 'LR-88213',
+      'start_date': _iso(-4),
+      'party': {'party_id': 'p1', 'name': 'Sharma Transport Co.'},
+      'driver': {'driver_id': 'd1', 'name': 'Ravi Kumar'},
+      'ownership_mode': 'self',
+      'pnl': {
+        'charges_to_bill': 4500,
+        'charges_not_to_bill': 0,
+        'total_payments': 40000,
+        'balance': 32500,
+      },
+    },
+    {
+      'trip_id': 't-0183', 'trip_number': 'AWJ-2026-0183', 'status': 1,
+      'route': {'origin': 'Kolhapur', 'destination': 'Hyderabad'},
+      'amount': 112000, 'truck_no': 'MH 09 CD 5678',
+      'start_date': _iso(-2),
+      'party': {'party_id': 'p2', 'name': 'Mahalaxmi Steels'},
+      'driver': {'driver_id': 'd2', 'name': 'Imran Shaikh'},
+      // Decimal128 sums arrive as Strings.
+      'pnl': {
+        'charges_to_bill': '0',
+        'charges_not_to_bill': '0',
+        'total_payments': '0',
+        'balance': '112000.00',
+      },
+    },
+    {
+      'trip_id': 't-0182',
+      'trip_number': 'AWJ-2026-0182',
+      'status': 3,
+      'route': {'origin': 'Bhilai', 'destination': 'Guwahati'},
+      'amount': 168000,
+      'truck_no': 'CG 04 EF 9012',
+      'start_date': _iso(-9),
+      'party': {'party_id': 'p3', 'name': 'Guwahati Traders'},
+      'supplier': {'supplier_id': 's1', 'name': 'Verma Carriers'},
+      'ownership_mode': 'supplier',
+      'pnl': {
+        'charges_to_bill': 12000,
+        'charges_not_to_bill': 8000,
+        'total_payments': 104000,
+        'balance': 68000,
+      },
+    },
+    {
+      'trip_id': 't-0181', 'trip_number': 'AWJ-2026-0181', 'status': 0,
+      'route': {'origin': 'Pune', 'destination': 'Surat'},
+      'amount': 54000, 'truck_no': 'MH 15 GH 3456',
+      'start_date': _iso(0),
+      // An id with no name — must read as missing, not as a blank line.
+      'party': {'party_id': 'p4', 'name': '   '},
+      'pnl': {
+        'charges_to_bill': 0,
+        'charges_not_to_bill': 0,
+        'total_payments': 0,
+        'balance': 54000,
+      },
+    },
+    {
+      'trip_id': 't-0179', 'trip_number': 'AWJ-2026-0179', 'status': 5,
+      'route': {'origin': 'Indore', 'destination': 'Nagpur'},
+      'amount': 47000, 'truck_no': 'MH 12 AB 1234',
+      'start_date': _iso(-21), 'end_date': _iso(-16),
+      'party': {'party_id': 'p1', 'name': 'Sharma Transport Co.'},
+      'invoice': true,
+      // Settled: a zero balance reads success, never amber.
+      'pnl': {
+        'charges_to_bill': 0,
+        'charges_not_to_bill': 0,
+        'total_payments': 47000,
+        'balance': 0,
+      },
+    },
+    {
+      'trip_id': 't-0178', 'trip_number': 'AWJ-2026-0178', 'status': 4,
+      'route': {'origin': 'Raipur', 'destination': 'Kolkata'},
+      'amount': 88000, 'truck_no': 'CG 07 PQ 4455',
+      'start_date': _iso(-13),
+      'party': {'party_id': 'p5', 'name': 'Eastern Freight Movers'},
+      // Overpaid — goes negative rather than clamping.
+      'pnl': {
+        'charges_to_bill': 0,
+        'charges_not_to_bill': 0,
+        'total_payments': 90000,
+        'balance': -2000,
+      },
+    },
+    {
+      // A status this build has never seen.
+      'trip_id': 't-0177', 'trip_number': 'AWJ-2026-0177', 'status': 47,
+      'route': {'origin': 'Jaipur', 'destination': 'Delhi'},
+      'amount': 39000, 'truck_no': 'RJ 14 XY 7788',
+      'start_date': _iso(-30),
+      'pnl': {
+        'charges_to_bill': 0,
+        'charges_not_to_bill': 0,
+        'total_payments': 0,
+        'balance': 39000,
+      },
+    },
+    {
+      // No trip_number — falls back to the id rather than rendering blank.
+      'trip_id': 't-0176', 'status': 5,
+      'route': {'origin': 'Ludhiana', 'destination': 'Mumbai'},
+      'amount': 126000, 'start_date': _iso(-45),
+      'pnl': {
+        'charges_to_bill': 0,
+        'charges_not_to_bill': 0,
+        'total_payments': 126000,
+        'balance': 0,
+      },
+    },
+    {
+      // No id at all — dropped.
+      'trip_number': 'GHOST', 'status': 0,
+      'route': {'origin': 'Nowhere', 'destination': 'Nowhere'},
+    },
+  ],
+};
 
 /// Step one already satisfied, so the later steps can be looked at.
 TripDraft _seedDraft() => TripDraft(
-      origin: 'Nagpur',
-      destination: 'Raipur',
-      partyId: 'p1',
-      partyName: 'Sharma Transport Co.',
-      startDate: DateTime.now(),
-      truckNo: 'MH 12 AB 1234',
-      driverName: 'Ravi Kumar',
-      freight: Money.fromRupees(68000),
-      fmNo: 'FM-2026-118',
-      lr: 'LR-88213',
-    );
+  origin: 'Nagpur',
+  destination: 'Raipur',
+  partyId: 'p1',
+  partyName: 'Sharma Transport Co.',
+  startDate: DateTime.now(),
+  truckNo: 'MH 12 AB 1234',
+  driverName: 'Ravi Kumar',
+  freight: Money.fromRupees(68000),
+  fmNo: 'FM-2026-118',
+  lr: 'LR-88213',
+);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -547,33 +648,75 @@ Future<void> main() async {
   await db.writeCache(HomeRepository.cacheKey, '_anon', _homeBundle());
   await db.writeCache(TripRepository.cacheKey, '_anon', _tripPage());
   await db.writeCache(
-      ContactsRepository.cacheKeyFor(ContactKind.customers), '_anon', [
-    {'party_id': 'p1', 'name': 'Sharma Transport Co.', 'phone': '9822041567',
-     'balance': 32500, 'trip_count': 12},
-    {'party_id': 'p2', 'name': 'Mahalaxmi Steels', 'phone': '9890112233',
-     'balance': 112000, 'trip_count': 4},
-    // An overpayment: we owe them, which must flip the label.
-    {'party_id': 'p3', 'name': 'Guwahati Traders', 'balance': -1500,
-     'trip_count': 1},
-    {'party_id': 'p4', 'name': 'Eastern Freight Movers', 'balance': 0,
-     'trip_count': 7},
-  ]);
+    ContactsRepository.cacheKeyFor(ContactKind.customers),
+    '_anon',
+    [
+      {
+        'party_id': 'p1',
+        'name': 'Sharma Transport Co.',
+        'phone': '9822041567',
+        'balance': 32500,
+        'trip_count': 12,
+      },
+      {
+        'party_id': 'p2',
+        'name': 'Mahalaxmi Steels',
+        'phone': '9890112233',
+        'balance': 112000,
+        'trip_count': 4,
+      },
+      // An overpayment: we owe them, which must flip the label.
+      {
+        'party_id': 'p3',
+        'name': 'Guwahati Traders',
+        'balance': -1500,
+        'trip_count': 1,
+      },
+      {
+        'party_id': 'p4',
+        'name': 'Eastern Freight Movers',
+        'balance': 0,
+        'trip_count': 7,
+      },
+    ],
+  );
   await db.writeCache(
-      ContactsRepository.cacheKeyFor(ContactKind.drivers), '_anon', [
-    // Decimal128 on the wire, and positive means WE owe.
-    {'driver_id': 'd1', 'name': 'Ravi Kumar', 'contact_number': '9822000111',
-     'current_balance': '5000.00', 'status': 'active'},
-    // Negative: the driver is carrying an advance.
-    {'driver_id': 'd2', 'name': 'Imran Shaikh', 'contact_number': '9890222333',
-     'current_balance': '-2000.00', 'status': 'active'},
-    {'driver_id': 'd3', 'name': 'Sunil Yadav', 'current_balance': '0',
-     'status': 'blacklisted', 'supplier_id': 's1'},
-  ]);
+    ContactsRepository.cacheKeyFor(ContactKind.drivers),
+    '_anon',
+    [
+      // Decimal128 on the wire, and positive means WE owe.
+      {
+        'driver_id': 'd1',
+        'name': 'Ravi Kumar',
+        'contact_number': '9822000111',
+        'current_balance': '5000.00',
+        'status': 'active',
+      },
+      // Negative: the driver is carrying an advance.
+      {
+        'driver_id': 'd2',
+        'name': 'Imran Shaikh',
+        'contact_number': '9890222333',
+        'current_balance': '-2000.00',
+        'status': 'active',
+      },
+      {
+        'driver_id': 'd3',
+        'name': 'Sunil Yadav',
+        'current_balance': '0',
+        'status': 'blacklisted',
+        'supplier_id': 's1',
+      },
+    ],
+  );
   await db.writeCache(
-      ContactsRepository.cacheKeyFor(ContactKind.suppliers), '_anon', [
-    {'supplier_id': 's1', 'name': 'Verma Carriers', 'balance': 50000},
-    {'supplier_id': 's2', 'name': 'Highway Logistics', 'balance': 0},
-  ]);
+    ContactsRepository.cacheKeyFor(ContactKind.suppliers),
+    '_anon',
+    [
+      {'supplier_id': 's1', 'name': 'Verma Carriers', 'balance': 50000},
+      {'supplier_id': 's2', 'name': 'Highway Logistics', 'balance': 0},
+    ],
+  );
   await db.writeCache(MoneyRepository.overviewCacheKey, '_anon', {
     // The old double-counting figure and the corrected one, side by side, so
     // the screen can be seen taking the right one.
@@ -599,7 +742,9 @@ Future<void> main() async {
         // set and every gated control hides itself -- correct in the app,
         // useless in a harness whose whole job is to show those controls.
         permissionsProvider.overrideWithValue(
-          Permissions.fromJson(const {'*': ['*']}),
+          Permissions.fromJson(const {
+            '*': ['*'],
+          }),
         ),
       ],
       child: const PreviewApp(),
@@ -615,7 +760,10 @@ final _previewRouter = GoRouter(
       path: '/compliance',
       builder: (_, _) => const ComplianceDashboardScreen(),
       routes: [
-        GoRoute(path: 'expiring', builder: (_, _) => const ExpiringSoonScreen()),
+        GoRoute(
+          path: 'expiring',
+          builder: (_, _) => const ExpiringSoonScreen(),
+        ),
         GoRoute(
           path: ':truckNo',
           builder: (_, s) =>
@@ -638,7 +786,8 @@ final _previewRouter = GoRouter(
     GoRoute(
       path: '/otp',
       builder: (_, s) => OtpVerifyScreen(
-        args: (s.extra as OtpArgs?) ??
+        args:
+            (s.extra as OtpArgs?) ??
             (phone: '+919822041567', sessionId: 'preview-session'),
       ),
     ),
@@ -654,11 +803,13 @@ final _previewRouter = GoRouter(
         GoRoute(path: 'new', builder: (_, _) => const TripCreateScreen()),
         GoRoute(
           path: 'new-lorry',
-          builder: (_, _) => TripCreateScreen(initialStep: 1, initial: _seedDraft()),
+          builder: (_, _) =>
+              TripCreateScreen(initialStep: 1, initial: _seedDraft()),
         ),
         GoRoute(
           path: 'new-freight',
-          builder: (_, _) => TripCreateScreen(initialStep: 2, initial: _seedDraft()),
+          builder: (_, _) =>
+              TripCreateScreen(initialStep: 2, initial: _seedDraft()),
         ),
         GoRoute(
           path: ':id',
@@ -725,8 +876,7 @@ final _previewRouter = GoRouter(
         GoRoute(path: 'new', builder: (_, _) => const DocumentUploadScreen()),
         GoRoute(
           path: ':id',
-          builder: (_, s) =>
-              DocumentDetailScreen(id: s.pathParameters['id']!),
+          builder: (_, s) => DocumentDetailScreen(id: s.pathParameters['id']!),
         ),
       ],
     ),
@@ -782,18 +932,38 @@ class _Index extends StatelessWidget {
     ('New trip step 3', 'Freight, LR rule, summary', '/trips/new-freight'),
     ('Home', 'KPIs, money, receivables, activity', '/home'),
     ('Home — day one', 'New account: the checklist', '/home-new'),
-    ('Home — a section down', 'Money failed, the rest must draw', '/home-partial'),
+    (
+      'Home — a section down',
+      'Money failed, the rest must draw',
+      '/home-partial',
+    ),
     ('Documents', 'Library, upload, viewer', '/documents'),
-    ('Document — mismatch', 'Bytes disagree with the extension', '/documents/doc-ins-1'),
-    ('Document — missing', 'Deep link to an id that is gone', '/documents/doc-nope'),
+    (
+      'Document — mismatch',
+      'Bytes disagree with the extension',
+      '/documents/doc-ins-1',
+    ),
+    (
+      'Document — missing',
+      'Deep link to an id that is gone',
+      '/documents/doc-nope',
+    ),
     ('Upload a document', 'Picker, 5 MB cap, owner chips', '/documents/new'),
     ('Compliance', 'Dashboard, per-lorry, expiring', '/compliance'),
     ('Challans', 'Fleet list, detail, pay sheet', '/challans'),
     ('Check challans', 'Sync, freshness, cooldown', '/challans/sync'),
-    ('Chassis & engine', 'The Phase 1 prerequisite', '/challans/identity/CG 07 PQ 4455'),
+    (
+      'Chassis & engine',
+      'The Phase 1 prerequisite',
+      '/challans/identity/CG 07 PQ 4455',
+    ),
     ('Login — password', 'Submit fails offline. Does it say so?', '/login'),
     ('OTP — verify', 'Six boxes, resend countdown', '/otp'),
-    ('Forced password change', 'Blocking. No back button — relaunch to leave.', '/set-password'),
+    (
+      'Forced password change',
+      'Blocking. No back button — relaunch to leave.',
+      '/set-password',
+    ),
     ('Splash', 'auth/me fails, should fall through', '/splash'),
   ];
 
@@ -805,8 +975,12 @@ class _Index extends StatelessWidget {
       backgroundColor: c.bg,
       appBar: AppBar(title: const Text('Preview')),
       body: ListView(
-        padding:
-            const EdgeInsets.fromLTRB(Space.gutter, 0, Space.gutter, Space.s8),
+        padding: const EdgeInsets.fromLTRB(
+          Space.gutter,
+          0,
+          Space.gutter,
+          Space.s8,
+        ),
         children: [
           Container(
             padding: const EdgeInsets.all(Space.s4),
@@ -844,12 +1018,15 @@ class _Index extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(title,
-                                  style: t.bodyStrong.copyWith(color: c.text)),
+                              Text(
+                                title,
+                                style: t.bodyStrong.copyWith(color: c.text),
+                              ),
                               const SizedBox(height: 2),
-                              Text(sub,
-                                  style:
-                                      t.caption.copyWith(color: c.textMuted)),
+                              Text(
+                                sub,
+                                style: t.caption.copyWith(color: c.textMuted),
+                              ),
                             ],
                           ),
                         ),
@@ -888,7 +1065,9 @@ class _SeededHomeState extends ConsumerState<_SeededHome> {
   }
 
   Future<void> _seed() async {
-    await ref.read(databaseProvider).writeCache(
+    await ref
+        .read(databaseProvider)
+        .writeCache(
           HomeRepository.cacheKey,
           '_anon',
           _homeBundle(

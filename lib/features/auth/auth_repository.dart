@@ -74,10 +74,7 @@ class AuthRepository {
   }) async {
     await _api.post<dynamic>(
       '/auth/change-password',
-      body: {
-        'currentPassword': ?currentPassword,
-        'newPassword': newPassword,
-      },
+      body: {'currentPassword': ?currentPassword, 'newPassword': newPassword},
     );
   }
 
@@ -94,7 +91,7 @@ class AuthRepository {
   /// Note it rotates only the access and csrf cookies and reuses the existing
   /// refresh cookie, so a cookie jar is mandatory here too.
   Future<({String tenantId, String roleName, Permissions permissions})>
-      switchTenant(String tenantId) async {
+  switchTenant(String tenantId) async {
     final res = await _api.post<Map<dynamic, dynamic>>(
       '/auth/switch-tenant',
       body: {'tenant_id': tenantId},

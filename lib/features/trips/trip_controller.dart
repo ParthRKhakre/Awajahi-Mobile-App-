@@ -38,12 +38,15 @@ class TripRepository {
     String search = '',
     int limit = 20,
   }) async {
-    final res = await _api.get<Map<dynamic, dynamic>>('/trips', query: {
-      'page': page,
-      'limit': limit,
-      if (filter.wire != null) 'status': filter.wire,
-      if (search.trim().isNotEmpty) 'search': search.trim(),
-    });
+    final res = await _api.get<Map<dynamic, dynamic>>(
+      '/trips',
+      query: {
+        'page': page,
+        'limit': limit,
+        if (filter.wire != null) 'status': filter.wire,
+        if (search.trim().isNotEmpty) 'search': search.trim(),
+      },
+    );
     final data = res['data'];
 
     // Cache only the plain first page. Caching a filtered or searched page
@@ -56,8 +59,9 @@ class TripRepository {
   }
 
   Future<Trip?> fetchOne(String id) async {
-    final res =
-        await _api.get<Map<dynamic, dynamic>>('/trips/${Uri.encodeComponent(id)}');
+    final res = await _api.get<Map<dynamic, dynamic>>(
+      '/trips/${Uri.encodeComponent(id)}',
+    );
     final data = res['data'];
     if (data is! Map) return null;
     // getTrip returns the trip either bare or under a `trip` key depending on
@@ -130,7 +134,10 @@ class TripRepository {
 
   /// F4-08 — `POST /trips`. Requires `X-Idempotency-Key`; the server refuses
   /// the request outright without one.
-  Future<Trip?> create(TripDraft draft, {required String idempotencyKey}) async {
+  Future<Trip?> create(
+    TripDraft draft, {
+    required String idempotencyKey,
+  }) async {
     final res = await _api.post<Map<dynamic, dynamic>>(
       '/trips',
       body: draft.toJson(),
@@ -145,7 +152,11 @@ class TripRepository {
   /// Strictly forward, exactly one step, and irreversible through this path.
   /// The server owns that rule; the app sends the rung it believes comes next
   /// and lets the server refuse if it disagrees.
-  Future<void> advance(String id, TripStatus to, {required String idempotencyKey}) {
+  Future<void> advance(
+    String id,
+    TripStatus to, {
+    required String idempotencyKey,
+  }) {
     return _api.patch<dynamic>(
       '/trips/${Uri.encodeComponent(id)}/status',
       body: {'status': to.wire},
@@ -188,11 +199,11 @@ class TripListState {
   final bool hasMore;
 
   bool get hasData => trips.isNotEmpty;
+
   /// "Active" is the default, but it is still a filter: an account whose
   /// trips have all been delivered opens on an empty list, and telling that
   /// owner "trips you create will show up here" is both wrong and a dead end.
-  bool get isFiltered =>
-      filter != TripFilter.all || search.trim().isNotEmpty;
+  bool get isFiltered => filter != TripFilter.all || search.trim().isNotEmpty;
 
   TripListState copyWith({
     List<Trip>? trips,
@@ -206,23 +217,23 @@ class TripListState {
     bool? offline,
     DateTime? fetchedAt,
     bool? hasMore,
-  }) =>
-      TripListState(
-        trips: trips ?? this.trips,
-        total: total ?? this.total,
-        filter: filter ?? this.filter,
-        search: search ?? this.search,
-        loading: loading ?? this.loading,
-        loadingMore: loadingMore ?? this.loadingMore,
-        error: clearError ? null : (error ?? this.error),
-        offline: offline ?? this.offline,
-        fetchedAt: fetchedAt ?? this.fetchedAt,
-        hasMore: hasMore ?? this.hasMore,
-      );
+  }) => TripListState(
+    trips: trips ?? this.trips,
+    total: total ?? this.total,
+    filter: filter ?? this.filter,
+    search: search ?? this.search,
+    loading: loading ?? this.loading,
+    loadingMore: loadingMore ?? this.loadingMore,
+    error: clearError ? null : (error ?? this.error),
+    offline: offline ?? this.offline,
+    fetchedAt: fetchedAt ?? this.fetchedAt,
+    hasMore: hasMore ?? this.hasMore,
+  );
 }
 
-final tripListProvider =
-    NotifierProvider<TripListController, TripListState>(TripListController.new);
+final tripListProvider = NotifierProvider<TripListController, TripListState>(
+  TripListController.new,
+);
 
 class TripListController extends Notifier<TripListState> {
   int _page = 1;
@@ -343,9 +354,9 @@ class TripListController extends Notifier<TripListState> {
   /// Replaces one row in place after its status moves, so the list does not
   /// have to be refetched to look right.
   void patch(Trip updated) {
-    state = state.copyWith(trips: [
-      for (final t in state.trips) t.id == updated.id ? updated : t,
-    ]);
+    state = state.copyWith(
+      trips: [for (final t in state.trips) t.id == updated.id ? updated : t],
+    );
   }
 }
 
@@ -357,7 +368,6 @@ final tripByIdProvider = Provider.family<Trip?, String>((ref, id) {
   }
   return null;
 });
-
 
 /// Which tab of the detail screen is showing.
 enum TripTab {
@@ -372,7 +382,12 @@ enum TripTab {
 }
 
 class LedgerState {
-  const LedgerState({this.ledger, this.loading = false, this.denied = false, this.failed = false});
+  const LedgerState({
+    this.ledger,
+    this.loading = false,
+    this.denied = false,
+    this.failed = false,
+  });
 
   final Ledger? ledger;
   final bool loading;
@@ -390,8 +405,11 @@ class LedgerState {
 /// Keyed by trip id so moving between trips does not show the previous one's
 /// rows for a frame.
 final tripLedgersProvider =
-    NotifierProvider.family<TripLedgersController, Map<TripTab, LedgerState>, String>(
-        TripLedgersController.new);
+    NotifierProvider.family<
+      TripLedgersController,
+      Map<TripTab, LedgerState>,
+      String
+    >(TripLedgersController.new);
 
 class TripLedgersController
     extends FamilyNotifier<Map<TripTab, LedgerState>, String> {
@@ -402,7 +420,9 @@ class TripLedgersController
   /// rather than flashing a spinner over rows that have not changed.
   Future<void> ensure(TripTab tab, {bool force = false}) async {
     final existing = state[tab];
-    if (!force && existing != null && (existing.loading || existing.ledger != null)) {
+    if (!force &&
+        existing != null &&
+        (existing.loading || existing.ledger != null)) {
       return;
     }
     state = {...state, tab: const LedgerState(loading: true)};

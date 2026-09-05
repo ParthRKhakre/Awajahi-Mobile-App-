@@ -30,9 +30,25 @@ abstract final class Res {
   static const inventory = 'inventory';
 
   static const all = {
-    dashboard, trips, expenses, invoices, documents, compliance, tools,
-    reports, trucks, drivers, parties, suppliers, shopKhata, partyPayments,
-    supplierPayments, users, roles, companySettings, inventory,
+    dashboard,
+    trips,
+    expenses,
+    invoices,
+    documents,
+    compliance,
+    tools,
+    reports,
+    trucks,
+    drivers,
+    parties,
+    suppliers,
+    shopKhata,
+    partyPayments,
+    supplierPayments,
+    users,
+    roles,
+    companySettings,
+    inventory,
   };
 }
 
@@ -114,7 +130,8 @@ class TenantMembership {
   final String? linkedEntityId;
   final String? status;
 
-  factory TenantMembership.fromJson(Map<dynamic, dynamic> j) => TenantMembership(
+  factory TenantMembership.fromJson(Map<dynamic, dynamic> j) =>
+      TenantMembership(
         ownerId: j['owner_id']?.toString() ?? '',
         roleName: j['role_name']?.toString() ?? '',
         companyName: j['company_name']?.toString(),
@@ -123,12 +140,12 @@ class TenantMembership {
       );
 
   Map<String, dynamic> toJson() => {
-        'owner_id': ownerId,
-        'role_name': roleName,
-        'company_name': companyName,
-        'linked_entity_id': linkedEntityId,
-        'status': status,
-      };
+    'owner_id': ownerId,
+    'role_name': roleName,
+    'company_name': companyName,
+    'linked_entity_id': linkedEntityId,
+    'status': status,
+  };
 }
 
 class SessionUser {
@@ -179,7 +196,8 @@ class SessionUser {
       activeTenantId: j['active_tenant_id']?.toString().isNotEmpty == true
           ? j['active_tenant_id'].toString()
           : id,
-      memberships: (j['tenant_memberships'] as List?)
+      memberships:
+          (j['tenant_memberships'] as List?)
               ?.whereType<Map>()
               .map(TenantMembership.fromJson)
               .toList() ??
@@ -191,36 +209,35 @@ class SessionUser {
   }
 
   Map<String, dynamic> toJson() => {
-        'user_id': userId,
-        'name': name,
-        'email': email,
-        'phone': phone,
-        'role_name': roleName,
-        'active_tenant_id': activeTenantId,
-        'tenant_memberships': memberships.map((m) => m.toJson()).toList(),
-        'permissions': permissions.toJson(),
-        'must_change_password': mustChangePassword,
-        'is_premium': isPremium,
-      };
+    'user_id': userId,
+    'name': name,
+    'email': email,
+    'phone': phone,
+    'role_name': roleName,
+    'active_tenant_id': activeTenantId,
+    'tenant_memberships': memberships.map((m) => m.toJson()).toList(),
+    'permissions': permissions.toJson(),
+    'must_change_password': mustChangePassword,
+    'is_premium': isPremium,
+  };
 
   SessionUser copyWith({
     String? activeTenantId,
     String? roleName,
     Permissions? permissions,
     bool? mustChangePassword,
-  }) =>
-      SessionUser(
-        userId: userId,
-        name: name,
-        email: email,
-        phone: phone,
-        roleName: roleName ?? this.roleName,
-        activeTenantId: activeTenantId ?? this.activeTenantId,
-        memberships: memberships,
-        permissions: permissions ?? this.permissions,
-        mustChangePassword: mustChangePassword ?? this.mustChangePassword,
-        isPremium: isPremium,
-      );
+  }) => SessionUser(
+    userId: userId,
+    name: name,
+    email: email,
+    phone: phone,
+    roleName: roleName ?? this.roleName,
+    activeTenantId: activeTenantId ?? this.activeTenantId,
+    memberships: memberships,
+    permissions: permissions ?? this.permissions,
+    mustChangePassword: mustChangePassword ?? this.mustChangePassword,
+    isPremium: isPremium,
+  );
 }
 
 /// Result of `POST /auth/otp/send`.
@@ -237,7 +254,7 @@ class OtpSession {
   final DateTime? expiresAt;
 
   factory OtpSession.fromJson(Map<dynamic, dynamic> j) => OtpSession(
-        sessionId: j['sessionId']?.toString() ?? '',
-        expiresAt: DateTime.tryParse(j['expiresAt']?.toString() ?? ''),
-      );
+    sessionId: j['sessionId']?.toString() ?? '',
+    expiresAt: DateTime.tryParse(j['expiresAt']?.toString() ?? ''),
+  );
 }

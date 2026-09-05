@@ -20,8 +20,7 @@ class TransactionsScreen extends ConsumerStatefulWidget {
   const TransactionsScreen({super.key});
 
   @override
-  ConsumerState<TransactionsScreen> createState() =>
-      _TransactionsScreenState();
+  ConsumerState<TransactionsScreen> createState() => _TransactionsScreenState();
 }
 
 class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
@@ -69,7 +68,9 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
       _failed = false;
     });
     try {
-      final page = await ref.read(moneyRepositoryProvider).transactions(
+      final page = await ref
+          .read(moneyRepositoryProvider)
+          .transactions(
             page: 1,
             direction: _direction,
             category: _category?.wire,
@@ -97,7 +98,9 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     final gen = _generation;
     setState(() => _loadingMore = true);
     try {
-      final page = await ref.read(moneyRepositoryProvider).transactions(
+      final page = await ref
+          .read(moneyRepositoryProvider)
+          .transactions(
             page: _page + 1,
             direction: _direction,
             category: _category?.wire,
@@ -129,6 +132,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
       backgroundColor: c.bg,
       appBar: AppBar(
         leading: IconButton(
+          tooltip: 'Back',
           icon: const Icon(Icons.arrow_back),
           onPressed: () => context.pop(),
         ),
@@ -138,21 +142,23 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
         color: c.primary,
         backgroundColor: c.surface2,
         onRefresh: _reload,
-        child: Column(children: [
-          _Filters(
-            direction: _direction,
-            category: _category,
-            onDirection: (d) {
-              setState(() => _direction = d);
-              _reload();
-            },
-            onCategory: (cat) {
-              setState(() => _category = cat);
-              _reload();
-            },
-          ),
-          Expanded(child: _body(c)),
-        ]),
+        child: Column(
+          children: [
+            _Filters(
+              direction: _direction,
+              category: _category,
+              onDirection: (d) {
+                setState(() => _direction = d);
+                _reload();
+              },
+              onCategory: (cat) {
+                setState(() => _category = cat);
+                _reload();
+              },
+            ),
+            Expanded(child: _body(c)),
+          ],
+        ),
       ),
     );
   }
@@ -172,47 +178,55 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     }
 
     if (_failed && _rows.isEmpty) {
-      return ListView(children: [
-        SizedBox(
-          height: MediaQuery.sizeOf(context).height * 0.45,
-          child: ErrorState(
-            message: "Couldn't load transactions",
-            onRetry: _reload,
+      return ListView(
+        children: [
+          SizedBox(
+            height: MediaQuery.sizeOf(context).height * 0.45,
+            child: ErrorState(
+              message: "Couldn't load transactions",
+              onRetry: _reload,
+            ),
           ),
-        ),
-      ]);
+        ],
+      );
     }
 
     if (_rows.isEmpty) {
-      return ListView(children: [
-        SizedBox(
-          height: MediaQuery.sizeOf(context).height * 0.45,
-          child: EmptyState(
-            icon: Icons.receipt_long_outlined,
-            title: _direction == TxDirection.out
-                ? 'Nothing spent here'
-                : 'Nothing received here',
-            body: _category == null
-                ? 'Anything you log will show up here.'
-                : 'Nothing under ${_category!.label}. Try another filter.',
-            action: _category == null
-                ? null
-                : OutlinedButton(
-                    onPressed: () {
-                      setState(() => _category = null);
-                      _reload();
-                    },
-                    child: const Text('Show all'),
-                  ),
+      return ListView(
+        children: [
+          SizedBox(
+            height: MediaQuery.sizeOf(context).height * 0.45,
+            child: EmptyState(
+              icon: Icons.receipt_long_outlined,
+              title: _direction == TxDirection.out
+                  ? 'Nothing spent here'
+                  : 'Nothing received here',
+              body: _category == null
+                  ? 'Anything you log will show up here.'
+                  : 'Nothing under ${_category!.label}. Try another filter.',
+              action: _category == null
+                  ? null
+                  : OutlinedButton(
+                      onPressed: () {
+                        setState(() => _category = null);
+                        _reload();
+                      },
+                      child: const Text('Show all'),
+                    ),
+            ),
           ),
-        ),
-      ]);
+        ],
+      );
     }
 
     return ListView.separated(
       controller: _scroll,
       padding: const EdgeInsets.fromLTRB(
-          Space.gutter, 0, Space.gutter, Space.s8 * 2),
+        Space.gutter,
+        0,
+        Space.gutter,
+        Space.s8 * 2,
+      ),
       itemCount: _rows.length + (_hasMore ? 1 : 0),
       separatorBuilder: (_, _) => Divider(height: 1, color: c.border),
       itemBuilder: (context, i) {
@@ -224,7 +238,9 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                 width: 20,
                 height: 20,
                 child: CircularProgressIndicator(
-                    strokeWidth: 2, color: c.textDim),
+                  strokeWidth: 2,
+                  color: c.textDim,
+                ),
               ),
             ),
           );
@@ -253,65 +269,83 @@ class _Filters extends StatelessWidget {
     final c = context.colors;
     final t = context.text;
 
-    return Column(children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(
-            Space.gutter, 0, Space.gutter, Space.s3),
-        child: Container(
-          height: 38,
-          padding: const EdgeInsets.all(3),
-          decoration: BoxDecoration(
-            color: c.surface1,
-            borderRadius: Radii.controlBorder,
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            Space.gutter,
+            0,
+            Space.gutter,
+            Space.s3,
           ),
-          child: Row(children: [
-            for (final d in TxDirection.values)
-              Expanded(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => onDirection(d),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: d == direction ? c.surface3 : Colors.transparent,
-                      borderRadius: BorderRadius.circular(7),
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      d.label,
-                      style: t.label.copyWith(
-                        color: d == direction ? c.text : c.textMuted,
-                        fontWeight: d == direction
-                            ? FontWeight.w600
-                            : FontWeight.w500,
+          child: Container(
+            height: 38,
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              color: c.surface1,
+              borderRadius: Radii.controlBorder,
+            ),
+            child: Row(
+              children: [
+                for (final d in TxDirection.values)
+                  Expanded(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => onDirection(d),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: d == direction
+                              ? c.surface3
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(7),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          d.label,
+                          style: t.label.copyWith(
+                            color: d == direction ? c.text : c.textMuted,
+                            fontWeight: d == direction
+                                ? FontWeight.w600
+                                : FontWeight.w500,
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ),
-          ]),
-        ),
-      ),
-      // Categories only apply to spend; income is not bucketed that way.
-      if (direction == TxDirection.out)
-        SizedBox(
-          height: 34,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: Space.gutter),
-            children: [
-              _chip(context, 'All', category == null, () => onCategory(null)),
-              for (final cat in ExpenseCategory.values)
-                _chip(context, cat.label, category == cat,
-                    () => onCategory(cat)),
-            ],
+              ],
+            ),
           ),
         ),
-      const SizedBox(height: Space.s3),
-    ]);
+        // Categories only apply to spend; income is not bucketed that way.
+        if (direction == TxDirection.out)
+          SizedBox(
+            height: 34,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: Space.gutter),
+              children: [
+                _chip(context, 'All', category == null, () => onCategory(null)),
+                for (final cat in ExpenseCategory.values)
+                  _chip(
+                    context,
+                    cat.label,
+                    category == cat,
+                    () => onCategory(cat),
+                  ),
+              ],
+            ),
+          ),
+        const SizedBox(height: Space.s3),
+      ],
+    );
   }
 
   Widget _chip(
-      BuildContext context, String label, bool on, VoidCallback onTap) {
+    BuildContext context,
+    String label,
+    bool on,
+    VoidCallback onTap,
+  ) {
     final c = context.colors;
     final t = context.text;
     return Padding(
@@ -326,17 +360,21 @@ class _Filters extends StatelessWidget {
             color: on ? c.tint(c.primary) : Colors.transparent,
             borderRadius: Radii.pillBorder,
             border: Border.all(
-                color: on ? c.primary.withValues(alpha: 0.45) : c.border),
-          ),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Text(
-              label,
-              style: t.label.copyWith(
-                color: on ? c.primary : c.textMuted,
-                fontWeight: on ? FontWeight.w600 : FontWeight.w500,
-              ),
+              color: on ? c.primary.withValues(alpha: 0.45) : c.border,
             ),
-          ]),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                label,
+                style: t.label.copyWith(
+                  color: on ? c.primary : c.textMuted,
+                  fontWeight: on ? FontWeight.w600 : FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -355,8 +393,7 @@ class _Row extends StatelessWidget {
 
     // Green only on the incoming side. Out is plain — spending is not a fault.
     // Red is reserved for a voided entry.
-    final colour =
-        tx.voided ? c.danger : (tx.incoming ? c.success : c.text);
+    final colour = tx.voided ? c.danger : (tx.incoming ? c.success : c.text);
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: Space.s3 + 1),
@@ -382,29 +419,34 @@ class _Row extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(children: [
-                  Flexible(
-                    child: Text(
-                      tx.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: t.body.copyWith(
-                        color: c.text,
-                        decoration:
-                            tx.voided ? TextDecoration.lineThrough : null,
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        tx.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: t.body.copyWith(
+                          color: c.text,
+                          decoration: tx.voided
+                              ? TextDecoration.lineThrough
+                              : null,
+                        ),
                       ),
                     ),
-                  ),
-                  if (tx.hasReceipt) ...[
-                    const SizedBox(width: 6),
-                    Icon(Icons.attach_file, size: 13, color: c.textDim),
+                    if (tx.hasReceipt) ...[
+                      const SizedBox(width: 6),
+                      Icon(Icons.attach_file, size: 13, color: c.textDim),
+                    ],
+                    if (tx.voided) ...[
+                      const SizedBox(width: 6),
+                      Text(
+                        'Voided',
+                        style: t.caption.copyWith(color: c.danger),
+                      ),
+                    ],
                   ],
-                  if (tx.voided) ...[
-                    const SizedBox(width: 6),
-                    Text('Voided',
-                        style: t.caption.copyWith(color: c.danger)),
-                  ],
-                ]),
+                ),
                 const SizedBox(height: 2),
                 Text(
                   // Always says what the money is attached to: "₹14,200

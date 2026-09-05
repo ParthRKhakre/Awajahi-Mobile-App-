@@ -34,6 +34,7 @@ class ChallanSyncScreen extends ConsumerWidget {
       backgroundColor: c.bg,
       appBar: AppBar(
         leading: IconButton(
+          tooltip: 'Back',
           icon: const Icon(Icons.arrow_back),
           onPressed: () => context.pop(),
         ),
@@ -41,11 +42,17 @@ class ChallanSyncScreen extends ConsumerWidget {
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(
-            Space.gutter, 0, Space.gutter, Space.s8),
+          Space.gutter,
+          0,
+          Space.gutter,
+          Space.s8,
+        ),
         children: [
           Container(
             padding: const EdgeInsets.symmetric(
-                horizontal: Space.s3, vertical: 11),
+              horizontal: Space.s3,
+              vertical: 11,
+            ),
             decoration: BoxDecoration(
               color: c.surface1,
               borderRadius: Radii.controlBorder,
@@ -85,8 +92,10 @@ class ChallanSyncScreen extends ConsumerWidget {
                 if (trucks.isEmpty)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: Space.s6),
-                    child: Text('No lorries in your fleet yet.',
-                        style: t.body.copyWith(color: c.textMuted)),
+                    child: Text(
+                      'No lorries in your fleet yet.',
+                      style: t.body.copyWith(color: c.textMuted),
+                    ),
                   ),
               ],
             ),
@@ -98,7 +107,11 @@ class ChallanSyncScreen extends ConsumerWidget {
           : SafeArea(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(
-                    Space.gutter, 0, Space.gutter, Space.s3),
+                  Space.gutter,
+                  0,
+                  Space.gutter,
+                  Space.s3,
+                ),
                 child: FilledButton(
                   // Counts what it will actually do. A "Sync All" that quietly
                   // re-checks fresh lorries is how an API bill gets discovered.
@@ -117,7 +130,9 @@ class ChallanSyncScreen extends ConsumerWidget {
 
   Future<void> _syncDue(BuildContext context, WidgetRef ref, int count) async {
     final messenger = ScaffoldMessenger.of(context);
-    final result = await ref.read(challanControllerProvider.notifier).syncStale();
+    final result = await ref
+        .read(challanControllerProvider.notifier)
+        .syncStale();
     if (!context.mounted) return;
 
     final err = result.error;
@@ -126,10 +141,10 @@ class ChallanSyncScreen extends ConsumerWidget {
         content: Text(
           err != null
               ? (result.done == 0
-                  ? "Couldn't reach the server. Nothing was checked."
-                  : 'Checked ${result.done} of $count, then lost the connection.')
+                    ? "Couldn't reach the server. Nothing was checked."
+                    : 'Checked ${result.done} of $count, then lost the connection.')
               : 'Checked ${result.done} '
-                  '${result.done == 1 ? 'lorry' : 'lorries'}.',
+                    '${result.done == 1 ? 'lorry' : 'lorries'}.',
         ),
       ),
     );
@@ -171,19 +186,21 @@ class _TruckRow extends ConsumerWidget {
     final leadColour = blocked
         ? c.textDim
         : syncing
-            ? c.info
-            : truck.isStale && !truck.neverChecked
-                ? c.warning
-                : c.textMuted;
+        ? c.info
+        : truck.isStale && !truck.neverChecked
+        ? c.warning
+        : c.textMuted;
 
     return Column(
       children: [
         InkWell(
           onTap: blocked
-              ? () => context.push('/challans/identity/${Uri.encodeComponent(truck.truckNo)}')
+              ? () => context.push(
+                  '/challans/identity/${Uri.encodeComponent(truck.truckNo)}',
+                )
               : syncing
-                  ? null
-                  : () => _tap(context, ref),
+              ? null
+              : () => _tap(context, ref),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: Space.s3),
             child: Row(
@@ -199,10 +216,15 @@ class _TruckRow extends ConsumerWidget {
                       ? Padding(
                           padding: const EdgeInsets.all(10),
                           child: CircularProgressIndicator(
-                              strokeWidth: 2, color: c.info),
+                            strokeWidth: 2,
+                            color: c.info,
+                          ),
                         )
-                      : Icon(Icons.local_shipping_outlined,
-                          size: 18, color: leadColour),
+                      : Icon(
+                          Icons.local_shipping_outlined,
+                          size: 18,
+                          color: leadColour,
+                        ),
                 ),
                 const SizedBox(width: Space.s3),
                 Expanded(
@@ -221,9 +243,11 @@ class _TruckRow extends ConsumerWidget {
                         style: t.caption.copyWith(
                           color: syncing
                               ? c.info
-                              : (truck.isStale && !truck.neverChecked && !blocked)
-                                  ? c.warning
-                                  : c.textDim,
+                              : (truck.isStale &&
+                                    !truck.neverChecked &&
+                                    !blocked)
+                              ? c.warning
+                              : c.textDim,
                         ),
                       ),
                     ],
@@ -231,16 +255,22 @@ class _TruckRow extends ConsumerWidget {
                 ),
                 const SizedBox(width: Space.s2),
                 if (blocked)
-                  Text('Add',
-                      style: t.label.copyWith(
-                          color: c.primary, fontWeight: FontWeight.w600))
+                  Text(
+                    'Add',
+                    style: t.label.copyWith(
+                      color: c.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  )
                 else if (syncing)
                   const SizedBox.shrink()
                 else if (truck.pendingCount > 0)
-                  Text(truck.pendingAmount.format(),
-                      style: t.label
-                          .copyWith(color: c.danger, fontWeight: FontWeight.w600)
-                          .tnum)
+                  Text(
+                    truck.pendingAmount.format(),
+                    style: t.label
+                        .copyWith(color: c.danger, fontWeight: FontWeight.w600)
+                        .tnum,
+                  )
                 else if (!truck.neverChecked)
                   Text('Clear', style: t.label.copyWith(color: c.success))
                 else
@@ -267,8 +297,11 @@ class _TruckRow extends ConsumerWidget {
     await _run(context, ref, force: false);
   }
 
-  Future<void> _run(BuildContext context, WidgetRef ref,
-      {required bool force}) async {
+  Future<void> _run(
+    BuildContext context,
+    WidgetRef ref, {
+    required bool force,
+  }) async {
     final messenger = ScaffoldMessenger.of(context);
     final err = await ref
         .read(challanControllerProvider.notifier)
@@ -290,13 +323,19 @@ class _TruckRow extends ConsumerWidget {
           top: false,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(
-                Space.gutter, 0, Space.gutter, Space.s4),
+              Space.gutter,
+              0,
+              Space.gutter,
+              Space.s4,
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('Check again already?',
-                    style: t.titleM.copyWith(color: c.text)),
+                Text(
+                  'Check again already?',
+                  style: t.titleM.copyWith(color: c.text),
+                ),
                 const SizedBox(height: 6),
                 Text(
                   'This lorry was checked '
@@ -324,7 +363,7 @@ class _TruckRow extends ConsumerWidget {
                         truck.pendingCount == 0
                             ? 'Nothing pending'
                             : '${truck.pendingCount} challans · '
-                                '${truck.pendingAmount.format()}',
+                                  '${truck.pendingAmount.format()}',
                         danger: truck.pendingCount > 0,
                       ),
                     ],
@@ -336,21 +375,27 @@ class _TruckRow extends ConsumerWidget {
                   decoration: BoxDecoration(
                     color: c.tint(c.warning),
                     borderRadius: Radii.controlBorder,
-                    border:
-                        Border.all(color: c.warning.withValues(alpha: 0.30)),
+                    border: Border.all(
+                      color: c.warning.withValues(alpha: 0.30),
+                    ),
                   ),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(Icons.warning_amber_rounded,
-                          size: 18, color: c.warning),
+                      Icon(
+                        Icons.warning_amber_rounded,
+                        size: 18,
+                        color: c.warning,
+                      ),
                       const SizedBox(width: 9),
                       Expanded(
                         child: Text(
                           'A forced re-check spends a paid lookup, and you can '
                           'only do it once every 24 hours per lorry.',
-                          style: t.caption
-                              .copyWith(color: c.warning, height: 1.5),
+                          style: t.caption.copyWith(
+                            color: c.warning,
+                            height: 1.5,
+                          ),
                         ),
                       ),
                     ],
@@ -364,8 +409,10 @@ class _TruckRow extends ConsumerWidget {
                 const SizedBox(height: Space.s2 + 2),
                 TextButton(
                   onPressed: () => Navigator.of(ctx).pop(false),
-                  child: Text('Keep the cached result',
-                      style: t.label.copyWith(color: c.textMuted)),
+                  child: Text(
+                    'Keep the cached result',
+                    style: t.label.copyWith(color: c.textMuted),
+                  ),
                 ),
               ],
             ),
@@ -384,10 +431,10 @@ class _TruckRow extends ConsumerWidget {
         children: [
           Text(k, style: t.label.copyWith(color: c.textMuted)),
           const Spacer(),
-          Text(v,
-              style: t.label
-                  .copyWith(color: danger ? c.danger : c.text)
-                  .tnum),
+          Text(
+            v,
+            style: t.label.copyWith(color: danger ? c.danger : c.text).tnum,
+          ),
         ],
       ),
     );

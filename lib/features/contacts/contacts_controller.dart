@@ -19,7 +19,8 @@ class ContactsRepository {
   static String cacheKeyFor(ContactKind kind) => 'contacts:${kind.key}';
 
   Future<({List<Contact> rows, DateTime fetchedAt})?> readCache(
-      ContactKind kind) async {
+    ContactKind kind,
+  ) async {
     // Lorries come from the fleet cache the challan and compliance screens
     // already keep, so this list needs no fetch of its own and is populated
     // from first launch.
@@ -79,7 +80,8 @@ class ContactsState {
 /// hand and each keeps its own staleness.
 final contactsProvider =
     NotifierProvider.family<ContactsController, ContactsState, ContactKind>(
-        ContactsController.new);
+      ContactsController.new,
+    );
 
 class ContactsController extends FamilyNotifier<ContactsState, ContactKind> {
   @override

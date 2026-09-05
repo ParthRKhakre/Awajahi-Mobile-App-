@@ -74,26 +74,60 @@ class OutboxEntries extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
-@DriftDatabase(tables: [CacheEntries, OutboxEntries])
-class AppDatabase extends _$AppDatabase {
-  AppDatabase([QueryExecutor? executor])
-      : super(executor ?? driftDatabase(name: 'awajahi'));
+/// F0-17 / F8-05 — crash reports waiting to be sent.
+///
+/// Deliberately not the outbox. A crash report has different rules: it must
+/// survive the crash that produced it, it must never block a business write,
+/// and it is dropped rather than retried forever. Keeping it in its own table
+/// means a crash loop cannot fill the outbox and stall real work.
+class CrashReports extends Table {
+  TextColumn get id => text()();
+
+  /// Null when the app crashed before anyone signed in.
+  TextColumn get tenantId => text().nullable()();
+
+  TextColumn get message => text()();
+  TextColumn get stack => text()();
+
+  /// Where in the app it happened, when the handler knows.
+  TextColumn get context => text().nullable()();
+
+  /// App version, Android release, model — enough to reproduce.
+  TextColumn get device => text()();
+
+  BoolColumn get fatal => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get occurredAt => dateTime()();
+  IntColumn get attempts => integer().withDefault(const Constant(0))();
 
   @override
-  int get schemaVersion => 2;
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+@DriftDatabase(tables: [CacheEntries, OutboxEntries, CrashReports])
+class AppDatabase extends _$AppDatabase {
+  AppDatabase([QueryExecutor? executor])
+    : super(executor ?? driftDatabase(name: 'awajahi'));
+
+  @override
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-        onCreate: (m) => m.createAll(),
-        onUpgrade: (m, from, to) async {
-          // v2 — multipart uploads. Documents post the file directly rather
-          // than through an S3 presign, so the outbox has to know which form
-          // field it belongs under.
-          if (from < 2) {
-            await m.addColumn(outboxEntries, outboxEntries.attachmentField);
-          }
-        },
-      );
+    onCreate: (m) => m.createAll(),
+    onUpgrade: (m, from, to) async {
+      // v2 — multipart uploads. Documents post the file directly rather
+      // than through an S3 presign, so the outbox has to know which form
+      // field it belongs under.
+      if (from < 2) {
+        await m.addColumn(outboxEntries, outboxEntries.attachmentField);
+      }
+      // v3 — crash reports, in their own table so a crash loop cannot
+      // stall the outbox.
+      if (from < 3) {
+        await m.createTable(crashReports);
+      }
+    },
+  );
 
   // ── cache ───────────────────────────────────────────────────────────────
 
@@ -110,9 +144,10 @@ class AppDatabase extends _$AppDatabase {
   static const referenceTtl = Duration(hours: 24);
 
   Future<CachedPayload?> readCache(String key, String tenantId) async {
-    final row = await (select(cacheEntries)
-          ..where((t) => t.key.equals(key) & t.tenantId.equals(tenantId)))
-        .getSingleOrNull();
+    final row =
+        await (select(cacheEntries)
+              ..where((t) => t.key.equals(key) & t.tenantId.equals(tenantId)))
+            .getSingleOrNull();
     if (row == null) return null;
     return CachedPayload(
       data: jsonDecode(row.payload),
@@ -138,8 +173,9 @@ class AppDatabase extends _$AppDatabase {
       (delete(cacheEntries)..where((t) => t.tenantId.equals(tenantId))).go();
 
   Future<int> evictCache(String keyPrefix, String tenantId) =>
-      (delete(cacheEntries)
-            ..where((t) => t.key.like('$keyPrefix%') & t.tenantId.equals(tenantId)))
+      (delete(cacheEntries)..where(
+            (t) => t.key.like('$keyPrefix%') & t.tenantId.equals(tenantId),
+          ))
           .go();
 
   // ── outbox ──────────────────────────────────────────────────────────────
@@ -156,9 +192,12 @@ class AppDatabase extends _$AppDatabase {
   Future<OutboxEntry?> nextPending() {
     final now = DateTime.now().toUtc();
     return (select(outboxEntries)
-          ..where((t) =>
-              t.status.equalsValue(OutboxStatus.pending) &
-              (t.nextAttemptAt.isNull() | t.nextAttemptAt.isSmallerOrEqualValue(now)))
+          ..where(
+            (t) =>
+                t.status.equalsValue(OutboxStatus.pending) &
+                (t.nextAttemptAt.isNull() |
+                    t.nextAttemptAt.isSmallerOrEqualValue(now)),
+          )
           ..orderBy([(t) => OrderingTerm.asc(t.createdAt)])
           ..limit(1))
         .getSingleOrNull();
@@ -166,9 +205,11 @@ class AppDatabase extends _$AppDatabase {
 
   Stream<List<OutboxEntry>> watchUnsent(String tenantId) {
     return (select(outboxEntries)
-          ..where((t) =>
-              t.tenantId.equals(tenantId) &
-              t.status.equalsValue(OutboxStatus.done).not())
+          ..where(
+            (t) =>
+                t.tenantId.equals(tenantId) &
+                t.status.equalsValue(OutboxStatus.done).not(),
+          )
           ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]))
         .watch();
   }
@@ -176,8 +217,10 @@ class AppDatabase extends _$AppDatabase {
   Future<int> unsentCount(String tenantId) async {
     final q = selectOnly(outboxEntries)
       ..addColumns([outboxEntries.id.count()])
-      ..where(outboxEntries.tenantId.equals(tenantId) &
-          outboxEntries.status.equalsValue(OutboxStatus.done).not());
+      ..where(
+        outboxEntries.tenantId.equals(tenantId) &
+            outboxEntries.status.equalsValue(OutboxStatus.done).not(),
+      );
     final row = await q.getSingle();
     return row.read(outboxEntries.id.count()) ?? 0;
   }
@@ -189,8 +232,9 @@ class AppDatabase extends _$AppDatabase {
     DateTime? nextAttemptAt,
     bool bumpAttempts = false,
   }) async {
-    final row = await (select(outboxEntries)..where((t) => t.id.equals(id)))
-        .getSingleOrNull();
+    final row = await (select(
+      outboxEntries,
+    )..where((t) => t.id.equals(id))).getSingleOrNull();
     if (row == null) return;
     await (update(outboxEntries)..where((t) => t.id.equals(id))).write(
       OutboxEntriesCompanion(
@@ -203,25 +247,62 @@ class AppDatabase extends _$AppDatabase {
   }
 
   Future<void> setAttachmentKey(String id, String key) {
-    return (update(outboxEntries)..where((t) => t.id.equals(id)))
-        .write(OutboxEntriesCompanion(attachmentKey: Value(key)));
+    return (update(outboxEntries)..where((t) => t.id.equals(id))).write(
+      OutboxEntriesCompanion(attachmentKey: Value(key)),
+    );
   }
 
   Future<int> purgeSent({Duration keepFor = const Duration(days: 3)}) {
     final cutoff = DateTime.now().toUtc().subtract(keepFor);
-    return (delete(outboxEntries)
-          ..where((t) =>
+    return (delete(outboxEntries)..where(
+          (t) =>
               t.status.equalsValue(OutboxStatus.done) &
-              t.createdAt.isSmallerThanValue(cutoff)))
+              t.createdAt.isSmallerThanValue(cutoff),
+        ))
         .go();
   }
 
   /// Anything left `inflight` when the process died. Reset so the next drain
   /// picks it up — replaying is safe, that is what the idempotency key is for.
   Future<int> recoverInflight() {
-    return (update(outboxEntries)
-          ..where((t) => t.status.equalsValue(OutboxStatus.inflight)))
-        .write(const OutboxEntriesCompanion(status: Value(OutboxStatus.pending)));
+    return (update(
+      outboxEntries,
+    )..where((t) => t.status.equalsValue(OutboxStatus.inflight))).write(
+      const OutboxEntriesCompanion(status: Value(OutboxStatus.pending)),
+    );
+  }
+
+  // ── crash reports ───────────────────────────────────────────────────────
+
+  Future<void> recordCrash(CrashReportsCompanion report) =>
+      into(crashReports).insertOnConflictUpdate(report);
+
+  /// Oldest first, capped: a crash loop can produce thousands, and sending
+  /// them all would be its own outage.
+  Future<List<CrashReport>> pendingCrashes({int limit = 20}) =>
+      (select(crashReports)
+            ..orderBy([(t) => OrderingTerm.asc(t.occurredAt)])
+            ..limit(limit))
+          .get();
+
+  Future<void> deleteCrash(String id) =>
+      (delete(crashReports)..where((t) => t.id.equals(id))).go();
+
+  Future<void> bumpCrashAttempts(String id, int attempts) =>
+      (update(crashReports)..where((t) => t.id.equals(id))).write(
+        CrashReportsCompanion(attempts: Value(attempts)),
+      );
+
+  /// Keeps the table from growing without bound on a device that is offline
+  /// for a long time, or against a server that never accepts them.
+  Future<void> trimCrashes({int keep = 50}) async {
+    final rows = await (select(
+      crashReports,
+    )..orderBy([(t) => OrderingTerm.desc(t.occurredAt)])).get();
+    if (rows.length <= keep) return;
+    for (final row in rows.skip(keep)) {
+      await deleteCrash(row.id);
+    }
   }
 }
 

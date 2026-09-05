@@ -22,7 +22,8 @@ class ChallanRepository {
 
   /// The last successful fleet read, however old. F1-11: this is what renders
   /// when there is no connection, and it is never withheld for being stale.
-  Future<({List<TruckChallans> trucks, DateTime fetchedAt})?> readCache() async {
+  Future<({List<TruckChallans> trucks, DateTime fetchedAt})?>
+  readCache() async {
     final row = await _fleet.readCache();
     if (row == null) return null;
     return (trucks: decode(row.raw), fetchedAt: row.fetchedAt);
@@ -171,6 +172,5 @@ class ChallanRepository {
 
   /// True when the failure means "no connection" rather than "the server said
   /// no" — the caller keeps showing cached data instead of an error state.
-  static bool isOffline(Object e) =>
-      e is ApiError && e.isTransport;
+  static bool isOffline(Object e) => e is ApiError && e.isTransport;
 }

@@ -202,8 +202,8 @@ class AppColors extends ThemeExtension<AppColors> {
   AppColors lerp(ThemeExtension<AppColors>? other, double t) {
     if (other is! AppColors) return this;
     List<Color> lerpList(List<Color> a, List<Color> b) => [
-          for (var i = 0; i < a.length; i++) Color.lerp(a[i], b[i], t)!,
-        ];
+      for (var i = 0; i < a.length; i++) Color.lerp(a[i], b[i], t)!,
+    ];
     return AppColors(
       bg: Color.lerp(bg, other.bg, t)!,
       surface1: Color.lerp(surface1, other.surface1, t)!,

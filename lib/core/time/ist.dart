@@ -42,8 +42,18 @@ String apiDate([DateTime? instant]) {
 String istToday() => apiDate();
 
 const _months = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
 ];
 
 /// `24 Aug` this year, `24 Aug 2026` otherwise. Never `08/24/26`.
@@ -112,8 +122,9 @@ String relativePhrase(DateTime instant, {DateTime? now}) {
 
 /// Whole days from now until [expiry], IST calendar days.
 /// Negative when already expired.
-int daysUntil(DateTime expiry, {DateTime? now}) =>
-    istStartOfDay(expiry).difference(istStartOfDay(now ?? DateTime.now())).inDays;
+int daysUntil(DateTime expiry, {DateTime? now}) => istStartOfDay(
+  expiry,
+).difference(istStartOfDay(now ?? DateTime.now())).inDays;
 
 /// The compliance vocabulary: expired / expiring within 30 days / valid.
 ///

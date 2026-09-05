@@ -61,8 +61,11 @@ class FreshnessChip extends StatelessWidget {
           const SizedBox(width: 5),
           Text(
             label,
-            style: t.caption
-                .copyWith(color: fg, fontSize: 11, fontWeight: FontWeight.w500),
+            style: t.caption.copyWith(
+              color: fg,
+              fontSize: 11,
+              fontWeight: FontWeight.w500,
+            ),
           ),
         ],
       ),
@@ -134,8 +137,10 @@ class ChallanCard extends StatelessWidget {
                             bg: c.tint(c.success),
                           ),
                         const SizedBox(width: Space.s2),
-                        Text(truckNo!,
-                            style: t.caption.copyWith(color: c.textMuted).tnum),
+                        Text(
+                          truckNo!,
+                          style: t.caption.copyWith(color: c.textMuted).tnum,
+                        ),
                       ],
                     ),
                   ),
@@ -151,8 +156,10 @@ class ChallanCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: Space.s3),
-                    Text(challan.amount.format(),
-                        style: t.bodyStrong.copyWith(color: c.text).tnum),
+                    Text(
+                      challan.amount.format(),
+                      style: t.bodyStrong.copyWith(color: c.text).tnum,
+                    ),
                   ],
                 ),
                 if (bits.isNotEmpty)
@@ -211,8 +218,11 @@ class _Badge extends StatelessWidget {
           const SizedBox(width: 5),
           Text(
             label,
-            style: context.text.caption
-                .copyWith(color: fg, fontSize: 11, fontWeight: FontWeight.w600),
+            style: context.text.caption.copyWith(
+              color: fg,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ],
       ),

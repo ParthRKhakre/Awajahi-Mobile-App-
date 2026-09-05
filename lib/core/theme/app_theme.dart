@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -54,34 +53,40 @@ class AppText extends ThemeExtension<AppText> {
   static FontVariation _wght(int w) => FontVariation('wght', w.toDouble());
 
   static FontWeight _weight(int w) => switch (w) {
-        <= 400 => FontWeight.w400,
-        <= 500 => FontWeight.w500,
-        <= 600 => FontWeight.w600,
-        <= 700 => FontWeight.w700,
-        _ => FontWeight.w800,
-      };
+    <= 400 => FontWeight.w400,
+    <= 500 => FontWeight.w500,
+    <= 600 => FontWeight.w600,
+    <= 700 => FontWeight.w700,
+    _ => FontWeight.w800,
+  };
 
-  static TextStyle _outfit(double size, int weight,
-          {double height = 1.2, double? letterSpacing}) =>
-      TextStyle(
-        fontFamily: 'Outfit',
-        fontSize: size,
-        height: height,
-        letterSpacing: letterSpacing,
-        fontWeight: _weight(weight),
-        fontVariations: [_wght(weight)],
-      );
+  static TextStyle _outfit(
+    double size,
+    int weight, {
+    double height = 1.2,
+    double? letterSpacing,
+  }) => TextStyle(
+    fontFamily: 'Outfit',
+    fontSize: size,
+    height: height,
+    letterSpacing: letterSpacing,
+    fontWeight: _weight(weight),
+    fontVariations: [_wght(weight)],
+  );
 
-  static TextStyle _inter(double size, int weight,
-          {double height = 1.45, double? letterSpacing}) =>
-      TextStyle(
-        fontFamily: 'Inter',
-        fontSize: size,
-        height: height,
-        letterSpacing: letterSpacing,
-        fontWeight: _weight(weight),
-        fontVariations: [_wght(weight)],
-      );
+  static TextStyle _inter(
+    double size,
+    int weight, {
+    double height = 1.45,
+    double? letterSpacing,
+  }) => TextStyle(
+    fontFamily: 'Inter',
+    fontSize: size,
+    height: height,
+    letterSpacing: letterSpacing,
+    fontWeight: _weight(weight),
+    fontVariations: [_wght(weight)],
+  );
 
   static final scale = AppText(
     display: _outfit(32, 700, height: 1.1, letterSpacing: -0.6),
@@ -106,18 +111,17 @@ class AppText extends ThemeExtension<AppText> {
     TextStyle? caption,
     TextStyle? eyebrow,
     TextStyle? plate,
-  }) =>
-      AppText(
-        display: display ?? this.display,
-        titleL: titleL ?? this.titleL,
-        titleM: titleM ?? this.titleM,
-        body: body ?? this.body,
-        bodyStrong: bodyStrong ?? this.bodyStrong,
-        label: label ?? this.label,
-        caption: caption ?? this.caption,
-        eyebrow: eyebrow ?? this.eyebrow,
-        plate: plate ?? this.plate,
-      );
+  }) => AppText(
+    display: display ?? this.display,
+    titleL: titleL ?? this.titleL,
+    titleM: titleM ?? this.titleM,
+    body: body ?? this.body,
+    bodyStrong: bodyStrong ?? this.bodyStrong,
+    label: label ?? this.label,
+    caption: caption ?? this.caption,
+    eyebrow: eyebrow ?? this.eyebrow,
+    plate: plate ?? this.plate,
+  );
 
   @override
   AppText lerp(ThemeExtension<AppText>? other, double t) {

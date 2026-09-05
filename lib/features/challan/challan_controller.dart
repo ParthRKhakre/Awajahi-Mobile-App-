@@ -45,15 +45,14 @@ class ChallanState {
     bool clearError = false,
     bool? offline,
     Set<String>? syncing,
-  }) =>
-      ChallanState(
-        summary: summary ?? this.summary,
-        fetchedAt: fetchedAt ?? this.fetchedAt,
-        refreshing: refreshing ?? this.refreshing,
-        error: clearError ? null : (error ?? this.error),
-        offline: offline ?? this.offline,
-        syncing: syncing ?? this.syncing,
-      );
+  }) => ChallanState(
+    summary: summary ?? this.summary,
+    fetchedAt: fetchedAt ?? this.fetchedAt,
+    refreshing: refreshing ?? this.refreshing,
+    error: clearError ? null : (error ?? this.error),
+    offline: offline ?? this.offline,
+    syncing: syncing ?? this.syncing,
+  );
 }
 
 final challanRepositoryProvider = Provider<ChallanRepository>((ref) {
@@ -67,7 +66,10 @@ final challanControllerProvider =
     NotifierProvider<ChallanController, ChallanState>(ChallanController.new);
 
 /// One lorry out of the loaded fleet, by registration number.
-final truckChallansProvider = Provider.family<TruckChallans?, String>((ref, no) {
+final truckChallansProvider = Provider.family<TruckChallans?, String>((
+  ref,
+  no,
+) {
   final s = ref.watch(challanControllerProvider).summary;
   if (s == null) return null;
   for (final t in s.trucks) {
@@ -134,9 +136,7 @@ class ChallanController extends Notifier<ChallanState> {
     } on ApiError catch (e) {
       return e;
     } finally {
-      state = state.copyWith(
-        syncing: {...state.syncing}..remove(truckNo),
-      );
+      state = state.copyWith(syncing: {...state.syncing}..remove(truckNo));
     }
   }
 

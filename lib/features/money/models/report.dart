@@ -18,13 +18,13 @@ enum ColumnType {
   text;
 
   static ColumnType from(Object? raw) => switch (raw?.toString()) {
-        'money' => ColumnType.money,
-        'number' => ColumnType.number,
-        'date' => ColumnType.date,
-        // An unrecognised type renders as text rather than being dropped: a
-        // column the server added is still worth showing.
-        _ => ColumnType.text,
-      };
+    'money' => ColumnType.money,
+    'number' => ColumnType.number,
+    'date' => ColumnType.date,
+    // An unrecognised type renders as text rather than being dropped: a
+    // column the server added is still worth showing.
+    _ => ColumnType.text,
+  };
 }
 
 class ReportColumn {
@@ -55,15 +55,17 @@ class ReportColumn {
       if (c is! Map) continue;
       final key = c['key']?.toString();
       if (key == null || key.isEmpty) continue;
-      out.add(ReportColumn(
-        key: key,
-        label: c['label']?.toString() ?? key,
-        type: ColumnType.from(c['type']),
-        views: [
-          if (c['views'] is List)
-            for (final v in c['views'] as List) v.toString(),
-        ],
-      ));
+      out.add(
+        ReportColumn(
+          key: key,
+          label: c['label']?.toString() ?? key,
+          type: ColumnType.from(c['type']),
+          views: [
+            if (c['views'] is List)
+              for (final v in c['views'] as List) v.toString(),
+          ],
+        ),
+      );
     }
     return out;
   }
@@ -112,15 +114,17 @@ class ReportMeta {
       if (r is! Map) continue;
       final key = r['key']?.toString();
       if (key == null || key.isEmpty) continue;
-      out.add(ReportMeta(
-        key: key,
-        label: r['label']?.toString() ?? key,
-        views: [
-          if (r['views'] is List)
-            for (final v in r['views'] as List) v.toString(),
-        ],
-        defaultView: r['defaultView']?.toString(),
-      ));
+      out.add(
+        ReportMeta(
+          key: key,
+          label: r['label']?.toString() ?? key,
+          views: [
+            if (r['views'] is List)
+              for (final v in r['views'] as List) v.toString(),
+          ],
+          defaultView: r['defaultView']?.toString(),
+        ),
+      );
     }
     return out;
   }
@@ -168,8 +172,9 @@ class ReportResult {
 
   factory ReportResult.fromJson(Map<dynamic, dynamic> res) {
     final report = res['report'] is Map ? res['report'] as Map : const {};
-    final pagination =
-        res['pagination'] is Map ? res['pagination'] as Map : const {};
+    final pagination = res['pagination'] is Map
+        ? res['pagination'] as Map
+        : const {};
     final rawRows = res['rows'];
 
     return ReportResult(

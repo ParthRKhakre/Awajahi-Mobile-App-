@@ -45,8 +45,7 @@ class ComplianceDate {
 
   bool get isRecorded => date != null;
 
-  ExpiryState? get state =>
-      date == null ? null : expiryState(date!);
+  ExpiryState? get state => date == null ? null : expiryState(date!);
 
   int? get daysLeft => date == null ? null : daysUntil(date!);
 
@@ -117,9 +116,12 @@ class TruckCompliance {
   bool get neverSynced => lastApiCheck == null;
 
   List<ComplianceDate> get expired => dates.where((d) => d.isExpired).toList();
-  List<ComplianceDate> get expiringSoon => dates.where((d) => d.isSoon).toList();
-  List<ComplianceDate> get recorded => dates.where((d) => d.isRecorded).toList();
-  List<ComplianceDate> get missing => dates.where((d) => !d.isRecorded).toList();
+  List<ComplianceDate> get expiringSoon =>
+      dates.where((d) => d.isSoon).toList();
+  List<ComplianceDate> get recorded =>
+      dates.where((d) => d.isRecorded).toList();
+  List<ComplianceDate> get missing =>
+      dates.where((d) => !d.isRecorded).toList();
 
   /// Worst state across the six. Null when nothing is on record at all —
   /// which is not "valid", it is "unknown", and the UI must say so.
@@ -168,14 +170,17 @@ class TruckCompliance {
       model: _str(j['model']),
       ownership: _str(j['ownership']),
       dates: ComplianceDoc.values
-          .map((doc) => ComplianceDate(
-                doc: doc,
-                date: _date(d[doc.field]),
-                source: sourceFor(doc.field),
-              ))
+          .map(
+            (doc) => ComplianceDate(
+              doc: doc,
+              date: _date(d[doc.field]),
+              source: sourceFor(doc.field),
+            ),
+          )
           .toList(),
       blacklisted: d['blacklist_status'] == true,
-      blacklistReasons: (d['blacklist_details'] as List?)
+      blacklistReasons:
+          (d['blacklist_details'] as List?)
               ?.map((e) => e.toString())
               .where((e) => e.trim().isNotEmpty)
               .toList() ??
@@ -248,11 +253,11 @@ class FleetCompliance {
   /// Worst first: expired, then soonest expiry, then everything else.
   List<TruckCompliance> get sorted {
     int rank(TruckCompliance t) => switch (t.worst) {
-          ExpiryState.expired => 0,
-          ExpiryState.soon => 1,
-          ExpiryState.valid => 2,
-          null => 3,
-        };
+      ExpiryState.expired => 0,
+      ExpiryState.soon => 1,
+      ExpiryState.valid => 2,
+      null => 3,
+    };
     final list = [...trucks];
     list.sort((a, b) {
       final r = rank(a).compareTo(rank(b));
@@ -273,12 +278,14 @@ class FleetCompliance {
         if (d.date == null) continue;
         final s = d.state!;
         if (s == ExpiryState.valid) continue;
-        out.add(ExpiryItem(
-          label: d.doc.label,
-          owner: t.truckNo,
-          date: d.date!,
-          state: s,
-        ));
+        out.add(
+          ExpiryItem(
+            label: d.doc.label,
+            owner: t.truckNo,
+            date: d.date!,
+            state: s,
+          ),
+        );
       }
     }
     out.sort((a, b) => a.date.compareTo(b.date));

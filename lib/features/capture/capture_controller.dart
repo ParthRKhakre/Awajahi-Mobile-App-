@@ -89,7 +89,9 @@ Trip? activeTripForLorry(WidgetRef ref, String truckNo) {
   final plate = truckNo.replaceAll(RegExp(r'\s+'), '').toUpperCase();
   for (final t in ref.read(tripListProvider).trips) {
     if (!t.isActive) continue;
-    final other = (t.truckNo ?? '').replaceAll(RegExp(r'\s+'), '').toUpperCase();
+    final other = (t.truckNo ?? '')
+        .replaceAll(RegExp(r'\s+'), '')
+        .toUpperCase();
     if (other.isNotEmpty && other == plate) return t;
   }
   return null;

@@ -99,8 +99,9 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
 
     if (err != null) {
       setState(() => _saving = false);
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(err.message)));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(err.message)));
       return;
     }
 
@@ -142,6 +143,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
       appBar: AppBar(
         backgroundColor: _onForm ? c.bg : Colors.black,
         leading: IconButton(
+          tooltip: 'Close',
           icon: const Icon(Icons.close),
           onPressed: () => context.pop(),
         ),
@@ -166,8 +168,10 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                 children: [
                   Icon(Icons.receipt_long_outlined, size: 46, color: c.textDim),
                   const SizedBox(height: Space.s4),
-                  Text('Photograph the bill',
-                      style: t.titleM.copyWith(color: Colors.white)),
+                  Text(
+                    'Photograph the bill',
+                    style: t.titleM.copyWith(color: Colors.white),
+                  ),
                   const SizedBox(height: Space.s2),
                   Text(
                     'The amount is still in your head in five minutes. '
@@ -182,7 +186,11 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(
-              Space.gutter, 0, Space.gutter, Space.s6),
+            Space.gutter,
+            0,
+            Space.gutter,
+            Space.s6,
+          ),
           child: Column(
             children: [
               Row(
@@ -207,8 +215,10 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
               const SizedBox(height: Space.s5),
               TextButton(
                 onPressed: () => setState(() => _onForm = true),
-                child: Text('Skip — no bill',
-                    style: t.bodyStrong.copyWith(color: c.primary)),
+                child: Text(
+                  'Skip — no bill',
+                  style: t.bodyStrong.copyWith(color: c.primary),
+                ),
               ),
             ],
           ),
@@ -223,7 +233,11 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(
-          Space.gutter, Space.s3, Space.gutter, Space.s8),
+        Space.gutter,
+        Space.s3,
+        Space.gutter,
+        Space.s8,
+      ),
       children: [
         // The one field that must be right, so it is the biggest thing on the
         // screen and it takes focus, which brings the numeric pad straight up.
@@ -249,16 +263,16 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
 
         _Label('What was it for?'),
         _Chips(
-          options: [
-            for (final cat in ExpenseCategory.values) (cat.label, cat)
-          ],
+          options: [for (final cat in ExpenseCategory.values) (cat.label, cat)],
           selected: _draft.category,
-          onSelect: (cat) => _set(_draft.copyWith(
-            category: cat,
-            clearSubCategory: true,
-            clearLink: true,
-            inferredTripFromLorry: false,
-          )),
+          onSelect: (cat) => _set(
+            _draft.copyWith(
+              category: cat,
+              clearSubCategory: true,
+              clearLink: true,
+              inferredTripFromLorry: false,
+            ),
+          ),
         ),
         const SizedBox(height: Space.s4),
         _SubCategoryField(
@@ -271,11 +285,13 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
           _Label('Attach to which ${_draft.category.linkLabel}?'),
           _LinkPicker(
             draft: _draft,
-            onPicked: (id, label, inferred) => _set(_draft.copyWith(
-              linkId: id,
-              linkLabel: label,
-              inferredTripFromLorry: inferred,
-            )),
+            onPicked: (id, label, inferred) => _set(
+              _draft.copyWith(
+                linkId: id,
+                linkLabel: label,
+                inferredTripFromLorry: inferred,
+              ),
+            ),
           ),
         ],
 
@@ -288,22 +304,30 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
         ),
 
         const SizedBox(height: Space.s5),
-        Row(children: [
-          Expanded(child: _Label('Note', optional: true)),
-          if (_draft.hasReceipt)
-            Row(children: [
-              Icon(Icons.attach_file, size: 14, color: c.success),
-              const SizedBox(width: 4),
-              Text('Bill attached',
-                  style: t.caption.copyWith(color: c.success)),
-              const SizedBox(width: 8),
-              GestureDetector(
-                onTap: () => _set(_draft.copyWith(clearReceipt: true)),
-                child: Text('Remove',
-                    style: t.caption.copyWith(color: c.textDim)),
+        Row(
+          children: [
+            Expanded(child: _Label('Note', optional: true)),
+            if (_draft.hasReceipt)
+              Row(
+                children: [
+                  Icon(Icons.attach_file, size: 14, color: c.success),
+                  const SizedBox(width: 4),
+                  Text(
+                    'Bill attached',
+                    style: t.caption.copyWith(color: c.success),
+                  ),
+                  const SizedBox(width: 8),
+                  GestureDetector(
+                    onTap: () => _set(_draft.copyWith(clearReceipt: true)),
+                    child: Text(
+                      'Remove',
+                      style: t.caption.copyWith(color: c.textDim),
+                    ),
+                  ),
+                ],
               ),
-            ]),
-        ]),
+          ],
+        ),
         TextField(
           controller: _notes,
           decoration: const InputDecoration(hintText: 'Anything worth noting'),
@@ -324,7 +348,11 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
           border: Border(top: BorderSide(color: c.border)),
         ),
         padding: const EdgeInsets.fromLTRB(
-            Space.gutter, Space.s3, Space.gutter, Space.s3),
+          Space.gutter,
+          Space.s3,
+          Space.gutter,
+          Space.s3,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -332,33 +360,39 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
               Text(blocker, style: t.caption.copyWith(color: c.textDim)),
               const SizedBox(height: 8),
             ],
-            Row(children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: _draft.canSubmit && !_saving
-                      ? () => _save(another: true)
-                      : null,
-                  child: const Text('Save & add another'),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: _draft.canSubmit && !_saving
+                        ? () => _save(another: true)
+                        : null,
+                    child: const Text('Save & add another'),
+                  ),
                 ),
-              ),
-              const SizedBox(width: Space.s3),
-              Expanded(
-                child: FilledButton(
-                  onPressed: _draft.canSubmit && !_saving
-                      ? () => _save(another: false)
-                      : null,
-                  child: _saving
-                      ? SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                              strokeWidth: 2, color: c.onPrimary),
-                        )
-                      : Text('Save',
-                          style: t.bodyStrong.copyWith(color: c.onPrimary)),
+                const SizedBox(width: Space.s3),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: _draft.canSubmit && !_saving
+                        ? () => _save(another: false)
+                        : null,
+                    child: _saving
+                        ? SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: c.onPrimary,
+                            ),
+                          )
+                        : Text(
+                            'Save',
+                            style: t.bodyStrong.copyWith(color: c.onPrimary),
+                          ),
+                  ),
                 ),
-              ),
-            ]),
+              ],
+            ),
           ],
         ),
       ),
@@ -397,35 +431,43 @@ class _SavedSheet extends StatelessWidget {
         borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
       ),
       padding: const EdgeInsets.fromLTRB(
-          Space.gutter, Space.s5, Space.gutter, Space.s5),
+        Space.gutter,
+        Space.s5,
+        Space.gutter,
+        Space.s5,
+      ),
       child: SafeArea(
         top: false,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: c.tint(c.success),
-                  shape: BoxShape.circle,
+            Row(
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: c.tint(c.success),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(Icons.check, size: 22, color: c.success),
                 ),
-                child: Icon(Icons.check, size: 22, color: c.success),
-              ),
-              const SizedBox(width: Space.s3),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Saved', style: t.titleM),
-                    Text(draft.outboxLabel,
-                        style: t.caption.copyWith(color: c.textMuted).tnum),
-                  ],
+                const SizedBox(width: Space.s3),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Saved', style: t.titleM),
+                      Text(
+                        draft.outboxLabel,
+                        style: t.caption.copyWith(color: c.textMuted).tnum,
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ]),
+              ],
+            ),
             const SizedBox(height: Space.s4),
             Container(
               padding: const EdgeInsets.all(Space.s3 + 1),
@@ -433,29 +475,38 @@ class _SavedSheet extends StatelessWidget {
                 color: online ? c.tint(c.success) : c.tint(c.warning),
                 borderRadius: Radii.controlBorder,
               ),
-              child: Row(children: [
-                Icon(online ? Icons.cloud_done_outlined : Icons.schedule,
-                    size: 17, color: online ? c.success : c.warning),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: Text(
-                    online
-                        ? 'Sending now. It is saved on this phone either way.'
-                        : 'Not sent yet — it will go when you have signal. '
-                            'It is saved on this phone.',
-                    style: t.caption.copyWith(
-                        color: online ? c.success : c.warning, height: 1.5),
+              child: Row(
+                children: [
+                  Icon(
+                    online ? Icons.cloud_done_outlined : Icons.schedule,
+                    size: 17,
+                    color: online ? c.success : c.warning,
                   ),
-                ),
-              ]),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Text(
+                      online
+                          ? 'Sending now. It is saved on this phone either way.'
+                          : 'Not sent yet — it will go when you have signal. '
+                                'It is saved on this phone.',
+                      style: t.caption.copyWith(
+                        color: online ? c.success : c.warning,
+                        height: 1.5,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: Space.s5),
             SizedBox(
               width: double.infinity,
               child: FilledButton(
                 onPressed: () => Navigator.of(context).pop(),
-                child: Text('Done',
-                    style: t.bodyStrong.copyWith(color: c.onPrimary)),
+                child: Text(
+                  'Done',
+                  style: t.bodyStrong.copyWith(color: c.onPrimary),
+                ),
               ),
             ),
           ],
@@ -492,8 +543,11 @@ class _RoundButton extends StatelessWidget {
           color: filled ? Colors.white : Colors.white24,
           shape: BoxShape.circle,
         ),
-        child: Icon(icon,
-            size: size * 0.4, color: filled ? c.bg : Colors.white),
+        child: Icon(
+          icon,
+          size: size * 0.4,
+          color: filled ? c.bg : Colors.white,
+        ),
       ),
     );
   }
@@ -511,13 +565,15 @@ class _Label extends StatelessWidget {
     final t = context.text;
     return Padding(
       padding: const EdgeInsets.only(bottom: 9),
-      child: Row(children: [
-        Text(text, style: t.label.copyWith(color: c.textMuted)),
-        if (optional) ...[
-          const SizedBox(width: 6),
-          Text('optional', style: t.caption.copyWith(color: c.textDim)),
+      child: Row(
+        children: [
+          Text(text, style: t.label.copyWith(color: c.textMuted)),
+          if (optional) ...[
+            const SizedBox(width: 6),
+            Text('optional', style: t.caption.copyWith(color: c.textDim)),
+          ],
         ],
-      ]),
+      ),
     );
   }
 }
@@ -551,7 +607,9 @@ class _Chips<T> extends StatelessWidget {
               height: 36,
               padding: const EdgeInsets.symmetric(horizontal: 14),
               decoration: BoxDecoration(
-                color: value == selected ? c.tint(c.primary) : Colors.transparent,
+                color: value == selected
+                    ? c.tint(c.primary)
+                    : Colors.transparent,
                 borderRadius: Radii.pillBorder,
                 border: Border.all(
                   color: value == selected
@@ -612,18 +670,21 @@ class _SubCategoryField extends StatelessWidget {
           borderRadius: Radii.controlBorder,
           border: Border.all(color: c.border),
         ),
-        child: Row(children: [
-          Expanded(
-            child: Text(
-              draft.subCategory ?? 'Choose',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: t.body.copyWith(
-                  color: draft.subCategory == null ? c.textDim : c.text),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                draft.subCategory ?? 'Choose',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: t.body.copyWith(
+                  color: draft.subCategory == null ? c.textDim : c.text,
+                ),
+              ),
             ),
-          ),
-          Icon(Icons.expand_more, size: 20, color: c.textDim),
-        ]),
+            Icon(Icons.expand_more, size: 20, color: c.textDim),
+          ],
+        ),
       ),
     );
   }
@@ -646,32 +707,41 @@ class _SubCategorySheet extends StatelessWidget {
         color: c.surface3,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      padding:
-          const EdgeInsets.fromLTRB(Space.gutter, Space.s4, Space.gutter, 0),
-      child: Column(children: [
-        Row(children: [
-          Text('What was it for?', style: t.titleM),
-          const Spacer(),
-          IconButton(
-            icon: Icon(Icons.close, size: 20, color: c.textMuted),
-            onPressed: () => Navigator.of(context).pop(),
+      padding: const EdgeInsets.fromLTRB(
+        Space.gutter,
+        Space.s4,
+        Space.gutter,
+        0,
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Text('What was it for?', style: t.titleM),
+              const Spacer(),
+              IconButton(
+                tooltip: 'Close',
+                icon: Icon(Icons.close, size: 20, color: c.textMuted),
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            ],
           ),
-        ]),
-        const SizedBox(height: Space.s2),
-        Expanded(
-          child: ListView.separated(
-            itemCount: rows.length,
-            separatorBuilder: (_, _) => Divider(height: 1, color: c.border),
-            itemBuilder: (context, i) => InkWell(
-              onTap: () => Navigator.of(context).pop(rows[i]),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: Space.s3 + 2),
-                child: Text(rows[i], style: t.body.copyWith(color: c.text)),
+          const SizedBox(height: Space.s2),
+          Expanded(
+            child: ListView.separated(
+              itemCount: rows.length,
+              separatorBuilder: (_, _) => Divider(height: 1, color: c.border),
+              itemBuilder: (context, i) => InkWell(
+                onTap: () => Navigator.of(context).pop(rows[i]),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: Space.s3 + 2),
+                  child: Text(rows[i], style: t.body.copyWith(color: c.text)),
+                ),
               ),
             ),
           ),
-        ),
-      ]),
+        ],
+      ),
     );
   }
 }
@@ -706,32 +776,37 @@ class _LinkPicker extends ConsumerWidget {
               borderRadius: Radii.controlBorder,
               border: Border.all(color: c.border),
             ),
-            child: Row(children: [
-              Expanded(
-                child: Text(
-                  draft.linkLabel ?? 'Choose a ${draft.category.linkLabel}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: t.body.copyWith(
-                      color: draft.linkLabel == null ? c.textDim : c.text),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    draft.linkLabel ?? 'Choose a ${draft.category.linkLabel}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: t.body.copyWith(
+                      color: draft.linkLabel == null ? c.textDim : c.text,
+                    ),
+                  ),
                 ),
-              ),
-              Icon(Icons.expand_more, size: 20, color: c.textDim),
-            ]),
+                Icon(Icons.expand_more, size: 20, color: c.textDim),
+              ],
+            ),
           ),
         ),
         if (draft.inferredTripFromLorry) ...[
           const SizedBox(height: 7),
-          Row(children: [
-            Icon(Icons.auto_awesome, size: 13, color: c.primary),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                'Attached to the trip this lorry is running now.',
-                style: t.caption.copyWith(color: c.primary),
+          Row(
+            children: [
+              Icon(Icons.auto_awesome, size: 13, color: c.primary),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Attached to the trip this lorry is running now.',
+                  style: t.caption.copyWith(color: c.primary),
+                ),
               ),
-            ),
-          ]),
+            ],
+          ),
         ],
       ],
     );
@@ -750,7 +825,6 @@ class _LinkPicker extends ConsumerWidget {
     );
     if (picked != null) onPicked(picked.$1, picked.$2, picked.$3);
   }
-
 }
 
 class _LinkSheet extends ConsumerWidget {
@@ -768,7 +842,12 @@ class _LinkSheet extends ConsumerWidget {
         return [
           for (final t in ref.watch(tripListProvider).trips)
             if (t.isActive)
-              (t.id, t.route, '${t.number}  ·  ${t.truckNo ?? ""}'.trim(), false),
+              (
+                t.id,
+                t.route,
+                '${t.number}  ·  ${t.truckNo ?? ""}'.trim(),
+                false,
+              ),
         ];
       case ExpenseCategory.truck:
         final fleet = ref.watch(complianceControllerProvider).fleet;
@@ -806,56 +885,72 @@ class _LinkSheet extends ConsumerWidget {
         color: c.surface3,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      padding:
-          const EdgeInsets.fromLTRB(Space.gutter, Space.s4, Space.gutter, 0),
-      child: Column(children: [
-        Row(children: [
-          Text(title, style: t.titleM),
-          const Spacer(),
-          IconButton(
-            icon: Icon(Icons.close, size: 20, color: c.textMuted),
-            onPressed: () => Navigator.of(context).pop(),
+      padding: const EdgeInsets.fromLTRB(
+        Space.gutter,
+        Space.s4,
+        Space.gutter,
+        0,
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Text(title, style: t.titleM),
+              const Spacer(),
+              IconButton(
+                tooltip: 'Close',
+                icon: Icon(Icons.close, size: 20, color: c.textMuted),
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            ],
           ),
-        ]),
-        const SizedBox(height: Space.s2),
-        Expanded(
-          child: options.isEmpty
-              ? Center(
-                  child: loading
-                      ? const CircularProgressIndicator()
-                      : Text('Nothing to choose from yet.',
-                          style: t.body.copyWith(color: c.textMuted)),
-                )
-              : ListView.separated(
-                  itemCount: options.length,
-                  separatorBuilder: (_, _) =>
-                      Divider(height: 1, color: c.border),
-                  itemBuilder: (context, i) {
-                    final (id, label, sub, inferred) = options[i];
-                    return InkWell(
-                      onTap: () =>
-                          Navigator.of(context).pop((id, label, inferred)),
-                      child: Padding(
-                        padding:
-                            const EdgeInsets.symmetric(vertical: Space.s3 + 2),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(label, style: t.body.copyWith(color: c.text)),
-                            if (sub != null && sub.isNotEmpty) ...[
-                              const SizedBox(height: 2),
-                              Text(sub,
-                                  style:
-                                      t.caption.copyWith(color: c.textDim)),
+          const SizedBox(height: Space.s2),
+          Expanded(
+            child: options.isEmpty
+                ? Center(
+                    child: loading
+                        ? const CircularProgressIndicator()
+                        : Text(
+                            'Nothing to choose from yet.',
+                            style: t.body.copyWith(color: c.textMuted),
+                          ),
+                  )
+                : ListView.separated(
+                    itemCount: options.length,
+                    separatorBuilder: (_, _) =>
+                        Divider(height: 1, color: c.border),
+                    itemBuilder: (context, i) {
+                      final (id, label, sub, inferred) = options[i];
+                      return InkWell(
+                        onTap: () =>
+                            Navigator.of(context).pop((id, label, inferred)),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: Space.s3 + 2,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                label,
+                                style: t.body.copyWith(color: c.text),
+                              ),
+                              if (sub != null && sub.isNotEmpty) ...[
+                                const SizedBox(height: 2),
+                                Text(
+                                  sub,
+                                  style: t.caption.copyWith(color: c.textDim),
+                                ),
+                              ],
                             ],
-                          ],
+                          ),
                         ),
-                      ),
-                    );
-                  },
-                ),
-        ),
-      ]),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
     );
   }
 }

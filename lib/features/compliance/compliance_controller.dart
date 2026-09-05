@@ -42,23 +42,25 @@ class ComplianceState {
     bool clearError = false,
     bool? offline,
     Set<String>? saving,
-  }) =>
-      ComplianceState(
-        fleet: fleet ?? this.fleet,
-        fetchedAt: fetchedAt ?? this.fetchedAt,
-        refreshing: refreshing ?? this.refreshing,
-        error: clearError ? null : (error ?? this.error),
-        offline: offline ?? this.offline,
-        saving: saving ?? this.saving,
-      );
+  }) => ComplianceState(
+    fleet: fleet ?? this.fleet,
+    fetchedAt: fetchedAt ?? this.fetchedAt,
+    refreshing: refreshing ?? this.refreshing,
+    error: clearError ? null : (error ?? this.error),
+    offline: offline ?? this.offline,
+    saving: saving ?? this.saving,
+  );
 }
 
 final complianceControllerProvider =
     NotifierProvider<ComplianceController, ComplianceState>(
-        ComplianceController.new);
+      ComplianceController.new,
+    );
 
-final truckComplianceProvider =
-    Provider.family<TruckCompliance?, String>((ref, truckNo) {
+final truckComplianceProvider = Provider.family<TruckCompliance?, String>((
+  ref,
+  truckNo,
+) {
   final fleet = ref.watch(complianceControllerProvider).fleet;
   if (fleet == null) return null;
   for (final t in fleet.trucks) {
@@ -163,7 +165,9 @@ class ComplianceController extends Notifier<ComplianceState> {
         'next_emi_date': ?(emiDate == null ? null : apiDate(emiDate)),
         'next_emi_repetition': ?emiRepetition,
         'next_emi_custom_days': ?emiCustomDays,
-        'next_service_date': ?(serviceDate == null ? null : apiDate(serviceDate)),
+        'next_service_date': ?(serviceDate == null
+            ? null
+            : apiDate(serviceDate)),
         'next_service_repetition': ?serviceRepetition,
         'next_service_custom_days': ?serviceCustomDays,
       });

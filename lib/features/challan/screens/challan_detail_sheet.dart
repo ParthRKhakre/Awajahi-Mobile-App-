@@ -56,8 +56,8 @@ class _ChallanDetailSheet extends StatelessWidget {
         content: Text(
           opened
               ? (number == null
-                  ? 'Opened Parivahan.'
-                  : 'Opened Parivahan. Challan number copied.')
+                    ? 'Opened Parivahan.'
+                    : 'Opened Parivahan. Challan number copied.')
               : "Couldn't open Parivahan. The challan number is on your clipboard.",
         ),
       ),
@@ -74,7 +74,11 @@ class _ChallanDetailSheet extends StatelessWidget {
       top: false,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
-            Space.gutter, 0, Space.gutter, Space.s4),
+          Space.gutter,
+          0,
+          Space.gutter,
+          Space.s4,
+        ),
         child: SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -85,8 +89,10 @@ class _ChallanDetailSheet extends StatelessWidget {
                   _StatusBadge(unpaid: unpaid, label: challan.status),
                   const Spacer(),
                   if ((challan.state ?? '').isNotEmpty)
-                    Text(challan.state!,
-                        style: t.caption.copyWith(color: c.textDim)),
+                    Text(
+                      challan.state!,
+                      style: t.caption.copyWith(color: c.textDim),
+                    ),
                 ],
               ),
               const SizedBox(height: Space.s2),
@@ -97,8 +103,10 @@ class _ChallanDetailSheet extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: Space.s2),
-              Text(challan.amount.format(),
-                  style: t.display.copyWith(color: c.text).tnum),
+              Text(
+                challan.amount.format(),
+                style: t.display.copyWith(color: c.text).tnum,
+              ),
               const SizedBox(height: Space.s4),
 
               Container(
@@ -133,7 +141,8 @@ class _ChallanDetailSheet extends StatelessWidget {
                 const SizedBox(height: Space.s3 + 2),
                 _Note(
                   icon: Icons.help_outline,
-                  text: "The provider's record for this challan is incomplete. "
+                  text:
+                      "The provider's record for this challan is incomplete. "
                       'Check the Parivahan page for the full details.',
                 ),
               ],
@@ -141,7 +150,8 @@ class _ChallanDetailSheet extends StatelessWidget {
               const SizedBox(height: Space.s3 + 2),
               _Note(
                 icon: Icons.gavel_outlined,
-                text: "Court status isn't part of the provider's record. "
+                text:
+                    "Court status isn't part of the provider's record. "
                     'Check Parivahan if this one has gone to court.',
               ),
 
@@ -246,8 +256,11 @@ class _StatusBadge extends StatelessWidget {
             (label ?? '').trim().isEmpty
                 ? (unpaid ? 'Unpaid' : 'Paid')
                 : label!.trim(),
-            style: context.text.caption
-                .copyWith(color: fg, fontSize: 11, fontWeight: FontWeight.w600),
+            style: context.text.caption.copyWith(
+              color: fg,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ],
       ),
@@ -305,8 +318,10 @@ class _Note extends StatelessWidget {
         Expanded(
           child: Text(
             text,
-            style: context.text.caption
-                .copyWith(color: c.textMuted, height: 1.5),
+            style: context.text.caption.copyWith(
+              color: c.textMuted,
+              height: 1.5,
+            ),
           ),
         ),
       ],

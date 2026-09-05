@@ -41,9 +41,11 @@ class _TenantSwitcherState extends ConsumerState<TenantSwitcher> {
     } catch (_) {
       if (!mounted) return;
       setState(() => _switching = null);
-      messenger.showSnackBar(const SnackBar(
-        content: Text("Couldn't switch. You are still on the same company."),
-      ));
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text("Couldn't switch. You are still on the same company."),
+        ),
+      );
     }
   }
 
@@ -62,7 +64,11 @@ class _TenantSwitcherState extends ConsumerState<TenantSwitcher> {
         borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
       ),
       padding: const EdgeInsets.fromLTRB(
-          Space.gutter, Space.s3, Space.gutter, Space.s5),
+        Space.gutter,
+        Space.s3,
+        Space.gutter,
+        Space.s5,
+      ),
       child: SafeArea(
         top: false,
         child: Column(
@@ -141,32 +147,38 @@ class _Row extends StatelessWidget {
             color: current ? c.primary.withValues(alpha: 0.4) : c.border,
           ),
         ),
-        child: Row(children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label,
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: t.body.copyWith(color: c.text)),
-                if (role.trim().isNotEmpty) ...[
-                  const SizedBox(height: 2),
-                  Text(role, style: t.caption.copyWith(color: c.textDim)),
+                    style: t.body.copyWith(color: c.text),
+                  ),
+                  if (role.trim().isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(role, style: t.caption.copyWith(color: c.textDim)),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
-          if (busy)
-            SizedBox(
-              width: 18,
-              height: 18,
-              child:
-                  CircularProgressIndicator(strokeWidth: 2, color: c.primary),
-            )
-          else if (current)
-            Icon(Icons.check_circle, size: 20, color: c.primary),
-        ]),
+            if (busy)
+              SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: c.primary,
+                ),
+              )
+            else if (current)
+              Icon(Icons.check_circle, size: 20, color: c.primary),
+          ],
+        ),
       ),
     );
   }

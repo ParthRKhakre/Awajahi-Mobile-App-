@@ -57,15 +57,17 @@ class TripCharges {
       // face of it rather than buried in a detail sheet.
       final billed = row['party_bill'] == true;
 
-      out.add(LedgerEntry(
-        id: id,
-        title: type.isEmpty ? 'Charge' : type,
-        amount: Money.from(row['amount']),
-        date: _date(row['date']),
-        note: _str(row['notes']),
-        tag: billed ? 'On the bill' : 'Not billed',
-        signPositive: billed,
-      ));
+      out.add(
+        LedgerEntry(
+          id: id,
+          title: type.isEmpty ? 'Charge' : type,
+          amount: Money.from(row['amount']),
+          date: _date(row['date']),
+          note: _str(row['notes']),
+          tag: billed ? 'On the bill' : 'Not billed',
+          signPositive: billed,
+        ),
+      );
     }
     return out;
   }
@@ -84,16 +86,18 @@ class TripPayments {
       final method = _str(row['payment_type']);
       final ref = _str(row['ref_no']);
 
-      out.add(LedgerEntry(
-        id: id,
-        title: method == null ? 'Payment' : _titleCase(method),
-        amount: Money.from(row['amount']),
-        date: _date(row['date']),
-        note: _str(row['notes']),
-        tag: ref == null ? null : 'Ref $ref',
-        // Received money always reads as an inflow, whatever the method.
-        signPositive: true,
-      ));
+      out.add(
+        LedgerEntry(
+          id: id,
+          title: method == null ? 'Payment' : _titleCase(method),
+          amount: Money.from(row['amount']),
+          date: _date(row['date']),
+          note: _str(row['notes']),
+          tag: ref == null ? null : 'Ref $ref',
+          // Received money always reads as an inflow, whatever the method.
+          signPositive: true,
+        ),
+      );
     }
     return out;
   }
@@ -115,16 +119,18 @@ class TripExpenses {
       final sub = _str(row['sub_category']);
       final cat = _str(row['category']);
 
-      out.add(LedgerEntry(
-        id: id,
-        title: _titleCase(sub ?? cat ?? 'Expense'),
-        // Decimal128 arrives as a String here and nowhere else on this screen.
-        amount: Money.from(row['amount']),
-        date: _date(row['date']),
-        note: _str(row['notes']),
-        tag: (sub != null && cat != null) ? _titleCase(cat) : null,
-        hasAttachment: _str(row['receipt_url']) != null,
-      ));
+      out.add(
+        LedgerEntry(
+          id: id,
+          title: _titleCase(sub ?? cat ?? 'Expense'),
+          // Decimal128 arrives as a String here and nowhere else on this screen.
+          amount: Money.from(row['amount']),
+          date: _date(row['date']),
+          note: _str(row['notes']),
+          tag: (sub != null && cat != null) ? _titleCase(cat) : null,
+          hasAttachment: _str(row['receipt_url']) != null,
+        ),
+      );
     }
     return out;
   }
@@ -142,11 +148,9 @@ class Ledger {
   bool get isEmpty => entries.isEmpty;
 
   factory Ledger.of(List<LedgerEntry> entries) => Ledger(
-        entries: entries,
-        total: Money.fromPaise(
-          entries.fold(0, (sum, e) => sum + e.amount.paise),
-        ),
-      );
+    entries: entries,
+    total: Money.fromPaise(entries.fold(0, (sum, e) => sum + e.amount.paise)),
+  );
 }
 
 String? _str(Object? v) {

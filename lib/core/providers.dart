@@ -1,6 +1,7 @@
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'crash/crash_reporter.dart';
 import 'db/database.dart';
 import 'net/api_client.dart';
 
@@ -27,6 +28,10 @@ final databaseProvider = Provider<AppDatabase>(
 
 final apiClientProvider = Provider<ApiClient>(
   (_) => throw StateError('apiClientProvider not initialised'),
+);
+
+final crashReporterProvider = Provider<CrashReporter>(
+  (_) => throw StateError('crashReporterProvider not initialised'),
 );
 
 /// F0-16 — online/offline. Drives the offline chip and kicks the outbox drain.

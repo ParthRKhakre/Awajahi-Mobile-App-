@@ -1272,11 +1272,575 @@ class OutboxEntriesCompanion extends UpdateCompanion<OutboxEntry> {
   }
 }
 
+class $CrashReportsTable extends CrashReports
+    with TableInfo<$CrashReportsTable, CrashReport> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CrashReportsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _tenantIdMeta = const VerificationMeta(
+    'tenantId',
+  );
+  @override
+  late final GeneratedColumn<String> tenantId = GeneratedColumn<String>(
+    'tenant_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _messageMeta = const VerificationMeta(
+    'message',
+  );
+  @override
+  late final GeneratedColumn<String> message = GeneratedColumn<String>(
+    'message',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _stackMeta = const VerificationMeta('stack');
+  @override
+  late final GeneratedColumn<String> stack = GeneratedColumn<String>(
+    'stack',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _contextMeta = const VerificationMeta(
+    'context',
+  );
+  @override
+  late final GeneratedColumn<String> context = GeneratedColumn<String>(
+    'context',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _deviceMeta = const VerificationMeta('device');
+  @override
+  late final GeneratedColumn<String> device = GeneratedColumn<String>(
+    'device',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _fatalMeta = const VerificationMeta('fatal');
+  @override
+  late final GeneratedColumn<bool> fatal = GeneratedColumn<bool>(
+    'fatal',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("fatal" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _occurredAtMeta = const VerificationMeta(
+    'occurredAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> occurredAt = GeneratedColumn<DateTime>(
+    'occurred_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _attemptsMeta = const VerificationMeta(
+    'attempts',
+  );
+  @override
+  late final GeneratedColumn<int> attempts = GeneratedColumn<int>(
+    'attempts',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    tenantId,
+    message,
+    stack,
+    context,
+    device,
+    fatal,
+    occurredAt,
+    attempts,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'crash_reports';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CrashReport> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('tenant_id')) {
+      context.handle(
+        _tenantIdMeta,
+        tenantId.isAcceptableOrUnknown(data['tenant_id']!, _tenantIdMeta),
+      );
+    }
+    if (data.containsKey('message')) {
+      context.handle(
+        _messageMeta,
+        message.isAcceptableOrUnknown(data['message']!, _messageMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_messageMeta);
+    }
+    if (data.containsKey('stack')) {
+      context.handle(
+        _stackMeta,
+        stack.isAcceptableOrUnknown(data['stack']!, _stackMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_stackMeta);
+    }
+    if (data.containsKey('context')) {
+      context.handle(
+        _contextMeta,
+        this.context.isAcceptableOrUnknown(data['context']!, _contextMeta),
+      );
+    }
+    if (data.containsKey('device')) {
+      context.handle(
+        _deviceMeta,
+        device.isAcceptableOrUnknown(data['device']!, _deviceMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_deviceMeta);
+    }
+    if (data.containsKey('fatal')) {
+      context.handle(
+        _fatalMeta,
+        fatal.isAcceptableOrUnknown(data['fatal']!, _fatalMeta),
+      );
+    }
+    if (data.containsKey('occurred_at')) {
+      context.handle(
+        _occurredAtMeta,
+        occurredAt.isAcceptableOrUnknown(data['occurred_at']!, _occurredAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_occurredAtMeta);
+    }
+    if (data.containsKey('attempts')) {
+      context.handle(
+        _attemptsMeta,
+        attempts.isAcceptableOrUnknown(data['attempts']!, _attemptsMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  CrashReport map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CrashReport(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      tenantId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tenant_id'],
+      ),
+      message: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}message'],
+      )!,
+      stack: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}stack'],
+      )!,
+      context: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}context'],
+      ),
+      device: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}device'],
+      )!,
+      fatal: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}fatal'],
+      )!,
+      occurredAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}occurred_at'],
+      )!,
+      attempts: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}attempts'],
+      )!,
+    );
+  }
+
+  @override
+  $CrashReportsTable createAlias(String alias) {
+    return $CrashReportsTable(attachedDatabase, alias);
+  }
+}
+
+class CrashReport extends DataClass implements Insertable<CrashReport> {
+  final String id;
+
+  /// Null when the app crashed before anyone signed in.
+  final String? tenantId;
+  final String message;
+  final String stack;
+
+  /// Where in the app it happened, when the handler knows.
+  final String? context;
+
+  /// App version, Android release, model — enough to reproduce.
+  final String device;
+  final bool fatal;
+  final DateTime occurredAt;
+  final int attempts;
+  const CrashReport({
+    required this.id,
+    this.tenantId,
+    required this.message,
+    required this.stack,
+    this.context,
+    required this.device,
+    required this.fatal,
+    required this.occurredAt,
+    required this.attempts,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    if (!nullToAbsent || tenantId != null) {
+      map['tenant_id'] = Variable<String>(tenantId);
+    }
+    map['message'] = Variable<String>(message);
+    map['stack'] = Variable<String>(stack);
+    if (!nullToAbsent || context != null) {
+      map['context'] = Variable<String>(context);
+    }
+    map['device'] = Variable<String>(device);
+    map['fatal'] = Variable<bool>(fatal);
+    map['occurred_at'] = Variable<DateTime>(occurredAt);
+    map['attempts'] = Variable<int>(attempts);
+    return map;
+  }
+
+  CrashReportsCompanion toCompanion(bool nullToAbsent) {
+    return CrashReportsCompanion(
+      id: Value(id),
+      tenantId: tenantId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(tenantId),
+      message: Value(message),
+      stack: Value(stack),
+      context: context == null && nullToAbsent
+          ? const Value.absent()
+          : Value(context),
+      device: Value(device),
+      fatal: Value(fatal),
+      occurredAt: Value(occurredAt),
+      attempts: Value(attempts),
+    );
+  }
+
+  factory CrashReport.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CrashReport(
+      id: serializer.fromJson<String>(json['id']),
+      tenantId: serializer.fromJson<String?>(json['tenantId']),
+      message: serializer.fromJson<String>(json['message']),
+      stack: serializer.fromJson<String>(json['stack']),
+      context: serializer.fromJson<String?>(json['context']),
+      device: serializer.fromJson<String>(json['device']),
+      fatal: serializer.fromJson<bool>(json['fatal']),
+      occurredAt: serializer.fromJson<DateTime>(json['occurredAt']),
+      attempts: serializer.fromJson<int>(json['attempts']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'tenantId': serializer.toJson<String?>(tenantId),
+      'message': serializer.toJson<String>(message),
+      'stack': serializer.toJson<String>(stack),
+      'context': serializer.toJson<String?>(context),
+      'device': serializer.toJson<String>(device),
+      'fatal': serializer.toJson<bool>(fatal),
+      'occurredAt': serializer.toJson<DateTime>(occurredAt),
+      'attempts': serializer.toJson<int>(attempts),
+    };
+  }
+
+  CrashReport copyWith({
+    String? id,
+    Value<String?> tenantId = const Value.absent(),
+    String? message,
+    String? stack,
+    Value<String?> context = const Value.absent(),
+    String? device,
+    bool? fatal,
+    DateTime? occurredAt,
+    int? attempts,
+  }) => CrashReport(
+    id: id ?? this.id,
+    tenantId: tenantId.present ? tenantId.value : this.tenantId,
+    message: message ?? this.message,
+    stack: stack ?? this.stack,
+    context: context.present ? context.value : this.context,
+    device: device ?? this.device,
+    fatal: fatal ?? this.fatal,
+    occurredAt: occurredAt ?? this.occurredAt,
+    attempts: attempts ?? this.attempts,
+  );
+  CrashReport copyWithCompanion(CrashReportsCompanion data) {
+    return CrashReport(
+      id: data.id.present ? data.id.value : this.id,
+      tenantId: data.tenantId.present ? data.tenantId.value : this.tenantId,
+      message: data.message.present ? data.message.value : this.message,
+      stack: data.stack.present ? data.stack.value : this.stack,
+      context: data.context.present ? data.context.value : this.context,
+      device: data.device.present ? data.device.value : this.device,
+      fatal: data.fatal.present ? data.fatal.value : this.fatal,
+      occurredAt: data.occurredAt.present
+          ? data.occurredAt.value
+          : this.occurredAt,
+      attempts: data.attempts.present ? data.attempts.value : this.attempts,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CrashReport(')
+          ..write('id: $id, ')
+          ..write('tenantId: $tenantId, ')
+          ..write('message: $message, ')
+          ..write('stack: $stack, ')
+          ..write('context: $context, ')
+          ..write('device: $device, ')
+          ..write('fatal: $fatal, ')
+          ..write('occurredAt: $occurredAt, ')
+          ..write('attempts: $attempts')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    tenantId,
+    message,
+    stack,
+    context,
+    device,
+    fatal,
+    occurredAt,
+    attempts,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CrashReport &&
+          other.id == this.id &&
+          other.tenantId == this.tenantId &&
+          other.message == this.message &&
+          other.stack == this.stack &&
+          other.context == this.context &&
+          other.device == this.device &&
+          other.fatal == this.fatal &&
+          other.occurredAt == this.occurredAt &&
+          other.attempts == this.attempts);
+}
+
+class CrashReportsCompanion extends UpdateCompanion<CrashReport> {
+  final Value<String> id;
+  final Value<String?> tenantId;
+  final Value<String> message;
+  final Value<String> stack;
+  final Value<String?> context;
+  final Value<String> device;
+  final Value<bool> fatal;
+  final Value<DateTime> occurredAt;
+  final Value<int> attempts;
+  final Value<int> rowid;
+  const CrashReportsCompanion({
+    this.id = const Value.absent(),
+    this.tenantId = const Value.absent(),
+    this.message = const Value.absent(),
+    this.stack = const Value.absent(),
+    this.context = const Value.absent(),
+    this.device = const Value.absent(),
+    this.fatal = const Value.absent(),
+    this.occurredAt = const Value.absent(),
+    this.attempts = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CrashReportsCompanion.insert({
+    required String id,
+    this.tenantId = const Value.absent(),
+    required String message,
+    required String stack,
+    this.context = const Value.absent(),
+    required String device,
+    this.fatal = const Value.absent(),
+    required DateTime occurredAt,
+    this.attempts = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       message = Value(message),
+       stack = Value(stack),
+       device = Value(device),
+       occurredAt = Value(occurredAt);
+  static Insertable<CrashReport> custom({
+    Expression<String>? id,
+    Expression<String>? tenantId,
+    Expression<String>? message,
+    Expression<String>? stack,
+    Expression<String>? context,
+    Expression<String>? device,
+    Expression<bool>? fatal,
+    Expression<DateTime>? occurredAt,
+    Expression<int>? attempts,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (tenantId != null) 'tenant_id': tenantId,
+      if (message != null) 'message': message,
+      if (stack != null) 'stack': stack,
+      if (context != null) 'context': context,
+      if (device != null) 'device': device,
+      if (fatal != null) 'fatal': fatal,
+      if (occurredAt != null) 'occurred_at': occurredAt,
+      if (attempts != null) 'attempts': attempts,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CrashReportsCompanion copyWith({
+    Value<String>? id,
+    Value<String?>? tenantId,
+    Value<String>? message,
+    Value<String>? stack,
+    Value<String?>? context,
+    Value<String>? device,
+    Value<bool>? fatal,
+    Value<DateTime>? occurredAt,
+    Value<int>? attempts,
+    Value<int>? rowid,
+  }) {
+    return CrashReportsCompanion(
+      id: id ?? this.id,
+      tenantId: tenantId ?? this.tenantId,
+      message: message ?? this.message,
+      stack: stack ?? this.stack,
+      context: context ?? this.context,
+      device: device ?? this.device,
+      fatal: fatal ?? this.fatal,
+      occurredAt: occurredAt ?? this.occurredAt,
+      attempts: attempts ?? this.attempts,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (tenantId.present) {
+      map['tenant_id'] = Variable<String>(tenantId.value);
+    }
+    if (message.present) {
+      map['message'] = Variable<String>(message.value);
+    }
+    if (stack.present) {
+      map['stack'] = Variable<String>(stack.value);
+    }
+    if (context.present) {
+      map['context'] = Variable<String>(context.value);
+    }
+    if (device.present) {
+      map['device'] = Variable<String>(device.value);
+    }
+    if (fatal.present) {
+      map['fatal'] = Variable<bool>(fatal.value);
+    }
+    if (occurredAt.present) {
+      map['occurred_at'] = Variable<DateTime>(occurredAt.value);
+    }
+    if (attempts.present) {
+      map['attempts'] = Variable<int>(attempts.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CrashReportsCompanion(')
+          ..write('id: $id, ')
+          ..write('tenantId: $tenantId, ')
+          ..write('message: $message, ')
+          ..write('stack: $stack, ')
+          ..write('context: $context, ')
+          ..write('device: $device, ')
+          ..write('fatal: $fatal, ')
+          ..write('occurredAt: $occurredAt, ')
+          ..write('attempts: $attempts, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
   late final $CacheEntriesTable cacheEntries = $CacheEntriesTable(this);
   late final $OutboxEntriesTable outboxEntries = $OutboxEntriesTable(this);
+  late final $CrashReportsTable crashReports = $CrashReportsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -1284,6 +1848,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   List<DatabaseSchemaEntity> get allSchemaEntities => [
     cacheEntries,
     outboxEntries,
+    crashReports,
   ];
 }
 
@@ -1890,6 +2455,284 @@ typedef $$OutboxEntriesTableProcessedTableManager =
       OutboxEntry,
       PrefetchHooks Function()
     >;
+typedef $$CrashReportsTableCreateCompanionBuilder =
+    CrashReportsCompanion Function({
+      required String id,
+      Value<String?> tenantId,
+      required String message,
+      required String stack,
+      Value<String?> context,
+      required String device,
+      Value<bool> fatal,
+      required DateTime occurredAt,
+      Value<int> attempts,
+      Value<int> rowid,
+    });
+typedef $$CrashReportsTableUpdateCompanionBuilder =
+    CrashReportsCompanion Function({
+      Value<String> id,
+      Value<String?> tenantId,
+      Value<String> message,
+      Value<String> stack,
+      Value<String?> context,
+      Value<String> device,
+      Value<bool> fatal,
+      Value<DateTime> occurredAt,
+      Value<int> attempts,
+      Value<int> rowid,
+    });
+
+class $$CrashReportsTableFilterComposer
+    extends Composer<_$AppDatabase, $CrashReportsTable> {
+  $$CrashReportsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tenantId => $composableBuilder(
+    column: $table.tenantId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get message => $composableBuilder(
+    column: $table.message,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get stack => $composableBuilder(
+    column: $table.stack,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get context => $composableBuilder(
+    column: $table.context,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get device => $composableBuilder(
+    column: $table.device,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get fatal => $composableBuilder(
+    column: $table.fatal,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get occurredAt => $composableBuilder(
+    column: $table.occurredAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get attempts => $composableBuilder(
+    column: $table.attempts,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$CrashReportsTableOrderingComposer
+    extends Composer<_$AppDatabase, $CrashReportsTable> {
+  $$CrashReportsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get tenantId => $composableBuilder(
+    column: $table.tenantId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get message => $composableBuilder(
+    column: $table.message,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get stack => $composableBuilder(
+    column: $table.stack,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get context => $composableBuilder(
+    column: $table.context,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get device => $composableBuilder(
+    column: $table.device,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get fatal => $composableBuilder(
+    column: $table.fatal,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get occurredAt => $composableBuilder(
+    column: $table.occurredAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get attempts => $composableBuilder(
+    column: $table.attempts,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$CrashReportsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CrashReportsTable> {
+  $$CrashReportsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get tenantId =>
+      $composableBuilder(column: $table.tenantId, builder: (column) => column);
+
+  GeneratedColumn<String> get message =>
+      $composableBuilder(column: $table.message, builder: (column) => column);
+
+  GeneratedColumn<String> get stack =>
+      $composableBuilder(column: $table.stack, builder: (column) => column);
+
+  GeneratedColumn<String> get context =>
+      $composableBuilder(column: $table.context, builder: (column) => column);
+
+  GeneratedColumn<String> get device =>
+      $composableBuilder(column: $table.device, builder: (column) => column);
+
+  GeneratedColumn<bool> get fatal =>
+      $composableBuilder(column: $table.fatal, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get occurredAt => $composableBuilder(
+    column: $table.occurredAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get attempts =>
+      $composableBuilder(column: $table.attempts, builder: (column) => column);
+}
+
+class $$CrashReportsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $CrashReportsTable,
+          CrashReport,
+          $$CrashReportsTableFilterComposer,
+          $$CrashReportsTableOrderingComposer,
+          $$CrashReportsTableAnnotationComposer,
+          $$CrashReportsTableCreateCompanionBuilder,
+          $$CrashReportsTableUpdateCompanionBuilder,
+          (
+            CrashReport,
+            BaseReferences<_$AppDatabase, $CrashReportsTable, CrashReport>,
+          ),
+          CrashReport,
+          PrefetchHooks Function()
+        > {
+  $$CrashReportsTableTableManager(_$AppDatabase db, $CrashReportsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CrashReportsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CrashReportsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CrashReportsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String?> tenantId = const Value.absent(),
+                Value<String> message = const Value.absent(),
+                Value<String> stack = const Value.absent(),
+                Value<String?> context = const Value.absent(),
+                Value<String> device = const Value.absent(),
+                Value<bool> fatal = const Value.absent(),
+                Value<DateTime> occurredAt = const Value.absent(),
+                Value<int> attempts = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CrashReportsCompanion(
+                id: id,
+                tenantId: tenantId,
+                message: message,
+                stack: stack,
+                context: context,
+                device: device,
+                fatal: fatal,
+                occurredAt: occurredAt,
+                attempts: attempts,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                Value<String?> tenantId = const Value.absent(),
+                required String message,
+                required String stack,
+                Value<String?> context = const Value.absent(),
+                required String device,
+                Value<bool> fatal = const Value.absent(),
+                required DateTime occurredAt,
+                Value<int> attempts = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CrashReportsCompanion.insert(
+                id: id,
+                tenantId: tenantId,
+                message: message,
+                stack: stack,
+                context: context,
+                device: device,
+                fatal: fatal,
+                occurredAt: occurredAt,
+                attempts: attempts,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$CrashReportsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $CrashReportsTable,
+      CrashReport,
+      $$CrashReportsTableFilterComposer,
+      $$CrashReportsTableOrderingComposer,
+      $$CrashReportsTableAnnotationComposer,
+      $$CrashReportsTableCreateCompanionBuilder,
+      $$CrashReportsTableUpdateCompanionBuilder,
+      (
+        CrashReport,
+        BaseReferences<_$AppDatabase, $CrashReportsTable, CrashReport>,
+      ),
+      CrashReport,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -1898,4 +2741,6 @@ class $AppDatabaseManager {
       $$CacheEntriesTableTableManager(_db, _db.cacheEntries);
   $$OutboxEntriesTableTableManager get outboxEntries =>
       $$OutboxEntriesTableTableManager(_db, _db.outboxEntries);
+  $$CrashReportsTableTableManager get crashReports =>
+      $$CrashReportsTableTableManager(_db, _db.crashReports);
 }

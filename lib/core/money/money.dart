@@ -67,7 +67,8 @@ class Money implements Comparable<Money> {
     final frac = dot < 0 ? '' : s.substring(dot + 1);
     if (whole.isEmpty) whole = '0';
 
-    if (!_digits.hasMatch(whole) || (frac.isNotEmpty && !_digits.hasMatch(frac))) {
+    if (!_digits.hasMatch(whole) ||
+        (frac.isNotEmpty && !_digits.hasMatch(frac))) {
       throw FormatException('Not a money string: "$raw"');
     }
 

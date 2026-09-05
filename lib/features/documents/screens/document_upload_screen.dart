@@ -27,8 +27,17 @@ const _maxBytes = 5 * 1024 * 1024;
 /// Suggestions, not an enum. `doc_type` is free text on the model, because a
 /// fixed list would be wrong for a trade with regional paperwork.
 const _docTypes = [
-  'RC', 'Insurance', 'Permit', 'PUC', 'Road Tax', 'Fitness',
-  'Driving licence', 'POD', 'E-way bill', 'Invoice', 'Agreement',
+  'RC',
+  'Insurance',
+  'Permit',
+  'PUC',
+  'Road Tax',
+  'Fitness',
+  'Driving licence',
+  'POD',
+  'E-way bill',
+  'Invoice',
+  'Agreement',
 ];
 
 class DocumentUploadScreen extends ConsumerStatefulWidget {
@@ -86,7 +95,8 @@ class _DocumentUploadScreenState extends ConsumerState<DocumentUploadScreen> {
     // Only images can be compressed; a PDF over the cap has to be refused.
     if (mime.startsWith('image/') && length > _maxBytes) {
       final dir = await getTemporaryDirectory();
-      final out = '${dir.path}/doc_${DateTime.now().millisecondsSinceEpoch}.jpg';
+      final out =
+          '${dir.path}/doc_${DateTime.now().millisecondsSinceEpoch}.jpg';
       final result = await FlutterImageCompress.compressAndGetFile(
         file.absolute.path,
         out,
@@ -102,8 +112,9 @@ class _DocumentUploadScreenState extends ConsumerState<DocumentUploadScreen> {
     }
 
     if (length > _maxBytes) {
-      setState(() => _error =
-          'That file is ${_sizeLabel(length)}. The limit is 5 MB.');
+      setState(
+        () => _error = 'That file is ${_sizeLabel(length)}. The limit is 5 MB.',
+      );
       return;
     }
 
@@ -125,8 +136,11 @@ class _DocumentUploadScreenState extends ConsumerState<DocumentUploadScreen> {
       maxWidth: 2000,
     );
     if (shot != null) {
-      await _adopt(File(shot.path), 'image/jpeg',
-          suggested: 'Photo ${shortDate(nowIst())}');
+      await _adopt(
+        File(shot.path),
+        'image/jpeg',
+        suggested: 'Photo ${shortDate(nowIst())}',
+      );
     }
   }
 
@@ -155,8 +169,8 @@ class _DocumentUploadScreenState extends ConsumerState<DocumentUploadScreen> {
     final mime = lower.endsWith('.pdf')
         ? 'application/pdf'
         : lower.endsWith('.png')
-            ? 'image/png'
-            : 'image/jpeg';
+        ? 'image/png'
+        : 'image/jpeg';
     await _adopt(File(path), mime);
   }
 
@@ -171,7 +185,9 @@ class _DocumentUploadScreenState extends ConsumerState<DocumentUploadScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final online = ref.read(isOnlineProvider);
 
-    final err = await ref.read(documentControllerProvider.notifier).upload(
+    final err = await ref
+        .read(documentControllerProvider.notifier)
+        .upload(
           file: _file!,
           ownerType: _owner,
           ownerId: _ownerId.text.trim(),
@@ -187,11 +203,15 @@ class _DocumentUploadScreenState extends ConsumerState<DocumentUploadScreen> {
       setState(() => _error = err.message);
       return;
     }
-    messenger.showSnackBar(SnackBar(
-      content: Text(online
-          ? 'Uploading ${_name.text.trim()}.'
-          : "Saved. It'll upload when you have signal."),
-    ));
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          online
+              ? 'Uploading ${_name.text.trim()}.'
+              : "Saved. It'll upload when you have signal.",
+        ),
+      ),
+    );
     context.pop();
   }
 
@@ -204,22 +224,27 @@ class _DocumentUploadScreenState extends ConsumerState<DocumentUploadScreen> {
     // screens already keep, so the picker works offline.
     final plates = _owner == DocOwner.lorry
         ? (ref.watch(complianceControllerProvider).fleet?.trucks ?? [])
-            .map((x) => x.truckNo)
-            .toList()
+              .map((x) => x.truckNo)
+              .toList()
         : const <String>[];
 
     return Scaffold(
       backgroundColor: c.bg,
       appBar: AppBar(
         leading: IconButton(
+          tooltip: 'Close',
           icon: const Icon(Icons.close),
           onPressed: () => context.pop(),
         ),
         title: const Text('New document'),
       ),
       body: ListView(
-        padding:
-            const EdgeInsets.fromLTRB(Space.gutter, 0, Space.gutter, Space.s8),
+        padding: const EdgeInsets.fromLTRB(
+          Space.gutter,
+          0,
+          Space.gutter,
+          Space.s8,
+        ),
         children: [
           if (_file == null) _picker(c, t) else _chosen(c, t),
           if (_error != null) ...[
@@ -269,8 +294,8 @@ class _DocumentUploadScreenState extends ConsumerState<DocumentUploadScreen> {
               hintText: _owner == DocOwner.lorry
                   ? 'MH 12 AB 1234'
                   : _owner == DocOwner.trip
-                      ? 'AWJ-2026-0184'
-                      : 'Name or id',
+                  ? 'AWJ-2026-0184'
+                  : 'Name or id',
             ),
           ),
 
@@ -285,7 +310,8 @@ class _DocumentUploadScreenState extends ConsumerState<DocumentUploadScreen> {
                 _Chip(
                   label: d,
                   on: _docType == d,
-                  onTap: () => setState(() => _docType = _docType == d ? null : d),
+                  onTap: () =>
+                      setState(() => _docType = _docType == d ? null : d),
                 ),
             ],
           ),
@@ -313,20 +339,26 @@ class _DocumentUploadScreenState extends ConsumerState<DocumentUploadScreen> {
                 borderRadius: Radii.controlBorder,
                 border: Border.all(color: c.border),
               ),
-              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Icon(Icons.notifications_none, size: 18, color: c.textDim),
-                const SizedBox(width: 9),
-                Expanded(
-                  // The create endpoint does not accept reminder_offsets_days —
-                  // the model applies its default. Saying so beats offering a
-                  // control that silently does nothing.
-                  child: Text(
-                    'Reminders go out 30, 7, 3 and 1 days before, at 8am IST. '
-                    'Those offsets are fixed for now.',
-                    style: t.caption.copyWith(color: c.textMuted, height: 1.5),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.notifications_none, size: 18, color: c.textDim),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    // The create endpoint does not accept reminder_offsets_days —
+                    // the model applies its default. Saying so beats offering a
+                    // control that silently does nothing.
+                    child: Text(
+                      'Reminders go out 30, 7, 3 and 1 days before, at 8am IST. '
+                      'Those offsets are fixed for now.',
+                      style: t.caption.copyWith(
+                        color: c.textMuted,
+                        height: 1.5,
+                      ),
+                    ),
                   ),
-                ),
-              ]),
+                ],
+              ),
             ),
           ],
         ],
@@ -338,7 +370,11 @@ class _DocumentUploadScreenState extends ConsumerState<DocumentUploadScreen> {
             border: Border(top: BorderSide(color: c.border)),
           ),
           padding: const EdgeInsets.fromLTRB(
-              Space.gutter, Space.s3, Space.gutter, Space.s3),
+            Space.gutter,
+            Space.s3,
+            Space.gutter,
+            Space.s3,
+          ),
           child: FilledButton(
             onPressed: _valid && !_busy ? _submit : null,
             child: _busy
@@ -346,7 +382,9 @@ class _DocumentUploadScreenState extends ConsumerState<DocumentUploadScreen> {
                     width: 20,
                     height: 20,
                     child: CircularProgressIndicator(
-                        strokeWidth: 2.2, color: c.onPrimary),
+                      strokeWidth: 2.2,
+                      color: c.onPrimary,
+                    ),
                   )
                 : const Text('Upload'),
           ),
@@ -368,32 +406,42 @@ class _DocumentUploadScreenState extends ConsumerState<DocumentUploadScreen> {
               borderRadius: Radii.cardBorder,
               border: Border.all(color: c.border),
             ),
-            child: Column(children: [
-              Icon(icon, size: 26, color: c.primary),
-              const SizedBox(height: Space.s2 + 2),
-              Text(label, style: t.bodyStrong.copyWith(color: c.text)),
-              const SizedBox(height: 2),
-              Text(sub, style: t.caption.copyWith(color: c.textDim)),
-            ]),
+            child: Column(
+              children: [
+                Icon(icon, size: 26, color: c.primary),
+                const SizedBox(height: Space.s2 + 2),
+                Text(label, style: t.bodyStrong.copyWith(color: c.text)),
+                const SizedBox(height: 2),
+                Text(sub, style: t.caption.copyWith(color: c.textDim)),
+              ],
+            ),
           ),
         ),
       );
     }
 
-    return Column(children: [
-      Row(children: [
-        tile(Icons.photo_camera_outlined, 'Camera', 'Snap it', _fromCamera),
-        const SizedBox(width: Space.s3),
-        tile(Icons.image_outlined, 'Gallery', 'Pick a photo', _fromGallery),
-      ]),
-      const SizedBox(height: Space.s3),
-      Row(children: [
-        tile(Icons.attach_file, 'File', 'PDF, JPG or PNG', _fromFiles),
-      ]),
-      const SizedBox(height: Space.s3),
-      Text('Up to 5 MB. Photos are compressed automatically.',
-          style: t.caption.copyWith(color: c.textDim)),
-    ]);
+    return Column(
+      children: [
+        Row(
+          children: [
+            tile(Icons.photo_camera_outlined, 'Camera', 'Snap it', _fromCamera),
+            const SizedBox(width: Space.s3),
+            tile(Icons.image_outlined, 'Gallery', 'Pick a photo', _fromGallery),
+          ],
+        ),
+        const SizedBox(height: Space.s3),
+        Row(
+          children: [
+            tile(Icons.attach_file, 'File', 'PDF, JPG or PNG', _fromFiles),
+          ],
+        ),
+        const SizedBox(height: Space.s3),
+        Text(
+          'Up to 5 MB. Photos are compressed automatically.',
+          style: t.caption.copyWith(color: c.textDim),
+        ),
+      ],
+    );
   }
 
   Widget _chosen(AppColors c, AppText t) {
@@ -406,50 +454,53 @@ class _DocumentUploadScreenState extends ConsumerState<DocumentUploadScreen> {
         borderRadius: Radii.controlBorder,
         border: Border.all(color: c.border),
       ),
-      child: Row(children: [
-        Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            color: c.tint(isPdf ? c.danger : c.info),
-            borderRadius: BorderRadius.circular(9),
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: c.tint(isPdf ? c.danger : c.info),
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: Icon(
+              isPdf ? Icons.picture_as_pdf_outlined : Icons.image_outlined,
+              size: 22,
+              color: isPdf ? c.danger : c.info,
+            ),
           ),
-          child: Icon(
-            isPdf ? Icons.picture_as_pdf_outlined : Icons.image_outlined,
-            size: 22,
-            color: isPdf ? c.danger : c.info,
+          const SizedBox(width: Space.s3 - 1),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  // What the document will be called, not image_picker's temp
+                  // filename — "scaled_d4711691-8f5e-4633-…" tells the person
+                  // holding the phone nothing about what they just attached.
+                  _name.text.trim().isNotEmpty
+                      ? _name.text.trim()
+                      : (isPdf ? 'PDF' : 'Photo'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: t.bodyStrong.copyWith(color: c.text),
+                ),
+                const SizedBox(height: 2),
+                Text(size, style: t.caption.copyWith(color: c.textDim).tnum),
+              ],
+            ),
           ),
-        ),
-        const SizedBox(width: Space.s3 - 1),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                // What the document will be called, not image_picker's temp
-                // filename — "scaled_d4711691-8f5e-4633-…" tells the person
-                // holding the phone nothing about what they just attached.
-                _name.text.trim().isNotEmpty
-                    ? _name.text.trim()
-                    : (isPdf ? 'PDF' : 'Photo'),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: t.bodyStrong.copyWith(color: c.text),
-              ),
-              const SizedBox(height: 2),
-              Text(size, style: t.caption.copyWith(color: c.textDim).tnum),
-            ],
+          IconButton(
+            tooltip: 'Close',
+            icon: Icon(Icons.close, size: 18, color: c.textDim),
+            onPressed: () => setState(() {
+              _file = null;
+              _bytes = null;
+              _mime = null;
+            }),
           ),
-        ),
-        IconButton(
-          icon: Icon(Icons.close, size: 18, color: c.textDim),
-          onPressed: () => setState(() {
-            _file = null;
-            _bytes = null;
-            _mime = null;
-          }),
-        ),
-      ]),
+        ],
+      ),
     );
   }
 }
@@ -517,8 +568,10 @@ class _DateField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Valid until (optional)',
-            style: t.label.copyWith(color: c.textMuted)),
+        Text(
+          'Valid until (optional)',
+          style: t.label.copyWith(color: c.textMuted),
+        ),
         const SizedBox(height: 6),
         InkWell(
           onTap: () async {
@@ -539,23 +592,25 @@ class _DateField extends StatelessWidget {
               borderRadius: Radii.controlBorder,
               border: Border.all(color: c.border),
             ),
-            child: Row(children: [
-              Icon(Icons.calendar_today_outlined, size: 18, color: c.textDim),
-              const SizedBox(width: Space.s2),
-              Expanded(
-                child: Text(
-                  value == null ? 'Never expires' : longDate(value!),
-                  style: t.body
-                      .copyWith(color: value == null ? c.textDim : c.text)
-                      .tnum,
+            child: Row(
+              children: [
+                Icon(Icons.calendar_today_outlined, size: 18, color: c.textDim),
+                const SizedBox(width: Space.s2),
+                Expanded(
+                  child: Text(
+                    value == null ? 'Never expires' : longDate(value!),
+                    style: t.body
+                        .copyWith(color: value == null ? c.textDim : c.text)
+                        .tnum,
+                  ),
                 ),
-              ),
-              if (value != null)
-                GestureDetector(
-                  onTap: onClear,
-                  child: Icon(Icons.close, size: 16, color: c.textDim),
-                ),
-            ]),
+                if (value != null)
+                  GestureDetector(
+                    onTap: onClear,
+                    child: Icon(Icons.close, size: 16, color: c.textDim),
+                  ),
+              ],
+            ),
           ),
         ),
       ],

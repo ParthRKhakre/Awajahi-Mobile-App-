@@ -25,13 +25,14 @@ class FleetCount {
   /// `total` and the screen must never imply that it does.
   int get other => (total - onTrip - available).clamp(0, total);
 
-  static int _int(Object? v) => (v is num) ? v.toInt() : int.tryParse('$v') ?? 0;
+  static int _int(Object? v) =>
+      (v is num) ? v.toInt() : int.tryParse('$v') ?? 0;
 
   factory FleetCount.fromJson(Map<dynamic, dynamic>? j) => FleetCount(
-        total: _int(j?['total']),
-        onTrip: _int(j?['on_trip']),
-        available: _int(j?['available']),
-      );
+    total: _int(j?['total']),
+    onTrip: _int(j?['on_trip']),
+    available: _int(j?['available']),
+  );
 }
 
 class TripCount {
@@ -46,10 +47,10 @@ class TripCount {
   final int completedThisMonth;
 
   factory TripCount.fromJson(Map<dynamic, dynamic>? j) => TripCount(
-        active: FleetCount._int(j?['active']),
-        inTransit: FleetCount._int(j?['in_transit']),
-        completedThisMonth: FleetCount._int(j?['completed_this_month']),
-      );
+    active: FleetCount._int(j?['active']),
+    inTransit: FleetCount._int(j?['in_transit']),
+    completedThisMonth: FleetCount._int(j?['completed_this_month']),
+  );
 }
 
 class DashboardSummary {
@@ -82,7 +83,8 @@ class DashboardSummary {
       fleet: FleetCount.fromJson(j['fleet'] is Map ? j['fleet'] as Map : null),
       trips: TripCount.fromJson(j['trips'] is Map ? j['trips'] as Map : null),
       partyCount: FleetCount._int(
-          (j['parties'] is Map ? (j['parties'] as Map)['total'] : null)),
+        (j['parties'] is Map ? (j['parties'] as Map)['total'] : null),
+      ),
       revenueThisMonth: Money.from(revMap['current_month_inr']),
       momGrowthPct: growth is num ? growth.toDouble() : null,
     );
@@ -110,8 +112,8 @@ class Receivables {
   final Money b61_90;
   final Money b91plus;
 
-  Money get overdue => Money.fromPaise(
-      b31_60.paise + b61_90.paise + b91plus.paise);
+  Money get overdue =>
+      Money.fromPaise(b31_60.paise + b61_90.paise + b91plus.paise);
 
   /// Deliberately derived, not read from `b0_30`.
   ///
@@ -122,7 +124,8 @@ class Receivables {
   /// overdue" makes the parts sum to the headline, which is the only version a
   /// reader can check with their eyes.
   Money get current => Money.fromPaise(
-      (total.paise - overdue.paise).clamp(0, total.paise < 0 ? 0 : total.paise));
+    (total.paise - overdue.paise).clamp(0, total.paise < 0 ? 0 : total.paise),
+  );
 
   bool get isEmpty => total.paise == 0;
 
@@ -241,7 +244,8 @@ class ActivityItem {
       summary: summary.isNotEmpty
           ? summary
           : [
-              if (entity.isNotEmpty) entity[0].toUpperCase() + entity.substring(1),
+              if (entity.isNotEmpty)
+                entity[0].toUpperCase() + entity.substring(1),
               (action ?? '').toLowerCase(),
             ].where((s) => s.isNotEmpty).join(' ').trim(),
       actorName: j['actor_name']?.toString().trim() ?? '',
@@ -257,12 +261,7 @@ class ActivityItem {
 /// is useful; one that shows an error page because the activity feed timed out
 /// is not.
 class HomeData {
-  const HomeData({
-    this.summary,
-    this.receivables,
-    this.money,
-    this.activity,
-  });
+  const HomeData({this.summary, this.receivables, this.money, this.activity});
 
   final DashboardSummary? summary;
   final Receivables? receivables;
@@ -270,16 +269,19 @@ class HomeData {
   final List<ActivityItem>? activity;
 
   bool get isEmpty =>
-      summary == null && receivables == null && money == null && activity == null;
+      summary == null &&
+      receivables == null &&
+      money == null &&
+      activity == null;
 
   /// Keeps whatever the newer fetch managed to get, and holds on to the older
   /// value for anything it did not. Half a refresh is still a refresh.
   HomeData merge(HomeData other) => HomeData(
-        summary: other.summary ?? summary,
-        receivables: other.receivables ?? receivables,
-        money: other.money ?? money,
-        activity: other.activity ?? activity,
-      );
+    summary: other.summary ?? summary,
+    receivables: other.receivables ?? receivables,
+    money: other.money ?? money,
+    activity: other.activity ?? activity,
+  );
 
   /// Decoded from the four raw payloads the repository caches. Each is decoded
   /// in isolation so one malformed section cannot take the other three with

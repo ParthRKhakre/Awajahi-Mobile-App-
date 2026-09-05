@@ -49,8 +49,7 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
     if (!_scroll.hasClients) return;
     // Fetch a screen early rather than at the very bottom, so the next page
     // is usually already there by the time the thumb gets to it.
-    if (_scroll.position.pixels >=
-        _scroll.position.maxScrollExtent - 600) {
+    if (_scroll.position.pixels >= _scroll.position.maxScrollExtent - 600) {
       ref.read(tripListProvider.notifier).loadMore();
     }
   }
@@ -106,7 +105,11 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
     if (state.loading && !state.hasData) {
       return ListView(
         padding: const EdgeInsets.fromLTRB(
-            Space.gutter, Space.s2, Space.gutter, Space.s8),
+          Space.gutter,
+          Space.s2,
+          Space.gutter,
+          Space.s8,
+        ),
         children: const [
           SkeletonBox(width: double.infinity, height: 132, radius: 12),
           SizedBox(height: Space.s3),
@@ -118,51 +121,59 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
     }
 
     if (!state.hasData && state.error != null) {
-      return ListView(children: [
-        SizedBox(
-          height: MediaQuery.sizeOf(context).height * 0.5,
-          child: ErrorState(
-            message: "Couldn't load trips",
-            onRetry: () => ref.read(tripListProvider.notifier).refresh(),
+      return ListView(
+        children: [
+          SizedBox(
+            height: MediaQuery.sizeOf(context).height * 0.5,
+            child: ErrorState(
+              message: "Couldn't load trips",
+              onRetry: () => ref.read(tripListProvider.notifier).refresh(),
+            ),
           ),
-        ),
-      ]);
+        ],
+      );
     }
 
     if (!state.hasData) {
-      return ListView(children: [
-        SizedBox(
-          height: MediaQuery.sizeOf(context).height * 0.5,
-          child: EmptyState(
-            icon: state.isFiltered ? Icons.search_off : Icons.route_outlined,
-            title: state.isFiltered
-                ? 'No ${state.filter.label.toLowerCase()} trips'
-                : 'No trips yet',
-            body: state.isFiltered
-                ? 'Nothing under this filter. There may be trips under '
-                    'another one.'
-                : 'Trips you create will show up here, newest first.',
-            action: state.isFiltered
-                ? OutlinedButton(
-                    onPressed: () {
-                      _searchCtrl.clear();
-                      _debounce?.cancel();
-                      ref.read(tripListProvider.notifier)
-                        ..setSearch('')
-                        ..setFilter(TripFilter.all);
-                    },
-                    child: const Text('Show all trips'),
-                  )
-                : null,
+      return ListView(
+        children: [
+          SizedBox(
+            height: MediaQuery.sizeOf(context).height * 0.5,
+            child: EmptyState(
+              icon: state.isFiltered ? Icons.search_off : Icons.route_outlined,
+              title: state.isFiltered
+                  ? 'No ${state.filter.label.toLowerCase()} trips'
+                  : 'No trips yet',
+              body: state.isFiltered
+                  ? 'Nothing under this filter. There may be trips under '
+                        'another one.'
+                  : 'Trips you create will show up here, newest first.',
+              action: state.isFiltered
+                  ? OutlinedButton(
+                      onPressed: () {
+                        _searchCtrl.clear();
+                        _debounce?.cancel();
+                        ref.read(tripListProvider.notifier)
+                          ..setSearch('')
+                          ..setFilter(TripFilter.all);
+                      },
+                      child: const Text('Show all trips'),
+                    )
+                  : null,
+            ),
           ),
-        ),
-      ]);
+        ],
+      );
     }
 
     return ListView.separated(
       controller: _scroll,
       padding: const EdgeInsets.fromLTRB(
-          Space.gutter, Space.s2, Space.gutter, Space.s8 * 2),
+        Space.gutter,
+        Space.s2,
+        Space.gutter,
+        Space.s8 * 2,
+      ),
       itemCount: state.trips.length + (state.hasMore ? 1 : 0),
       separatorBuilder: (_, _) => const SizedBox(height: Space.s3),
       itemBuilder: (context, i) {
@@ -174,7 +185,9 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
                 width: 20,
                 height: 20,
                 child: CircularProgressIndicator(
-                    strokeWidth: 2, color: c.textDim),
+                  strokeWidth: 2,
+                  color: c.textDim,
+                ),
               ),
             ),
           );
@@ -210,7 +223,11 @@ class _Header extends ConsumerWidget {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(
-              Space.gutter, 0, Space.gutter, Space.s3),
+            Space.gutter,
+            0,
+            Space.gutter,
+            Space.s3,
+          ),
           child: TextField(
             controller: controller,
             onChanged: onSearch,
@@ -222,6 +239,7 @@ class _Header extends ConsumerWidget {
               suffixIcon: controller.text.isEmpty
                   ? null
                   : IconButton(
+                      tooltip: 'Clear',
                       icon: Icon(Icons.close, size: 18, color: c.textDim),
                       onPressed: () {
                         controller.clear();
@@ -246,9 +264,7 @@ class _Header extends ConsumerWidget {
                     // Only the selected chip carries a count, because it is
                     // the only one the server has told us the size of.
                     count: f == state.filter ? state.total : null,
-                    colour: f.rung == null
-                        ? c.primary
-                        : c.status[f.rung!.wire],
+                    colour: f.rung == null ? c.primary : c.status[f.rung!.wire],
                     selected: f == state.filter,
                     onTap: () => notifier.setFilter(f),
                   ),
@@ -259,7 +275,11 @@ class _Header extends ConsumerWidget {
         if (state.offline && state.fetchedAt != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(
-                Space.gutter, Space.s3, Space.gutter, 0),
+              Space.gutter,
+              Space.s3,
+              Space.gutter,
+              0,
+            ),
             child: Align(
               alignment: Alignment.centerLeft,
               child: StaleChip(fetchedAt: state.fetchedAt!),

@@ -44,29 +44,40 @@ class MoneyScreen extends ConsumerWidget {
   Widget _body(BuildContext context, WidgetRef ref, MoneyState state) {
     final c = context.colors;
     const pad = EdgeInsets.fromLTRB(
-        Space.gutter, Space.s2, Space.gutter, Space.s8 * 2);
+      Space.gutter,
+      Space.s2,
+      Space.gutter,
+      Space.s8 * 2,
+    );
 
     if (!state.hasData && state.error != null) {
-      return ListView(padding: pad, children: [
-        const _Periods(),
-        SizedBox(
-          height: MediaQuery.sizeOf(context).height * 0.45,
-          child: ErrorState(
-            message: "Couldn't load your money",
-            onRetry: () => ref.read(moneyControllerProvider.notifier).refresh(),
+      return ListView(
+        padding: pad,
+        children: [
+          const _Periods(),
+          SizedBox(
+            height: MediaQuery.sizeOf(context).height * 0.45,
+            child: ErrorState(
+              message: "Couldn't load your money",
+              onRetry: () =>
+                  ref.read(moneyControllerProvider.notifier).refresh(),
+            ),
           ),
-        ),
-      ]);
+        ],
+      );
     }
 
     if (!state.hasData) {
-      return ListView(padding: pad, children: const [
-        _Periods(),
-        SizedBox(height: Space.s3),
-        SkeletonBox(width: double.infinity, height: 120, radius: 12),
-        SizedBox(height: Space.s3),
-        SkeletonBox(width: double.infinity, height: 240, radius: 12),
-      ]);
+      return ListView(
+        padding: pad,
+        children: const [
+          _Periods(),
+          SizedBox(height: Space.s3),
+          SkeletonBox(width: double.infinity, height: 120, radius: 12),
+          SizedBox(height: Space.s3),
+          SkeletonBox(width: double.infinity, height: 240, radius: 12),
+        ],
+      );
     }
 
     final o = state.overview!;
@@ -134,7 +145,9 @@ class _Periods extends ConsumerWidget {
                   height: 34,
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   decoration: BoxDecoration(
-                    color: p == current ? c.tint(c.primary) : Colors.transparent,
+                    color: p == current
+                        ? c.tint(c.primary)
+                        : Colors.transparent,
                     borderRadius: Radii.pillBorder,
                     border: Border.all(
                       color: p == current
@@ -149,8 +162,9 @@ class _Periods extends ConsumerWidget {
                         p.label,
                         style: t.label.copyWith(
                           color: p == current ? c.primary : c.textMuted,
-                          fontWeight:
-                              p == current ? FontWeight.w600 : FontWeight.w500,
+                          fontWeight: p == current
+                              ? FontWeight.w600
+                              : FontWeight.w500,
                         ),
                       ),
                     ],
@@ -176,42 +190,61 @@ class _Strip extends StatelessWidget {
     final net = overview.net;
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(Space.s3, Space.s4, Space.s3, Space.s4),
+      padding: const EdgeInsets.fromLTRB(
+        Space.s3,
+        Space.s4,
+        Space.s3,
+        Space.s4,
+      ),
       decoration: BoxDecoration(
         color: c.card,
         borderRadius: Radii.cardBorder,
         border: Border.all(color: c.border),
       ),
-      child: Column(children: [
-        Row(children: [
-          Expanded(child: _Cell(value: overview.moneyIn, label: 'In', colour: c.success)),
-          Expanded(child: _Cell(value: overview.moneyOut, label: 'Out')),
-          Expanded(
-            child: _Cell(
-              value: net,
-              label: 'Net',
-              colour: net.paise >= 0 ? c.primary : c.danger,
-            ),
-          ),
-        ]),
-        // Board 14 carried this caveat permanently, because the only figure
-        // the server offered folded trip freight in alongside the payments
-        // that collect it. It now returns the honest one, so this shows only
-        // against a server old enough to lack it.
-        if (!overview.exact) ...[
-          const SizedBox(height: Space.s3),
-          Row(children: [
-            Icon(Icons.info_outline, size: 13, color: c.textDim),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                'Indicative — this server counts settled freight twice.',
-                style: t.caption.copyWith(color: c.textDim),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: _Cell(
+                  value: overview.moneyIn,
+                  label: 'In',
+                  colour: c.success,
+                ),
               ),
+              Expanded(
+                child: _Cell(value: overview.moneyOut, label: 'Out'),
+              ),
+              Expanded(
+                child: _Cell(
+                  value: net,
+                  label: 'Net',
+                  colour: net.paise >= 0 ? c.primary : c.danger,
+                ),
+              ),
+            ],
+          ),
+          // Board 14 carried this caveat permanently, because the only figure
+          // the server offered folded trip freight in alongside the payments
+          // that collect it. It now returns the honest one, so this shows only
+          // against a server old enough to lack it.
+          if (!overview.exact) ...[
+            const SizedBox(height: Space.s3),
+            Row(
+              children: [
+                Icon(Icons.info_outline, size: 13, color: c.textDim),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'Indicative — this server counts settled freight twice.',
+                    style: t.caption.copyWith(color: c.textDim),
+                  ),
+                ),
+              ],
             ),
-          ]),
+          ],
         ],
-      ]),
+      ),
     );
   }
 }
@@ -227,18 +260,22 @@ class _Cell extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final t = context.text;
-    return Column(children: [
-      FittedBox(
-        fit: BoxFit.scaleDown,
-        // Lakh shorthand only because three of these share one row; the exact
-        // figures are on the transactions list one tap away.
-        child: Text(value.compact(),
+    return Column(
+      children: [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          // Lakh shorthand only because three of these share one row; the exact
+          // figures are on the transactions list one tap away.
+          child: Text(
+            value.compact(),
             maxLines: 1,
-            style: t.titleM.copyWith(color: colour ?? c.text).tnum),
-      ),
-      const SizedBox(height: 3),
-      Text(label, style: t.caption.copyWith(color: c.textDim)),
-    ]);
+            style: t.titleM.copyWith(color: colour ?? c.text).tnum,
+          ),
+        ),
+        const SizedBox(height: 3),
+        Text(label, style: t.caption.copyWith(color: c.textDim)),
+      ],
+    );
   }
 }
 
@@ -297,10 +334,14 @@ class _Donut extends StatelessWidget {
                   Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(total.compact(),
-                          style: t.titleM.copyWith(color: c.text).tnum),
-                      Text('spent',
-                          style: t.caption.copyWith(color: c.textDim)),
+                      Text(
+                        total.compact(),
+                        style: t.titleM.copyWith(color: c.text).tnum,
+                      ),
+                      Text(
+                        'spent',
+                        style: t.caption.copyWith(color: c.textDim),
+                      ),
                     ],
                   ),
                 ],
@@ -310,23 +351,29 @@ class _Donut extends StatelessWidget {
           const SizedBox(height: Space.s5),
           for (var i = 0; i < slices.length; i++) ...[
             if (i != 0) const SizedBox(height: Space.s3 - 2),
-            Row(children: [
-              Container(
-                width: 9,
-                height: 9,
-                decoration: BoxDecoration(
-                  color: colourFor(i, slices[i]),
-                  borderRadius: BorderRadius.circular(3),
+            Row(
+              children: [
+                Container(
+                  width: 9,
+                  height: 9,
+                  decoration: BoxDecoration(
+                    color: colourFor(i, slices[i]),
+                    borderRadius: BorderRadius.circular(3),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 9),
-              Expanded(
-                child: Text(slices[i].label,
-                    style: t.label.copyWith(color: c.textMuted)),
-              ),
-              Text(slices[i].amount.format(),
-                  style: t.label.copyWith(color: c.text).tnum),
-            ]),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Text(
+                    slices[i].label,
+                    style: t.label.copyWith(color: c.textMuted),
+                  ),
+                ),
+                Text(
+                  slices[i].amount.format(),
+                  style: t.label.copyWith(color: c.text).tnum,
+                ),
+              ],
+            ),
           ],
         ],
       ),

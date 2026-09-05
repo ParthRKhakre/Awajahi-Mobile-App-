@@ -46,16 +46,19 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
     final rows = q.isEmpty
         ? state.rows
         : state.rows
-            .where((r) =>
-                r.name.toLowerCase().contains(q) ||
-                (r.phone ?? '').contains(q) ||
-                (r.subtitle ?? '').toLowerCase().contains(q))
-            .toList();
+              .where(
+                (r) =>
+                    r.name.toLowerCase().contains(q) ||
+                    (r.phone ?? '').contains(q) ||
+                    (r.subtitle ?? '').toLowerCase().contains(q),
+              )
+              .toList();
 
     return Scaffold(
       backgroundColor: c.bg,
       appBar: AppBar(
         leading: IconButton(
+          tooltip: 'Back',
           icon: const Icon(Icons.arrow_back),
           onPressed: () => context.pop(),
         ),
@@ -65,57 +68,64 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
         color: c.primary,
         backgroundColor: c.surface2,
         onRefresh: () => ref.read(contactsProvider(_kind).notifier).refresh(),
-        child: Column(children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-                Space.gutter, 0, Space.gutter, Space.s3),
-            child: TextField(
-              controller: _search,
-              onChanged: (v) => setState(() => _query = v),
-              decoration: InputDecoration(
-                hintText: 'Search ${_kind.label.toLowerCase()}',
-                prefixIcon: Icon(Icons.search, size: 20, color: c.textDim),
-                suffixIcon: _query.isEmpty
-                    ? null
-                    : IconButton(
-                        icon: Icon(Icons.close, size: 18, color: c.textDim),
-                        onPressed: () {
-                          _search.clear();
-                          setState(() => _query = '');
-                        },
-                      ),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                Space.gutter,
+                0,
+                Space.gutter,
+                Space.s3,
+              ),
+              child: TextField(
+                controller: _search,
+                onChanged: (v) => setState(() => _query = v),
+                decoration: InputDecoration(
+                  hintText: 'Search ${_kind.label.toLowerCase()}',
+                  prefixIcon: Icon(Icons.search, size: 20, color: c.textDim),
+                  suffixIcon: _query.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Clear',
+                          icon: Icon(Icons.close, size: 18, color: c.textDim),
+                          onPressed: () {
+                            _search.clear();
+                            setState(() => _query = '');
+                          },
+                        ),
+                ),
               ),
             ),
-          ),
-          SizedBox(
-            height: 34,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: Space.gutter),
-              children: [
-                for (final k in ContactKind.values)
-                  Padding(
-                    padding: const EdgeInsets.only(right: Space.s2),
-                    child: _Chip(
-                      label: k.label,
-                      // Only the selected list's size is known for certain;
-                      // the others may not have loaded yet.
-                      count: k == _kind ? state.rows.length : null,
-                      selected: k == _kind,
-                      onTap: () => setState(() => _kind = k),
+            SizedBox(
+              height: 34,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: Space.gutter),
+                children: [
+                  for (final k in ContactKind.values)
+                    Padding(
+                      padding: const EdgeInsets.only(right: Space.s2),
+                      child: _Chip(
+                        label: k.label,
+                        // Only the selected list's size is known for certain;
+                        // the others may not have loaded yet.
+                        count: k == _kind ? state.rows.length : null,
+                        selected: k == _kind,
+                        onTap: () => setState(() => _kind = k),
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
-          ),
-          if (state.offline && state.fetchedAt != null)
-            Padding(
-              padding: const EdgeInsets.only(top: Space.s3),
-              child: StaleChip(fetchedAt: state.fetchedAt!),
-            ),
-          const SizedBox(height: Space.s3),
-          Expanded(child: _body(state, rows)),
-        ]),
+            if (state.offline && state.fetchedAt != null)
+              Padding(
+                padding: const EdgeInsets.only(top: Space.s3),
+                child: StaleChip(fetchedAt: state.fetchedAt!),
+              ),
+            const SizedBox(height: Space.s3),
+            Expanded(child: _body(state, rows)),
+          ],
+        ),
       ),
     );
   }
@@ -137,37 +147,46 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
     }
 
     if (state.failed && !state.hasData) {
-      return ListView(children: [
-        SizedBox(
-          height: MediaQuery.sizeOf(context).height * 0.4,
-          child: ErrorState(
-            message: "Couldn't load ${_kind.label.toLowerCase()}",
-            onRetry: () => ref.read(contactsProvider(_kind).notifier).refresh(),
+      return ListView(
+        children: [
+          SizedBox(
+            height: MediaQuery.sizeOf(context).height * 0.4,
+            child: ErrorState(
+              message: "Couldn't load ${_kind.label.toLowerCase()}",
+              onRetry: () =>
+                  ref.read(contactsProvider(_kind).notifier).refresh(),
+            ),
           ),
-        ),
-      ]);
+        ],
+      );
     }
 
     if (rows.isEmpty) {
-      return ListView(children: [
-        SizedBox(
-          height: MediaQuery.sizeOf(context).height * 0.4,
-          child: EmptyState(
-            icon: _query.isEmpty ? Icons.people_outline : Icons.search_off,
-            title: _query.isEmpty
-                ? 'No ${_kind.label.toLowerCase()} yet'
-                : 'No match',
-            body: _query.isEmpty
-                ? 'Add a ${_kind.one} and it will show up here.'
-                : 'Nothing matches "$_query".',
+      return ListView(
+        children: [
+          SizedBox(
+            height: MediaQuery.sizeOf(context).height * 0.4,
+            child: EmptyState(
+              icon: _query.isEmpty ? Icons.people_outline : Icons.search_off,
+              title: _query.isEmpty
+                  ? 'No ${_kind.label.toLowerCase()} yet'
+                  : 'No match',
+              body: _query.isEmpty
+                  ? 'Add a ${_kind.one} and it will show up here.'
+                  : 'Nothing matches "$_query".',
+            ),
           ),
-        ),
-      ]);
+        ],
+      );
     }
 
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(
-          Space.gutter, 0, Space.gutter, Space.s8 * 2),
+        Space.gutter,
+        0,
+        Space.gutter,
+        Space.s8 * 2,
+      ),
       itemCount: rows.length,
       separatorBuilder: (_, _) => Divider(height: 1, color: c.border),
       itemBuilder: (context, i) => _Row(contact: rows[i]),
@@ -202,24 +221,30 @@ class _Chip extends StatelessWidget {
           color: selected ? c.tint(c.primary) : Colors.transparent,
           borderRadius: Radii.pillBorder,
           border: Border.all(
-              color: selected ? c.primary.withValues(alpha: 0.45) : c.border),
-        ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Text(
-            label,
-            style: t.label.copyWith(
-              color: selected ? c.primary : c.textMuted,
-              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-            ),
+            color: selected ? c.primary.withValues(alpha: 0.45) : c.border,
           ),
-          if (count != null) ...[
-            const SizedBox(width: 6),
-            Text('$count',
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              style: t.label.copyWith(
+                color: selected ? c.primary : c.textMuted,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+              ),
+            ),
+            if (count != null) ...[
+              const SizedBox(width: 6),
+              Text(
+                '$count',
                 style: t.label
                     .copyWith(color: c.primary, fontWeight: FontWeight.w600)
-                    .tnum),
+                    .tnum,
+              ),
+            ],
           ],
-        ]),
+        ),
       ),
     );
   }
@@ -245,29 +270,30 @@ class _Row extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(children: [
-                  Flexible(
-                    child: Text(
-                      contact.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: contact.kind == ContactKind.lorries
-                          ? t.plate.copyWith(color: c.text)
-                          : t.body.copyWith(color: c.text),
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        contact.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: contact.kind == ContactKind.lorries
+                            ? t.plate.copyWith(color: c.text)
+                            : t.body.copyWith(color: c.text),
+                      ),
                     ),
-                  ),
-                  if (contact.inactive) ...[
-                    const SizedBox(width: 7),
-                    Text(
-                      contact.kind == ContactKind.lorries
-                          ? 'Blacklisted'
-                          : 'Inactive',
-                      style: t.caption.copyWith(color: c.danger),
-                    ),
+                    if (contact.inactive) ...[
+                      const SizedBox(width: 7),
+                      Text(
+                        contact.kind == ContactKind.lorries
+                            ? 'Blacklisted'
+                            : 'Inactive',
+                        style: t.caption.copyWith(color: c.danger),
+                      ),
+                    ],
                   ],
-                ]),
-                if (contact.subtitle != null ||
-                    contact.phone != null) ...[
+                ),
+                if (contact.subtitle != null || contact.phone != null) ...[
                   const SizedBox(height: 2),
                   Text(
                     [
@@ -290,9 +316,7 @@ class _Row extends StatelessWidget {
                 Text(
                   // The label carries the direction, so the figure is shown
                   // without a sign — "You owe −₹5,000" reads as a puzzle.
-                  contact.hasBalance
-                      ? contact.balanceMagnitude.format()
-                      : '—',
+                  contact.hasBalance ? contact.balanceMagnitude.format() : '—',
                   style: t.body
                       .copyWith(
                         color: !contact.hasBalance
@@ -302,8 +326,10 @@ class _Row extends StatelessWidget {
                       .tnum,
                 ),
                 const SizedBox(height: 1),
-                Text(reading.label,
-                    style: t.caption.copyWith(color: c.textDim)),
+                Text(
+                  reading.label,
+                  style: t.caption.copyWith(color: c.textDim),
+                ),
               ],
             ),
           ],
@@ -318,13 +344,18 @@ class _Row extends StatelessWidget {
                 : IconButton(
                     visualDensity: VisualDensity.compact,
                     padding: EdgeInsets.zero,
-                    icon:
-                        Icon(Icons.phone_outlined, size: 18, color: c.primary),
+                    icon: Icon(
+                      Icons.phone_outlined,
+                      size: 18,
+                      color: c.primary,
+                    ),
                     tooltip: 'Call ${contact.name}',
-                    onPressed: () => launchUrl(Uri(
-                      scheme: 'tel',
-                      path: contact.phone!.replaceAll(RegExp(r'\s+'), ''),
-                    )),
+                    onPressed: () => launchUrl(
+                      Uri(
+                        scheme: 'tel',
+                        path: contact.phone!.replaceAll(RegExp(r'\s+'), ''),
+                      ),
+                    ),
                   ),
           ),
         ],

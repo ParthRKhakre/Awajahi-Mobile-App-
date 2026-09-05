@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'core/crash/crash_reporter.dart';
 import 'core/db/database.dart';
 import 'core/net/api_client.dart';
 import 'core/outbox/outbox.dart';
@@ -28,11 +31,20 @@ Future<void> main() async {
   // safe — that is what the idempotency key is for.
   await db.recoverInflight();
 
+  // Crash reporting, installed before anything else can throw. Draining here
+  // is what gets a fatal crash out: the report that killed the app last time
+  // is still in the table when it next opens.
+  CrashReporter.appVersion = '0.9.0+4';
+  final crashes = CrashReporter(db, api);
+  crashes.install();
+  unawaited(crashes.drain());
+
   runApp(
     ProviderScope(
       overrides: [
         databaseProvider.overrideWithValue(db),
         apiClientProvider.overrideWithValue(api),
+        crashReporterProvider.overrideWithValue(crashes),
       ],
       child: const AwajahiApp(),
     ),
@@ -93,10 +105,9 @@ class _AwajahiAppState extends ConsumerState<AwajahiApp>
       // A fleet owner with failing eyesight scales their system font. Let them,
       // but not so far that a trip card collapses.
       builder: (context, child) {
-        final scale = MediaQuery.textScalerOf(context).clamp(
-          minScaleFactor: 0.9,
-          maxScaleFactor: 1.35,
-        );
+        final scale = MediaQuery.textScalerOf(
+          context,
+        ).clamp(minScaleFactor: 0.9, maxScaleFactor: 1.35);
         return MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: scale),
           child: child!,

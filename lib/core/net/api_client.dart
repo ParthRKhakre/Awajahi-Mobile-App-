@@ -63,19 +63,19 @@ class ApiClient {
     );
 
     BaseOptions opts() => BaseOptions(
-          baseUrl: baseUrl,
-          connectTimeout: const Duration(seconds: 12),
-          receiveTimeout: const Duration(seconds: 25),
-          sendTimeout: const Duration(seconds: 60),
-          headers: const {
-            'Accept': 'application/json',
-            // Harmless today. Once BE-01 lands this is the switch that turns
-            // on the body-token path server-side.
-            'X-Client': 'mobile',
-          },
-          // Never throw on status — ApiError decides what a status means.
-          validateStatus: (_) => true,
-        );
+      baseUrl: baseUrl,
+      connectTimeout: const Duration(seconds: 12),
+      receiveTimeout: const Duration(seconds: 25),
+      sendTimeout: const Duration(seconds: 60),
+      headers: const {
+        'Accept': 'application/json',
+        // Harmless today. Once BE-01 lands this is the switch that turns
+        // on the body-token path server-side.
+        'X-Client': 'mobile',
+      },
+      // Never throw on status — ApiError decides what a status means.
+      validateStatus: (_) => true,
+    );
 
     final dio = Dio(opts());
     final bare = Dio(opts());
@@ -126,9 +126,13 @@ class ApiClient {
     Object? body,
     String? idempotencyKey,
     Map<String, dynamic>? query,
-  }) =>
-      _send<T>('POST', path,
-          body: body, idempotencyKey: idempotencyKey, query: query);
+  }) => _send<T>(
+    'POST',
+    path,
+    body: body,
+    idempotencyKey: idempotencyKey,
+    query: query,
+  );
 
   Future<T> patch<T>(String path, {Object? body, String? idempotencyKey}) =>
       _send<T>('PATCH', path, body: body, idempotencyKey: idempotencyKey);
@@ -211,7 +215,9 @@ class ApiClient {
       fileField: await MultipartFile.fromFile(
         file.path,
         filename: filename ?? file.path.split(Platform.pathSeparator).last,
-        contentType: contentType == null ? null : DioMediaType.parse(contentType),
+        contentType: contentType == null
+            ? null
+            : DioMediaType.parse(contentType),
       ),
     });
 
@@ -220,9 +226,7 @@ class ApiClient {
       res = await _dio.post<dynamic>(
         path,
         data: form,
-        options: Options(
-          headers: {'X-Idempotency-Key': ?idempotencyKey},
-        ),
+        options: Options(headers: {'X-Idempotency-Key': ?idempotencyKey}),
       );
     } on ApiError {
       rethrow;
@@ -369,7 +373,8 @@ class _AuthInterceptor extends Interceptor {
 
     // validateStatus lets everything through, so the retry decision lives here
     // rather than in onError.
-    final worthRetrying = !alreadyRetried &&
+    final worthRetrying =
+        !alreadyRetried &&
         (status == 401 || status == 403) &&
         !response.requestOptions.path.startsWith('/auth/refresh');
 
@@ -379,7 +384,8 @@ class _AuthInterceptor extends Interceptor {
 
     // A 403 is only worth a retry when it is specifically a stale CSRF token.
     // A permissions 403 will fail identically forever.
-    final retryable = err.code == ApiErrorCode.invalidAccessToken ||
+    final retryable =
+        err.code == ApiErrorCode.invalidAccessToken ||
         err.code == ApiErrorCode.csrfInvalid ||
         (status == 401 && err.code == ApiErrorCode.unknown);
 

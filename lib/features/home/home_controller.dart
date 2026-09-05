@@ -29,7 +29,8 @@ class HomeRepository {
   /// being down must not blank the other three. `transportFailed` is true only
   /// when *every* call failed the same way, which is the honest definition of
   /// "the phone is offline" — a single 500 on the activity feed is not.
-  Future<({HomeData data, bool transportFailed, ApiError? error})> fetch() async {
+  Future<({HomeData data, bool transportFailed, ApiError? error})>
+  fetch() async {
     final raw = <String, Object?>{};
     final errors = <ApiError>[];
 
@@ -105,18 +106,18 @@ class HomeState {
     ApiError? error,
     bool clearError = false,
     bool? offline,
-  }) =>
-      HomeState(
-        data: data ?? this.data,
-        fetchedAt: fetchedAt ?? this.fetchedAt,
-        refreshing: refreshing ?? this.refreshing,
-        error: clearError ? null : (error ?? this.error),
-        offline: offline ?? this.offline,
-      );
+  }) => HomeState(
+    data: data ?? this.data,
+    fetchedAt: fetchedAt ?? this.fetchedAt,
+    refreshing: refreshing ?? this.refreshing,
+    error: clearError ? null : (error ?? this.error),
+    offline: offline ?? this.offline,
+  );
 }
 
-final homeControllerProvider =
-    NotifierProvider<HomeController, HomeState>(HomeController.new);
+final homeControllerProvider = NotifierProvider<HomeController, HomeState>(
+  HomeController.new,
+);
 
 class HomeController extends Notifier<HomeState> {
   @override

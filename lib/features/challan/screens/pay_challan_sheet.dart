@@ -73,7 +73,9 @@ class _PaySheetState extends ConsumerState<_PaySheet> {
       _error = null;
     });
 
-    final err = await ref.read(challanControllerProvider.notifier).payChallan(
+    final err = await ref
+        .read(challanControllerProvider.notifier)
+        .payChallan(
           truckNo: widget.truck.truckNo,
           challan: widget.challan,
           paymentMode: _mode,
@@ -101,7 +103,11 @@ class _PaySheetState extends ConsumerState<_PaySheet> {
       top: false,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
-            Space.gutter, 0, Space.gutter, Space.s4),
+          Space.gutter,
+          0,
+          Space.gutter,
+          Space.s4,
+        ),
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -175,8 +181,10 @@ class _PaySheetState extends ConsumerState<_PaySheet> {
                       child: Text(
                         "You're offline. This will be queued and sent when you "
                         'have signal.',
-                        style:
-                            t.caption.copyWith(color: c.textMuted, height: 1.5),
+                        style: t.caption.copyWith(
+                          color: c.textMuted,
+                          height: 1.5,
+                        ),
                       ),
                     ),
                   ],
@@ -196,15 +204,23 @@ class _PaySheetState extends ConsumerState<_PaySheet> {
                         width: 20,
                         height: 20,
                         child: CircularProgressIndicator(
-                            strokeWidth: 2.2, color: c.onPrimary),
+                          strokeWidth: 2.2,
+                          color: c.onPrimary,
+                        ),
                       )
-                    : Text('Mark paid and log ${widget.challan.amount.format()}'),
+                    : Text(
+                        'Mark paid and log ${widget.challan.amount.format()}',
+                      ),
               ),
               const SizedBox(height: Space.s2 + 2),
               TextButton(
-                onPressed: _busy ? null : () => Navigator.of(context).pop(false),
-                child: Text('Not yet',
-                    style: t.label.copyWith(color: c.textMuted)),
+                onPressed: _busy
+                    ? null
+                    : () => Navigator.of(context).pop(false),
+                child: Text(
+                  'Not yet',
+                  style: t.label.copyWith(color: c.textMuted),
+                ),
               ),
             ],
           ),

@@ -73,7 +73,9 @@ class _OtpVerifyScreenState extends ConsumerState<OtpVerifyScreen> {
       _error = null;
     });
     try {
-      await ref.read(authControllerProvider.notifier).verifyOtp(
+      await ref
+          .read(authControllerProvider.notifier)
+          .verifyOtp(
             phoneE164: widget.args.phone,
             sessionId: _sessionId,
             otp: _code.text,
@@ -121,6 +123,7 @@ class _OtpVerifyScreenState extends ConsumerState<OtpVerifyScreen> {
       backgroundColor: c.bg,
       appBar: AppBar(
         leading: IconButton(
+          tooltip: 'Back',
           icon: const Icon(Icons.arrow_back),
           onPressed: () => context.pop(),
         ),
@@ -134,7 +137,10 @@ class _OtpVerifyScreenState extends ConsumerState<OtpVerifyScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text('Enter the code', style: t.titleL.copyWith(color: c.text)),
+                    Text(
+                      'Enter the code',
+                      style: t.titleL.copyWith(color: c.text),
+                    ),
                     const SizedBox(height: 6),
                     Text.rich(
                       TextSpan(
@@ -196,7 +202,9 @@ class _OtpVerifyScreenState extends ConsumerState<OtpVerifyScreen> {
                     const SizedBox(height: Space.s6 + 2),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 11),
+                        horizontal: 12,
+                        vertical: 11,
+                      ),
                       decoration: BoxDecoration(
                         color: c.surface1,
                         border: Border.all(color: c.border),
@@ -209,8 +217,10 @@ class _OtpVerifyScreenState extends ConsumerState<OtpVerifyScreen> {
                           Expanded(
                             child: Text(
                               'The code expires in 5 minutes. You have 5 tries.',
-                              style: t.caption
-                                  .copyWith(color: c.textMuted, height: 1.5),
+                              style: t.caption.copyWith(
+                                color: c.textMuted,
+                                height: 1.5,
+                              ),
                             ),
                           ),
                         ],
@@ -226,7 +236,11 @@ class _OtpVerifyScreenState extends ConsumerState<OtpVerifyScreen> {
                 border: Border(top: BorderSide(color: c.border)),
               ),
               padding: const EdgeInsets.fromLTRB(
-                  Space.gutter, Space.s3, Space.gutter, Space.s3),
+                Space.gutter,
+                Space.s3,
+                Space.gutter,
+                Space.s3,
+              ),
               child: SizedBox(
                 width: double.infinity,
                 child: FilledButton(

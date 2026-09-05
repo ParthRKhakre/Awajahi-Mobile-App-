@@ -50,7 +50,9 @@ class _RecordPaymentScreenState extends ConsumerState<RecordPaymentScreen> {
 
     final online = ref.read(isOnlineProvider);
     final messenger = ScaffoldMessenger.of(context);
-    final err = await ref.read(captureControllerProvider).recordPayment(
+    final err = await ref
+        .read(captureControllerProvider)
+        .recordPayment(
           tripId: _trip!.id,
           // The endpoint takes a plain number in rupees.
           amountRupees: _amount.paise / 100,
@@ -67,11 +69,15 @@ class _RecordPaymentScreenState extends ConsumerState<RecordPaymentScreen> {
     }
 
     HapticFeedback.mediumImpact();
-    messenger.showSnackBar(SnackBar(
-      content: Text(online
-          ? 'Recorded ${_amount.format()}.'
-          : "Saved. It'll send when you have signal."),
-    ));
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          online
+              ? 'Recorded ${_amount.format()}.'
+              : "Saved. It'll send when you have signal.",
+        ),
+      ),
+    );
     context.pop();
   }
 
@@ -85,6 +91,7 @@ class _RecordPaymentScreenState extends ConsumerState<RecordPaymentScreen> {
       backgroundColor: c.bg,
       appBar: AppBar(
         leading: IconButton(
+          tooltip: 'Close',
           icon: const Icon(Icons.close),
           onPressed: () => context.pop(),
         ),
@@ -92,7 +99,11 @@ class _RecordPaymentScreenState extends ConsumerState<RecordPaymentScreen> {
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(
-            Space.gutter, Space.s3, Space.gutter, Space.s8),
+          Space.gutter,
+          Space.s3,
+          Space.gutter,
+          Space.s8,
+        ),
         children: [
           TextField(
             controller: _amountCtrl,
@@ -114,8 +125,10 @@ class _RecordPaymentScreenState extends ConsumerState<RecordPaymentScreen> {
           ),
           Divider(height: Space.s5, color: c.border),
 
-          Text('Against which trip?',
-              style: t.label.copyWith(color: c.textMuted)),
+          Text(
+            'Against which trip?',
+            style: t.label.copyWith(color: c.textMuted),
+          ),
           const SizedBox(height: 9),
           _TripField(
             trip: _trip,
@@ -133,12 +146,16 @@ class _RecordPaymentScreenState extends ConsumerState<RecordPaymentScreen> {
 
           if (outstanding != null && outstanding.paise > 0) ...[
             const SizedBox(height: 7),
-            Row(children: [
-              Icon(Icons.info_outline, size: 13, color: c.textDim),
-              const SizedBox(width: 6),
-              Text('${outstanding.format()} outstanding on this trip',
-                  style: t.caption.copyWith(color: c.textDim).tnum),
-            ]),
+            Row(
+              children: [
+                Icon(Icons.info_outline, size: 13, color: c.textDim),
+                const SizedBox(width: 6),
+                Text(
+                  '${outstanding.format()} outstanding on this trip',
+                  style: t.caption.copyWith(color: c.textDim).tnum,
+                ),
+              ],
+            ),
           ],
 
           const SizedBox(height: Space.s5),
@@ -156,8 +173,9 @@ class _RecordPaymentScreenState extends ConsumerState<RecordPaymentScreen> {
                     height: 36,
                     padding: const EdgeInsets.symmetric(horizontal: 14),
                     decoration: BoxDecoration(
-                      color:
-                          m == _mode ? c.tint(c.primary) : Colors.transparent,
+                      color: m == _mode
+                          ? c.tint(c.primary)
+                          : Colors.transparent,
                       borderRadius: Radii.pillBorder,
                       border: Border.all(
                         color: m == _mode
@@ -185,16 +203,19 @@ class _RecordPaymentScreenState extends ConsumerState<RecordPaymentScreen> {
           ),
 
           const SizedBox(height: Space.s5),
-          Row(children: [
-            Text('Reference', style: t.label.copyWith(color: c.textMuted)),
-            const SizedBox(width: 6),
-            Text('optional', style: t.caption.copyWith(color: c.textDim)),
-          ]),
+          Row(
+            children: [
+              Text('Reference', style: t.label.copyWith(color: c.textMuted)),
+              const SizedBox(width: 6),
+              Text('optional', style: t.caption.copyWith(color: c.textDim)),
+            ],
+          ),
           const SizedBox(height: 9),
           TextField(
             controller: _ref,
             decoration: const InputDecoration(
-                hintText: 'UTR, cheque number, anything'),
+              hintText: 'UTR, cheque number, anything',
+            ),
           ),
         ],
       ),
@@ -205,7 +226,11 @@ class _RecordPaymentScreenState extends ConsumerState<RecordPaymentScreen> {
             border: Border(top: BorderSide(color: c.border)),
           ),
           padding: const EdgeInsets.fromLTRB(
-              Space.gutter, Space.s3, Space.gutter, Space.s3),
+            Space.gutter,
+            Space.s3,
+            Space.gutter,
+            Space.s3,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -225,11 +250,14 @@ class _RecordPaymentScreenState extends ConsumerState<RecordPaymentScreen> {
                           width: 18,
                           height: 18,
                           child: CircularProgressIndicator(
-                              strokeWidth: 2, color: c.onPrimary),
+                            strokeWidth: 2,
+                            color: c.onPrimary,
+                          ),
                         )
-                      : Text('Record payment',
-                          style:
-                              t.bodyStrong.copyWith(color: c.onPrimary)),
+                      : Text(
+                          'Record payment',
+                          style: t.bodyStrong.copyWith(color: c.onPrimary),
+                        ),
                 ),
               ),
             ],
@@ -273,20 +301,23 @@ class _TripField extends ConsumerWidget {
           borderRadius: Radii.controlBorder,
           border: Border.all(color: c.border),
         ),
-        child: Row(children: [
-          Expanded(
-            child: Text(
-              trip == null
-                  ? 'Choose a trip'
-                  : '${trip!.route}  ·  ${trip!.number}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style:
-                  t.body.copyWith(color: trip == null ? c.textDim : c.text),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                trip == null
+                    ? 'Choose a trip'
+                    : '${trip!.route}  ·  ${trip!.number}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: t.body.copyWith(
+                  color: trip == null ? c.textDim : c.text,
+                ),
+              ),
             ),
-          ),
-          Icon(Icons.expand_more, size: 20, color: c.textDim),
-        ]),
+            Icon(Icons.expand_more, size: 20, color: c.textDim),
+          ],
+        ),
       ),
     );
   }
@@ -311,79 +342,97 @@ class _TripSheet extends ConsumerWidget {
         color: c.surface3,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      padding:
-          const EdgeInsets.fromLTRB(Space.gutter, Space.s4, Space.gutter, 0),
-      child: Column(children: [
-        Row(children: [
-          Text('Which trip?', style: t.titleM),
-          const Spacer(),
-          IconButton(
-            icon: Icon(Icons.close, size: 20, color: c.textMuted),
-            onPressed: () => Navigator.of(context).pop(),
+      padding: const EdgeInsets.fromLTRB(
+        Space.gutter,
+        Space.s4,
+        Space.gutter,
+        0,
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Text('Which trip?', style: t.titleM),
+              const Spacer(),
+              IconButton(
+                tooltip: 'Close',
+                icon: Icon(Icons.close, size: 20, color: c.textMuted),
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            ],
           ),
-        ]),
-        const SizedBox(height: Space.s2),
-        Expanded(
-          child: trips.isEmpty
-              ? Center(
-                  child: state.loading
-                      ? const CircularProgressIndicator()
-                      : Text('No trips yet.',
-                          style: t.body.copyWith(color: c.textMuted)),
-                )
-              : ListView.separated(
-                  itemCount: trips.length,
-                  separatorBuilder: (_, _) =>
-                      Divider(height: 1, color: c.border),
-                  itemBuilder: (context, i) {
-                    final trip = trips[i];
-                    return InkWell(
-                      onTap: () => Navigator.of(context).pop(trip),
-                      child: Padding(
-                        padding:
-                            const EdgeInsets.symmetric(vertical: Space.s3 + 2),
-                        child: Row(children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(trip.route,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: t.body.copyWith(color: c.text)),
-                                const SizedBox(height: 2),
-                                Text(
-                                  [
-                                    trip.number,
-                                    if (trip.party != null) trip.party!.name,
-                                  ].join('  ·  '),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style:
-                                      t.caption.copyWith(color: c.textDim),
+          const SizedBox(height: Space.s2),
+          Expanded(
+            child: trips.isEmpty
+                ? Center(
+                    child: state.loading
+                        ? const CircularProgressIndicator()
+                        : Text(
+                            'No trips yet.',
+                            style: t.body.copyWith(color: c.textMuted),
+                          ),
+                  )
+                : ListView.separated(
+                    itemCount: trips.length,
+                    separatorBuilder: (_, _) =>
+                        Divider(height: 1, color: c.border),
+                    itemBuilder: (context, i) {
+                      final trip = trips[i];
+                      return InkWell(
+                        onTap: () => Navigator.of(context).pop(trip),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: Space.s3 + 2,
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      trip.route,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: t.body.copyWith(color: c.text),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      [
+                                        trip.number,
+                                        if (trip.party != null)
+                                          trip.party!.name,
+                                      ].join('  ·  '),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: t.caption.copyWith(
+                                        color: c.textDim,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              ],
-                            ),
+                              ),
+                              const SizedBox(width: Space.s3),
+                              Text(
+                                trip.pnl.balance.format(),
+                                style: t.label
+                                    .copyWith(
+                                      color: trip.hasBalance
+                                          ? c.warning
+                                          : c.textDim,
+                                      fontWeight: FontWeight.w600,
+                                    )
+                                    .tnum,
+                              ),
+                            ],
                           ),
-                          const SizedBox(width: Space.s3),
-                          Text(
-                            trip.pnl.balance.format(),
-                            style: t.label
-                                .copyWith(
-                                  color: trip.hasBalance
-                                      ? c.warning
-                                      : c.textDim,
-                                  fontWeight: FontWeight.w600,
-                                )
-                                .tnum,
-                          ),
-                        ]),
-                      ),
-                    );
-                  },
-                ),
-        ),
-      ]),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
     );
   }
 }
