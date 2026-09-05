@@ -415,25 +415,9 @@ class _CityFieldState extends State<_CityField> {
     super.dispose();
   }
 
-  /// Cities that start with what was typed come before cities that merely
-  /// contain it, so "Nag" offers Nagpur before Sri Ganganagar. Within each
-  /// band the list keeps its own tonnage order.
-  Iterable<String> _suggest(String raw) {
-    final q = raw.trim().toLowerCase();
-    if (q.isEmpty) return const [];
-    final starts = <String>[];
-    final contains = <String>[];
-    for (final city in kIndianCities) {
-      final lower = city.toLowerCase();
-      if (lower == q) continue; // Already typed in full; nothing to offer.
-      if (lower.startsWith(q)) {
-        starts.add(city);
-      } else if (lower.contains(q)) {
-        contains.add(city);
-      }
-    }
-    return [...starts, ...contains].take(8);
-  }
+  /// Ranking and matching both live in [searchCities], so this field and the
+  /// web's RouteSelect stay one implementation apart rather than two.
+  Iterable<IndianCity> _suggest(String raw) => searchCities(raw, limit: 8);
 
   @override
   Widget build(BuildContext context) {
@@ -441,11 +425,15 @@ class _CityFieldState extends State<_CityField> {
     final t = context.text;
 
     return LayoutBuilder(
-      builder: (context, constraints) => RawAutocomplete<String>(
+      builder: (context, constraints) => RawAutocomplete<IndianCity>(
         textEditingController: widget.controller,
         focusNode: _focus,
         optionsBuilder: (value) => _suggest(value.text),
-        onSelected: widget.onChanged,
+        // The label, with the state, because that is the string the web
+        // writes into the same field. Two spellings of one route is two
+        // routes to every report that groups by it.
+        displayStringForOption: (c) => c.label,
+        onSelected: (c) => widget.onChanged(c.label),
         fieldViewBuilder: (context, ctrl, node, onSubmitted) => TextField(
           controller: ctrl,
           focusNode: node,
@@ -489,9 +477,22 @@ class _CityFieldState extends State<_CityField> {
                               color: c.textDim,
                             ),
                             const SizedBox(width: Space.s2 + 2),
+                            // City first and state after, in a quieter ink:
+                            // two lorries a state apart can share a name, and
+                            // the state is what tells them apart.
                             Expanded(
-                              child: Text(
-                                city,
+                              child: Text.rich(
+                                TextSpan(
+                                  children: [
+                                    TextSpan(text: city.city),
+                                    TextSpan(
+                                      text: '  ${city.state}',
+                                      style: t.caption.copyWith(
+                                        color: c.textDim,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: t.body.copyWith(color: c.text),

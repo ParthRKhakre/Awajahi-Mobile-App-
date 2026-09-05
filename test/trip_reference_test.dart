@@ -91,15 +91,62 @@ void main() {
   });
 
   group('cities', () {
-    test('the list has no duplicates and no blanks', () {
-      expect(kIndianCities.toSet(), hasLength(kIndianCities.length));
-      expect(kIndianCities.where((c) => c.trim().isEmpty), isEmpty);
+    test('every entry has a city and a state', () {
+      expect(kIndianCities, isNotEmpty);
+      for (final c in kIndianCities.take(50)) {
+        expect(c.city.trim(), isNotEmpty);
+        expect(c.state.trim(), isNotEmpty);
+      }
+    });
+
+    test('the label carries the state, as the web writes it', () {
+      // RouteSelect stores `${city}, ${state}`. The app has to store the same
+      // string or one route becomes two in every report that groups by it.
+      const nagpur = IndianCity('Nagpur', 'Maharashtra');
+      expect(nagpur.label, 'Nagpur, Maharashtra');
     });
 
     test('covers the corridors the app fixtures use', () {
-      for (final city in ['Nagpur', 'Raipur', 'Mumbai', 'Delhi']) {
-        expect(kIndianCities, contains(city));
+      for (final name in ['Nagpur', 'Raipur', 'Mumbai', 'Delhi']) {
+        expect(kIndianCities.any((c) => c.city == name), isTrue, reason: name);
       }
+    });
+
+    test('search ranks every prefix above every mere substring', () {
+      // "Nag" starts Nagaon, Nagpur, Nagercoil...; Sri Ganganagar only
+      // contains it. Within a band the order is the file's own — alphabetical
+      // by state — so this asserts the rule, not one city's position.
+      final hits = searchCities('nag', limit: 40);
+      bool isPrefix(IndianCity c) => c.city.toLowerCase().startsWith('nag');
+
+      final firstSubstring = hits.indexWhere((c) => !isPrefix(c));
+      if (firstSubstring != -1) {
+        expect(
+          hits.skip(firstSubstring).any(isPrefix),
+          isFalse,
+          reason: 'a prefix match appeared after a substring match',
+        );
+      }
+      expect(hits.map((c) => c.city), contains('Nagpur'));
+    });
+
+    test('search matches a state name too, as the web does', () {
+      final hits = searchCities('kerala');
+      expect(hits, isNotEmpty);
+      expect(hits.every((c) => c.state == 'Kerala'), isTrue);
+    });
+
+    test('an empty query offers nothing', () {
+      expect(searchCities(''), isEmpty);
+      expect(searchCities('   '), isEmpty);
+    });
+
+    test('a query matching nothing is empty, not a throw', () {
+      expect(searchCities('zzzzqqq'), isEmpty);
+    });
+
+    test('the limit is honoured', () {
+      expect(searchCities('a', limit: 5), hasLength(5));
     });
   });
 

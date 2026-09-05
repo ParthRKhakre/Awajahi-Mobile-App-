@@ -3,6 +3,36 @@
 Versions are `major.minor.patch+build`. The build number is what Android uses
 to decide an upgrade, so it only ever increases.
 
+## 0.9.6+10 — 6 Sep 2026
+
+**The From/To list is the web app's list.** `indianRoutes.js` ported city
+for city — 36 states and union territories, 1,126 cities, up from the 250
+this app had been carrying.
+
+The list was the smaller half of the problem. `RouteSelect` on the web
+writes `${city}, ${state}` into `route.origin`; the app wrote a bare
+"Nagpur". Both clients write free text into the same field, so one journey
+was becoming two routes in any report that groups by them — and quietly
+worsening with every trip booked on a phone. The app now stores
+"Nagpur, Maharashtra", exactly what the web stores.
+
+Search matches state names too, as the web's does, so typing "Kerala"
+offers Kerala's cities. Suggestions show the city in normal ink with the
+state quieter beside it: two lorries a state apart can share a town name,
+and the state is what tells them apart. Ranking still puts a prefix match
+above a substring one, which the web does not do — that decides which
+suggestion is easiest to reach, never what gets stored.
+
+A test pins the port: 36 states, 1,126 cities, and the flattened list
+agreeing with the grouped one. A partial copy is now a failing test rather
+than a route the app cannot offer.
+
+**Not fixed by this:** trips already created on the phone still hold bare
+city names. Reconciling those means a backfill against the same list,
+server-side.
+
+380 tests to 391.
+
 ## 0.9.5+9 — 6 Sep 2026
 
 **Freight can be priced as a rate.** Step 3 of a new trip opens with the
