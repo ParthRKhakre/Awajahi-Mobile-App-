@@ -3,6 +3,80 @@
 Versions are `major.minor.patch+build`. The build number is what Android uses
 to decide an upgrade, so it only ever increases.
 
+## 0.9.1+5 — 5 Sep 2026
+
+Seventeen items from a customer feedback list. Two of them were features
+that had never been wired up at all, which is why they were reported as
+bugs rather than as gaps.
+
+**Three dead tap targets.** A trip's Docs tab listed its papers as plain
+rows with no tap handler, so the only way to open a trip's paperwork was to
+leave the trip and find it again in the library. Home's Fleet and Active
+Trips cards were the same. All three navigate now.
+
+**Compliance had no route from Home on a healthy fleet.** The alert card
+vanished entirely when nothing was expired or expiring, which left the
+section reachable only through More. It now shows a neutral card instead of
+nothing — red and amber still mean what they meant. Compliance also gains
+its own tab, gated on `trucks:read` rather than `compliance:read`, because
+`GET /api/trucks` is the endpoint those screens actually call.
+
+**Documents is a folder browser.** Folders per owner, each carrying the
+expiry state of what is inside so a folder with an expired paper says so
+before it is opened. Search goes flat, the way Drive does, and covers file
+name, doc type and owner id — which for a lorry is the plate, so one box
+answers both "by lorry number" and "by file name". Plates match however
+they are spaced. Grid or list, and sorting by urgency, date or name.
+
+**Documents can be previewed and actually shared.** Images render in the
+app with tap-to-zoom; the gate reads the *detected* file type rather than
+the claimed one and refuses when they disagree, because a PDF uploaded as
+`image/jpeg` reaching an image decoder is a grey box with no explanation.
+PDFs keep a placeholder — no PDF engine is bundled.
+
+Sharing previously did not share: it fetched a signed link and put it on
+the clipboard, so nothing ever reached WhatsApp. It is now three actions,
+which is what the server's two signing windows were always for — send the
+file itself, share a 24-hour link, or copy a 10-minute one.
+
+**Freight memo numbers.** `fm_no` was posted by the create form and never
+read back. Trip cards, the detail title and the create confirmation now
+show it, falling back to the trip number. The `FM` prefix appears only when
+the server sent one; labelling a fallback "FM" would be a claim about a
+document that does not exist.
+
+**From/To suggest cities** from a bundled list of freight destinations.
+Suggestions, never a closed set — plenty of freight moves to a mandi or a
+plant gate that will never be on any list.
+
+**Challans sort** by amount, age or plate, with separate defaults per tab.
+"Oldest" reaches into the individual challans rather than the lorry total,
+because the lorry that owes the most is rarely the one with the oldest
+fine.
+
+181 tests at 0.5.2, 298 at 0.9.0, 343 now.
+
+## 0.9.0+4 — 28 Aug 2026 — customer preview
+
+**Crash reporting, after all.** Phase 0 recorded F0-17 as removed because
+Sentry's Android SDK pins a Kotlin language version this project's AGP will
+not compile. Reports go to the app's own backend instead. That is a smaller
+pipeline than a hosted service, but it always builds, the data never leaves
+the customer's infrastructure, and reading it needs no third-party account.
+
+A report is written locally before it is sent, and lives in its own table
+rather than the outbox. Writing first is what gets a fatal crash out at all
+— the report that killed the process is still there when the app next
+opens. The separate table is what stops a crash loop filling the outbox and
+stalling real work. Schema v3, additive, so an in-place upgrade keeps its
+cache and its queue.
+
+**The tenant switcher** (F0-10), the last Phase 0 gap. It appears only for
+someone who belongs to more than one company, and says up front that
+switching clears the cached data for the company being left.
+
+Eight unused dependencies removed, and `dart format` across `lib/`.
+
 ## Phase 7 — Contacts & Fleet
 
 Customers, suppliers, drivers and lorries behind one screen — the last
@@ -192,3 +266,4 @@ mapping across five server envelope shapes.
 
 Known gaps carried forward: no tenant-switcher UI (F0-10) and no crash
 reporting (F0-17, removed — Sentry's Kotlin version conflicts with AGP).
+Both were closed in 0.9.0+4.

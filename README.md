@@ -3,7 +3,7 @@
 Fleet operations for Indian transporters. Flutter, offline-first, against the
 existing Node/Express/MongoDB backend at `api.awajahi.com`.
 
-Current build: **0.5.2** · roughly 60% of the planned feature set.
+Current build: **0.9.1+5** · roughly 85% of the planned feature set.
 
 ## Running it
 
@@ -50,10 +50,21 @@ lib/
     money/       Money — integer paise, the only money type
     net/         ApiClient, cookie jar, multipart, authenticated download
     outbox/      queued writes with idempotency keys, serial drain
+    crash/       reports to our own backend; Sentry will not build here
     theme/       design tokens, dark-first
     time/        IST helpers; never toIso8601String() for a date field
   features/
-    auth/  home/  challan/  compliance/  documents/  fleet/  shell/
+    auth/        login, OTP, forced password change, tenant switcher
+    home/        the command centre
+    trips/       list, detail, the six-rung timeline, create
+    money/       overview, transactions, every report
+    capture/     the + sheet — expenses and payments, all queued
+    challan/     pending fines across the fleet
+    compliance/  six expiry dates per lorry, plus reminders
+    documents/   the library, browsed as folders
+    contacts/    customers, suppliers, drivers, lorries
+    fleet/       one truck payload, decoded three ways
+    shell/       the tab bar and the More tab
 ```
 
 ## Things that will bite you
@@ -83,6 +94,12 @@ Learned the hard way; each is commented at the site.
   every widget below it vanishes.
 - **A `Container` with `alignment:` inside a `Wrap`** expands to the full row,
   because Wrap hands children a bounded maxWidth. Use a min-sized `Row`.
+- **The app version is written twice** — `pubspec.yaml` and the
+  `CrashReporter.appVersion` line in `main.dart`. Bump both, or every crash
+  report from the field points at the wrong build.
+- **`flutter_image_compress` applies the Kotlin Gradle Plugin**, which future
+  Flutter versions will refuse to build. Not broken today. It is what keeps
+  uploads under the server's 5 MB cap, so it cannot simply be dropped.
 
 ## Tests
 
@@ -90,8 +107,12 @@ Learned the hard way; each is commented at the site.
 flutter test
 ```
 
-181 tests. Decode tests pin the wire contract; widget tests pin rendered
+343 tests. Decode tests pin the wire contract; widget tests pin rendered
 geometry for the two layout traps above, which no decode test would catch.
+
+`shell_tabs_test.dart` pins something subtler: the tab bar calls
+`goBranch(i)` with the index into `kTabs`, so that list has to match the
+branch order in `core/router.dart`, and nothing in the type system says so.
 
 ## Backend
 

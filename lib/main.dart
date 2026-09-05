@@ -34,7 +34,10 @@ Future<void> main() async {
   // Crash reporting, installed before anything else can throw. Draining here
   // is what gets a fatal crash out: the report that killed the app last time
   // is still in the table when it next opens.
-  CrashReporter.appVersion = '0.9.0+4';
+  // Kept in step with pubspec.yaml by hand. If these drift, every report
+  // from the field is stamped with the wrong build, which is worse than no
+  // version at all — it sends you looking at the wrong code.
+  CrashReporter.appVersion = '0.9.1+5';
   final crashes = CrashReporter(db, api);
   crashes.install();
   unawaited(crashes.drain());
