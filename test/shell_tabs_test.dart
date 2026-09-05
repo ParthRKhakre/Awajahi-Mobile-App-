@@ -16,7 +16,6 @@ void main() {
         '/',
         '/trips',
         '/money',
-        '/compliance',
         '/more',
       ]);
     });
@@ -39,9 +38,13 @@ void main() {
       }
     });
 
-    test('Compliance is gated on trucks, which is the endpoint it calls', () {
-      final compliance = kTabs.firstWhere((t) => t.path == '/compliance');
-      expect(compliance.resource, Res.trucks);
+    test('the bar stays at four — Compliance and Challans live on Home', () {
+      // A fifth tab crowds every label to roughly 60dp on a 360dp phone.
+      // Both sections are reachable from Home cards that have room to carry
+      // their own state, which a tab does not.
+      expect(kTabs, hasLength(4));
+      expect(kTabs.map((t) => t.path), isNot(contains('/compliance')));
+      expect(kTabs.map((t) => t.path), isNot(contains('/challans')));
     });
 
     test('More is always visible, whatever the role', () {

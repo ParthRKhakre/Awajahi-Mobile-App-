@@ -127,6 +127,33 @@ final routerProvider = Provider<GoRouter>((ref) {
         ],
       ),
 
+      // Pushed over the shell rather than given a tab. The bar stops at four;
+      // Compliance and Challans are reached from cards on Home, which have
+      // room to show their own state before you open them.
+      GoRoute(
+        path: '/compliance',
+        builder: (_, _) => const ComplianceDashboardScreen(),
+        routes: [
+          GoRoute(
+            path: 'expiring',
+            builder: (_, _) => const ExpiringSoonScreen(),
+          ),
+          GoRoute(
+            path: ':truckNo',
+            builder: (_, state) => LorryComplianceScreen(
+              truckNo: state.pathParameters['truckNo']!,
+            ),
+            routes: [
+              GoRoute(
+                path: 'reminders',
+                builder: (_, state) =>
+                    RemindersScreen(truckNo: state.pathParameters['truckNo']!),
+              ),
+            ],
+          ),
+        ],
+      ),
+
       GoRoute(
         path: '/challans',
         builder: (_, _) => const ChallanListScreen(),
@@ -184,37 +211,6 @@ final routerProvider = Provider<GoRouter>((ref) {
                         path: ':key',
                         builder: (_, s) =>
                             ReportScreen(reportKey: s.pathParameters['key']!),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ],
-          ),
-          // Compliance moved inside the shell when it gained a tab. Its
-          // drill-downs stay nested, so a lorry opens *within* the tab and
-          // the bar does not vanish underneath the user.
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/compliance',
-                builder: (_, _) => const ComplianceDashboardScreen(),
-                routes: [
-                  GoRoute(
-                    path: 'expiring',
-                    builder: (_, _) => const ExpiringSoonScreen(),
-                  ),
-                  GoRoute(
-                    path: ':truckNo',
-                    builder: (_, state) => LorryComplianceScreen(
-                      truckNo: state.pathParameters['truckNo']!,
-                    ),
-                    routes: [
-                      GoRoute(
-                        path: 'reminders',
-                        builder: (_, state) => RemindersScreen(
-                          truckNo: state.pathParameters['truckNo']!,
-                        ),
                       ),
                     ],
                   ),

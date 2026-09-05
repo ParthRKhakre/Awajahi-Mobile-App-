@@ -8,7 +8,9 @@ import '../../../core/theme/tokens.dart';
 import '../../../core/time/ist.dart';
 import '../../../ui/widgets/states.dart';
 import '../../auth/auth_controller.dart';
+import '../../auth/session.dart';
 import '../../auth/screens/tenant_switcher.dart';
+import '../../challan/challan_controller.dart';
 import '../../compliance/compliance_controller.dart';
 import '../home_controller.dart';
 import '../models/dashboard.dart';
@@ -127,7 +129,7 @@ class HomeScreen extends ConsumerWidget {
             _ReceivablesCard(r: d.receivables!),
             const SizedBox(height: Space.s3),
           ],
-          const _ComplianceAlert(),
+          const _FleetHealth(),
           _ActivityFeed(items: d.activity ?? const []),
         ],
       ],
@@ -576,49 +578,57 @@ class _Legend extends StatelessWidget {
   }
 }
 
-/// The "is anything about to break" card.
+/// The "is anything about to break" section — Compliance and Challans, the
+/// two things that stop a lorry at a checkpoint.
 ///
-/// Deliberately **not** `summary.documents_expiring_30d`. That field counts
-/// lorries whose RC, insurance or permit expire within 30 days, while
-/// `trucks_expiring_30d` counts lorries whose PUC, tax or national permit do —
-/// the same lorry can be in both, so they cannot be added, and neither counts
-/// a document. The compliance feature already holds exact per-lorry expiry
-/// dates in its own cache, which is how this card can name the lorry and the
-/// paper, and why it still works with no signal.
-class _ComplianceAlert extends ConsumerWidget {
-  const _ComplianceAlert();
+/// Neither has a tab. The bar stops at four, and these two are better served
+/// by a card than by an icon: a tab can only say "Compliance", while a row
+/// can say which lorry, which paper, and how long you have. Both read the
+/// fleet payload the app already caches, so both work with no signal and
+/// cost no extra request.
+///
+/// Compliance deliberately does **not** use `summary.documents_expiring_30d`.
+/// That field counts lorries whose RC, insurance or permit expire within 30
+/// days, while `trucks_expiring_30d` counts lorries whose PUC, tax or
+/// national permit do — the same lorry can be in both, so they cannot be
+/// added, and neither counts a document.
+class _FleetHealth extends ConsumerWidget {
+  const _FleetHealth();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
-    final t = context.text;
-    final fleet = ref.watch(complianceControllerProvider).fleet;
+    final perms = ref.watch(permissionsProvider);
 
+    // Both screens read GET /api/trucks, so trucks:read is the honest gate —
+    // the same one the backend puts on the challan lookup.
+    if (!perms.canRead(Res.trucks)) return const SizedBox.shrink();
+
+    final fleet = ref.watch(complianceControllerProvider).fleet;
+    final challans = ref.watch(challanControllerProvider).summary;
+
+    // ── Compliance ──────────────────────────────────────────────────────
     final expired = fleet?.expiredCount ?? 0;
     final soon = fleet?.soonCount ?? 0;
-    final alarming = expired > 0 || soon > 0;
+    final worst = (expired > 0 || soon > 0) ? fleet!.sorted.firstOrNull : null;
+    final urgent = worst?.mostUrgent;
 
-    // `sorted` is worst-first, so the head of it is the lorry to name.
-    final worstTruck = alarming ? fleet!.sorted.firstOrNull : null;
-    final urgent = worstTruck?.mostUrgent;
-    final bad = expired > 0;
+    final complianceColour = expired > 0
+        ? c.danger
+        : (soon > 0 ? c.warning : c.primary);
 
-    // Neutral when nothing is wrong, rather than absent. The card used to
-    // disappear entirely on a healthy fleet, which left Home with no route to
-    // Compliance at all — the section was reachable only via More. Red and
-    // amber still mean exactly what they meant; a clear fleet simply gets a
-    // quiet doorway instead of a hole.
-    final colour = bad ? c.danger : (soon > 0 ? c.warning : c.primary);
-
-    final headline = alarming
+    final complianceTitle = (expired > 0 || soon > 0)
         ? [
             if (expired > 0) '$expired expired',
             if (soon > 0) '$soon expiring soon',
           ].join(', ')
         : 'Compliance';
 
-    final calmLine = switch (fleet) {
+    final complianceLine = switch (fleet) {
       null => 'Papers and expiry dates for every lorry',
+      _ when urgent?.date != null =>
+        '${urgent!.doc.label} on ${worst!.truckNo} '
+            '${expiryLabel(urgent.date!).toLowerCase()}',
       _ when fleet.validCount > 0 && fleet.unknownCount == 0 =>
         'Every lorry is in order',
       _ when fleet.validCount > 0 =>
@@ -626,22 +636,84 @@ class _ComplianceAlert extends ConsumerWidget {
       _ => 'Nothing on record yet',
     };
 
+    // ── Challans ────────────────────────────────────────────────────────
+    final pending = challans?.pendingCount ?? 0;
+    final challanColour = pending > 0 ? c.danger : c.primary;
+
+    final challanTitle = pending > 0
+        ? '${challans!.totalPending.format()} pending'
+        : 'Challans';
+
+    final challanLine = switch (challans) {
+      null => 'Pending fines across the fleet',
+      // "No challans" would be a lie when the lookup has never run.
+      _ when challans.nothingChecked => 'No lorry has been checked yet',
+      _ when pending > 0 =>
+        '$pending on ${challans.affectedCount} '
+            '${challans.affectedCount == 1 ? 'lorry' : 'lorries'}',
+      _ when challans.needIdentityCount > 0 =>
+        'Nothing outstanding · ${challans.needIdentityCount} cannot be checked',
+      _ => 'Nothing outstanding',
+    };
+
     return Padding(
       padding: const EdgeInsets.only(bottom: Space.s3),
-      child: InkWell(
-        // `go`, not `push`: Compliance is a tab now, so pushing it over Home
-        // would leave the bar highlighting Home while Compliance is on screen.
-        onTap: () => context.go('/compliance'),
-        borderRadius: Radii.cardBorder,
-        child: Container(
-          padding: const EdgeInsets.all(Space.s3 + 1),
-          decoration: BoxDecoration(
-            color: c.card,
-            borderRadius: Radii.cardBorder,
-            border: Border.all(
-              color: alarming ? colour.withValues(alpha: 0.26) : c.border,
+      child: Container(
+        decoration: BoxDecoration(
+          color: c.card,
+          borderRadius: Radii.cardBorder,
+          border: Border.all(color: c.border),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: Space.s3 + 2),
+        child: Column(
+          children: [
+            _HealthRow(
+              icon: Icons.shield_outlined,
+              colour: complianceColour,
+              title: complianceTitle,
+              subtitle: complianceLine,
+              onTap: () => context.push('/compliance'),
             ),
-          ),
+            Divider(height: 1, color: c.border),
+            _HealthRow(
+              icon: Icons.receipt_long_outlined,
+              colour: challanColour,
+              title: challanTitle,
+              subtitle: challanLine,
+              onTap: () => context.push('/challans'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HealthRow extends StatelessWidget {
+  const _HealthRow({
+    required this.icon,
+    required this.colour,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final Color colour;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = context.text;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: Space.s3),
           child: Row(
             children: [
               Container(
@@ -651,30 +723,26 @@ class _ComplianceAlert extends ConsumerWidget {
                   color: c.tint(colour),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(Icons.shield_outlined, size: 20, color: colour),
+                child: Icon(icon, size: 19, color: colour),
               ),
               const SizedBox(width: Space.s3),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(headline, style: t.bodyStrong.copyWith(color: c.text)),
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: t.bodyStrong.copyWith(color: c.text).tnum,
+                    ),
                     const SizedBox(height: 2),
-                    if (urgent?.date != null)
-                      Text(
-                        '${urgent!.doc.label} on ${worstTruck!.truckNo} '
-                        '${expiryLabel(urgent.date!).toLowerCase()}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: t.caption.copyWith(color: c.textMuted),
-                      )
-                    else
-                      Text(
-                        calmLine,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: t.caption.copyWith(color: c.textMuted),
-                      ),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: t.caption.copyWith(color: c.textMuted),
+                    ),
                   ],
                 ),
               ),

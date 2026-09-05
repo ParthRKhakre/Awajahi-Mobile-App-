@@ -224,9 +224,6 @@ class _LiveModules extends ConsumerWidget {
               title: 'Compliance',
               subtitle: 'What expires when, per lorry',
               path: '/compliance',
-              // It has its own tab now, so this row switches branch rather
-              // than stacking a second copy on top of More.
-              tab: true,
             ),
             Divider(height: 1, color: c.border),
             _ModuleRow(
@@ -258,7 +255,6 @@ class _ModuleRow extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.path,
-    this.tab = false,
   });
 
   final IconData icon;
@@ -267,11 +263,6 @@ class _ModuleRow extends StatelessWidget {
   final String subtitle;
   final String path;
 
-  /// True when [path] is one of the shell's branches. Those are switched to,
-  /// not pushed — pushing a branch route leaves the bar highlighting the tab
-  /// you came from.
-  final bool tab;
-
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -279,7 +270,7 @@ class _ModuleRow extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: () => tab ? context.go(path) : context.push(path),
+        onTap: () => context.push(path),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: Space.s3),
           child: Row(

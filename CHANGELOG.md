@@ -3,6 +3,31 @@
 Versions are `major.minor.patch+build`. The build number is what Android uses
 to decide an upgrade, so it only ever increases.
 
+## 0.9.2+6 — 6 Sep 2026
+
+**The navigation bar stays at four.** 0.9.1 gave Compliance a fifth tab,
+which crowded every label to roughly 60dp on a 360dp phone and pushed the
+longest one into an ellipsis at large font scales. Compliance and Challans
+are now cards on Home instead, and they are better there than a tab could
+ever be: a tab can only say "Compliance", while a card has room to say
+which lorry, which paper, and how long you have.
+
+Both read the fleet payload the app already caches, so neither costs a
+request and both work with no signal. Both are gated on `trucks:read`, the
+permission the backend actually enforces on the challan lookup.
+
+The challan card says "No lorry has been checked yet" rather than "nothing
+outstanding" when the provider lookup has never run, and names the lorries
+that cannot be checked at all when some are missing a chassis number —
+"no challans" is not a claim to make on a lookup nobody has performed.
+
+Reverting the tab also undid the three things that only made sense while
+Compliance lived inside the shell: its drill-downs left the branch,
+navigation went back to `push`, and the four compliance screens dropped the
+extra bottom padding that existed to clear the docked FAB. Outside the
+shell there is no FAB, and that padding was 64dp of dead space under every
+list.
+
 ## 0.9.1+5 — 5 Sep 2026
 
 Seventeen items from a customer feedback list. Two of them were features

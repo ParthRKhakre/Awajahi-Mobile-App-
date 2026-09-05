@@ -36,6 +36,10 @@ class TabSpec {
 /// into this list, so it must match the order of the `StatefulShellBranch`es
 /// in `core/router.dart` exactly. Adding a tab means adding a branch in the
 /// same position. `test/shell_tabs_test.dart` pins it.
+///
+/// Four is the ceiling. Compliance and Challans reach the same depth from
+/// cards on Home, which have room to carry their own state — a fifth tab
+/// would be a label with nothing but an icon's worth of meaning.
 const kTabs = <TabSpec>[
   TabSpec(
     path: '/',
@@ -57,17 +61,6 @@ const kTabs = <TabSpec>[
     activeIcon: Icons.account_balance_wallet_rounded,
     label: 'Money',
     resource: Res.expenses,
-  ),
-  // Gated on trucks:read, not compliance:read — the screens read the six
-  // expiry dates out of `GET /api/trucks`, which is the permission the
-  // backend actually checks. Gating on a resource the screen never calls
-  // would hide the tab from a role that can use it perfectly well.
-  TabSpec(
-    path: '/compliance',
-    icon: Icons.verified_user_outlined,
-    activeIcon: Icons.verified_user_rounded,
-    label: 'Compliance',
-    resource: Res.trucks,
   ),
   TabSpec(
     path: '/more',
@@ -95,9 +88,8 @@ class AppShell extends ConsumerWidget {
       }
     }
 
-    // Split around the FAB. Four tabs give 2 | FAB | 2, five give 3 | FAB | 2.
-    // The count is permission-dependent, so this is computed rather than
-    // fixed — a role without trucks:read sees the four-tab bar.
+    // Split around the FAB. With four tabs this is 2 | FAB | 2. Computed
+    // rather than fixed, because the count is permission-dependent.
     final split = (visible.length / 2).ceil();
 
     return Scaffold(
@@ -175,8 +167,7 @@ class _Tab extends StatelessWidget {
                 color: colour,
               ),
               const SizedBox(height: 3),
-              // Five tabs leave roughly 60dp each on a 360dp phone, and the
-              // text scaler is allowed up to 1.35 — so the longest label has
+              // The text scaler is allowed up to 1.35, so a label still has
               // to degrade rather than overflow into a stripe.
               Text(
                 spec.label,

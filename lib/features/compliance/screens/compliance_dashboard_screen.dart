@@ -82,7 +82,7 @@ class ComplianceDashboardScreen extends ConsumerWidget {
           Space.gutter,
           0,
           Space.gutter,
-          Space.s8 * 2,
+          Space.s8,
         ),
         children: const [
           SkeletonBox(width: double.infinity, height: 70, radius: 12),
@@ -114,7 +114,7 @@ class ComplianceDashboardScreen extends ConsumerWidget {
         Space.gutter,
         0,
         Space.gutter,
-        Space.s8 * 2,
+        Space.s8,
       ),
       children: [
         if (state.offline && state.fetchedAt != null) ...[

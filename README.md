@@ -3,7 +3,7 @@
 Fleet operations for Indian transporters. Flutter, offline-first, against the
 existing Node/Express/MongoDB backend at `api.awajahi.com`.
 
-Current build: **0.9.1+5** · roughly 85% of the planned feature set.
+Current build: **0.9.2+6** · roughly 85% of the planned feature set.
 
 ## Running it
 

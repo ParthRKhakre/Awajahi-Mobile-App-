@@ -128,7 +128,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
           Space.gutter,
           0,
           Space.gutter,
-          Space.s8 * 2,
+          Space.s8,
         ),
         children: [
           Padding(

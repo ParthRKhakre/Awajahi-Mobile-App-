@@ -56,7 +56,7 @@ class LorryComplianceScreen extends ConsumerWidget {
                 Space.gutter,
                 0,
                 Space.gutter,
-                Space.s8 * 2,
+                Space.s8,
               ),
               children: [
                 if (truck.blacklisted) ...[
