@@ -223,6 +223,20 @@ class Trip {
   /// label beside it has to say which one the reader is looking at.
   bool get hasFmNo => fmNo?.trim().isNotEmpty ?? false;
 
+  /// Plenty of tenants number their memos `FM/2026/0042` or `FM-001`, so a
+  /// blanket prefix produced "FM FM/2026/0042" on the card — which reads as a
+  /// rendering fault, not as a number.
+  static final _alreadyPrefixed = RegExp(r'^fm(?![a-z])', caseSensitive: false);
+
+  /// What a card, a title or a receipt actually prints.
+  ///
+  /// One place, so the list, the detail header and anything added later can
+  /// never disagree about how a trip is named.
+  String get referenceLabel {
+    if (!hasFmNo) return reference;
+    return _alreadyPrefixed.hasMatch(reference) ? reference : 'FM $reference';
+  }
+
   /// Oldest first. Empty against a server that predates the field.
   final List<TripMilestone> milestones;
 

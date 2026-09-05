@@ -135,6 +135,24 @@ class DocumentRepository {
       );
 }
 
+/// The local copy of [doc], if one is already on the device.
+///
+/// Null means "not downloaded", never "does not exist" — the app caches the
+/// document *index*, not the files. Grid thumbnails use this so a library
+/// gets more visual the more of it you have actually opened, without a
+/// screenful of tiles quietly costing a screenful of downloads. On a lorry
+/// that is somebody's data plan.
+Future<File?> cachedDocumentFile(DocumentFile doc) async {
+  try {
+    final dir = await getTemporaryDirectory();
+    final f = File('${dir.path}/documents/${doc.id}${doc.fileExtension}');
+    if (await f.exists() && await f.length() > 0) return f;
+  } catch (_) {
+    // A cache we cannot read is simply a cache miss.
+  }
+  return null;
+}
+
 final documentRepositoryProvider = Provider<DocumentRepository>((ref) {
   return DocumentRepository(
     ref.watch(apiClientProvider),

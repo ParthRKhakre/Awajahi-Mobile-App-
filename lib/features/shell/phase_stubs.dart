@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../core/outbox/outbox.dart';
 import '../../core/providers.dart';
@@ -125,8 +124,6 @@ class PhaseStub extends ConsumerWidget {
           ),
           if (showDiagnostics) ...[
             const SizedBox(height: Space.s3),
-            const _LiveModules(),
-            const SizedBox(height: Space.s3),
             const _PermissionsCard(),
             const SizedBox(height: Space.s3),
             const _AccountActions(),
@@ -185,122 +182,6 @@ class _QueueCard extends ConsumerWidget {
               orElse: () => const SizedBox.shrink(),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/// What is actually built. Grows as phases land; replaced by the real More
-/// grid in Phase 2.
-class _LiveModules extends ConsumerWidget {
-  const _LiveModules();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.colors;
-    final perms = ref.watch(permissionsProvider);
-
-    // Challans are read off Truck.data, so the gate is trucks:read — the same
-    // one the backend puts on GET /api/compliance/challan/:truckNo.
-    if (!perms.canRead(Res.trucks)) return const SizedBox.shrink();
-
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: Space.s4),
-        child: Column(
-          children: [
-            _ModuleRow(
-              icon: Icons.receipt_long_outlined,
-              colour: c.danger,
-              title: 'Challans',
-              subtitle: 'Pending fines across the fleet',
-              path: '/challans',
-            ),
-            Divider(height: 1, color: c.border),
-            _ModuleRow(
-              icon: Icons.verified_user_outlined,
-              colour: c.warning,
-              title: 'Compliance',
-              subtitle: 'What expires when, per lorry',
-              path: '/compliance',
-            ),
-            Divider(height: 1, color: c.border),
-            _ModuleRow(
-              icon: Icons.folder_outlined,
-              colour: c.info,
-              title: 'Documents',
-              subtitle: 'Every paper, filed by what it belongs to',
-              path: '/documents',
-            ),
-            Divider(height: 1, color: c.border),
-            _ModuleRow(
-              icon: Icons.people_outline,
-              colour: c.secondary,
-              title: 'Contacts & fleet',
-              subtitle: 'Customers, suppliers, drivers and lorries',
-              path: '/contacts',
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ModuleRow extends StatelessWidget {
-  const _ModuleRow({
-    required this.icon,
-    required this.colour,
-    required this.title,
-    required this.subtitle,
-    required this.path,
-  });
-
-  final IconData icon;
-  final Color colour;
-  final String title;
-  final String subtitle;
-  final String path;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final t = context.text;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () => context.push(path),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: Space.s3),
-          child: Row(
-            children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: c.tint(colour),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(icon, size: 18, color: colour),
-              ),
-              const SizedBox(width: Space.s3),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: t.bodyStrong.copyWith(color: c.text)),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      style: t.caption.copyWith(color: c.textMuted),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(Icons.chevron_right, size: 18, color: c.textDim),
-            ],
-          ),
         ),
       ),
     );

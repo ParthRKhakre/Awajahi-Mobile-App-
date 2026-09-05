@@ -9,6 +9,7 @@ import '../../../core/theme/tokens.dart';
 import '../../../ui/widgets/states.dart';
 import '../../auth/auth_controller.dart';
 import '../document_controller.dart';
+import '../document_actions.dart';
 import '../models/document.dart';
 import '../widgets/document_bits.dart';
 
@@ -177,10 +178,13 @@ class DocumentListScreen extends ConsumerWidget {
         // file, not for the folder it happens to live in. Browsing shows
         // folders, because a fleet's papers are looked for as "that lorry's
         // insurance" and never as "all insurances".
-        else if (state.query.trim().isNotEmpty)
-          _Files(docs: lib.documents, grid: state.view == DocView.grid)
-        else
+        else if (state.query.trim().isNotEmpty) ...[
+          _SectionHeader(label: 'Results', count: lib.documents.length),
+          _Files(docs: lib.documents, grid: state.view == DocView.grid),
+        ] else ...[
+          _SectionHeader(label: 'Folders', count: lib.groups.length),
           _Folders(groups: lib.groups, grid: state.view == DocView.grid),
+        ],
       ],
     );
   }
@@ -235,14 +239,14 @@ class _Folders extends StatelessWidget {
   }
 }
 
-class _Files extends StatelessWidget {
+class _Files extends ConsumerWidget {
   const _Files({required this.docs, required this.grid});
 
   final List<DocumentFile> docs;
   final bool grid;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
 
     void open(DocumentFile d) =>
@@ -260,8 +264,12 @@ class _Files extends StatelessWidget {
           childAspectRatio: 1.45,
         ),
         itemCount: docs.length,
-        itemBuilder: (context, i) =>
-            FileTile(doc: docs[i], grid: true, onTap: () => open(docs[i])),
+        itemBuilder: (context, i) => FileTile(
+          doc: docs[i],
+          grid: true,
+          onTap: () => open(docs[i]),
+          onMenu: () => showDocumentMenu(context, ref, docs[i]),
+        ),
       );
     }
 
@@ -275,6 +283,7 @@ class _Files extends StatelessWidget {
             grid: false,
             showOwner: true,
             onTap: () => open(docs[i]),
+            onMenu: () => showDocumentMenu(context, ref, docs[i]),
           ),
         ],
       ],
@@ -533,6 +542,31 @@ class _QueuedUploads extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
               ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Drive's section labels. They earn their place by counting: "Folders 12"
+/// answers how much is below before you scroll it.
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader({required this.label, required this.count});
+
+  final String label;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = context.text;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(2, Space.s4, 2, 0),
+      child: Row(
+        children: [
+          Text(label, style: t.eyebrow.copyWith(color: c.textDim)),
+          const SizedBox(width: Space.s2),
+          Text('$count', style: t.caption.copyWith(color: c.textDim).tnum),
         ],
       ),
     );

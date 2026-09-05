@@ -1,11 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:open_filex/open_filex.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/tokens.dart';
@@ -14,6 +11,7 @@ import '../../../ui/widgets/states.dart';
 import '../../auth/auth_controller.dart';
 import '../../auth/session.dart';
 import '../document_controller.dart';
+import '../document_actions.dart';
 import '../models/document.dart';
 
 /// Board 37 — F2-16, F2-17, F2-18, F2-19.
@@ -33,6 +31,24 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
   bool _deleting = false;
 
   String get id => widget.id;
+
+  /// Wraps the shared action with the two things only this screen can do:
+  /// hold the spinner while it runs, and leave once the document is gone.
+  Future<void> _delete(
+    BuildContext context,
+    WidgetRef ref,
+    DocumentFile doc,
+  ) async {
+    final router = GoRouter.of(context);
+    final gone = await deleteDocument(
+      context,
+      ref,
+      doc,
+      onStart: () => setState(() => _deleting = true),
+      onFailed: () => setState(() => _deleting = false),
+    );
+    if (gone) router.pop();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -168,32 +184,32 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
             padding: const EdgeInsets.symmetric(horizontal: Space.s3 + 2),
             child: Column(
               children: [
-                _Action(
+                DocumentActionRow(
                   icon: Icons.open_in_new,
                   label: 'Open',
-                  onTap: () => _open(context, ref, doc),
+                  onTap: () => openDocument(context, ref, doc),
                 ),
                 // Gated, not disabled. A role without the permission does not
                 // see a greyed row — it sees no row.
                 if (perms.can(Res.documents, Act.update)) ...[
                   Divider(height: 1, color: c.border),
-                  _Action(
+                  DocumentActionRow(
                     icon: Icons.drive_file_rename_outline,
                     label: 'Rename',
-                    onTap: () => _rename(context, ref, doc),
+                    onTap: () => renameDocument(context, ref, doc),
                   ),
                 ],
                 if (perms.can(Res.documents, Act.share)) ...[
                   Divider(height: 1, color: c.border),
-                  _Action(
+                  DocumentActionRow(
                     icon: Icons.ios_share,
                     label: 'Share',
-                    onTap: () => _shareSheet(context, ref, doc),
+                    onTap: () => shareDocument(context, ref, doc),
                   ),
                 ],
                 if (perms.can(Res.documents, Act.delete)) ...[
                   Divider(height: 1, color: c.border),
-                  _Action(
+                  DocumentActionRow(
                     icon: Icons.delete_outline,
                     label: 'Delete',
                     danger: true,
@@ -260,332 +276,6 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
   ///
   /// It cannot be a `launchUrl` to the endpoint: the session is an httpOnly
   /// cookie in this app's jar, so the system browser would get a 401.
-  Future<void> _open(
-    BuildContext context,
-    WidgetRef ref,
-    DocumentFile doc,
-  ) async {
-    final messenger = ScaffoldMessenger.of(context);
-    messenger.showSnackBar(const SnackBar(content: Text('Fetching the file…')));
-
-    final result = await ref
-        .read(documentControllerProvider.notifier)
-        .open(doc);
-    if (!context.mounted) return;
-    messenger.hideCurrentSnackBar();
-
-    if (result.error != null) {
-      messenger.showSnackBar(SnackBar(content: Text(result.error!.message)));
-      return;
-    }
-
-    final opened = await OpenFilex.open(result.path!);
-    if (!context.mounted) return;
-    if (opened.type != ResultType.done) {
-      // Almost always "no app installed that handles this type" — say which
-      // type, so the fix is obvious.
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            opened.type == ResultType.noAppToOpen
-                ? 'No app on this phone can open a ${doc.isPdf ? 'PDF' : 'file of this type'}.'
-                : "Couldn't open the file.",
-          ),
-        ),
-      );
-    }
-  }
-
-  Future<void> _rename(
-    BuildContext context,
-    WidgetRef ref,
-    DocumentFile doc,
-  ) async {
-    final controller = TextEditingController(text: doc.name);
-    final messenger = ScaffoldMessenger.of(context);
-
-    final name = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: ctx.colors.surface3,
-        title: const Text('Rename'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: const InputDecoration(labelText: 'Name'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(controller.text.trim()),
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-    );
-
-    if (name == null || name.isEmpty || name == doc.name) return;
-    final err = await ref
-        .read(documentControllerProvider.notifier)
-        .rename(doc.id, name);
-    if (!context.mounted) return;
-    messenger.showSnackBar(
-      SnackBar(content: Text(err == null ? 'Renamed.' : err.message)),
-    );
-  }
-
-  /// F2-19 — the three ways a paper actually leaves this app.
-  ///
-  /// Sharing used to be one action that silently put a link on the clipboard,
-  /// which is neither of the two things people asked for: sending the document
-  /// itself into WhatsApp, and getting a link they can see going somewhere.
-  ///
-  /// The server's two signing windows map cleanly onto the split — `link` is
-  /// valid for 24 hours and is what travels to someone else, `copy` for 10
-  /// minutes and is what gets pasted straight away.
-  Future<void> _shareSheet(
-    BuildContext context,
-    WidgetRef ref,
-    DocumentFile doc,
-  ) async {
-    final c = context.colors;
-
-    final choice = await showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: c.surface3,
-      shape: const RoundedRectangleBorder(borderRadius: Radii.sheetBorder),
-      builder: (ctx) => SafeArea(
-        top: false,
-        child: Padding(
-          // _Action carries no horizontal padding of its own — the card it
-          // normally sits in supplies it — so the sheet has to.
-          padding: const EdgeInsets.fromLTRB(
-            Space.gutter,
-            0,
-            Space.gutter,
-            Space.s3,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(bottom: Space.s2),
-                child: Text(
-                  doc.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: ctx.text.titleM.copyWith(color: ctx.colors.text),
-                ),
-              ),
-              _Action(
-                icon: Icons.attach_file,
-                label: 'Send a copy',
-                onTap: () => Navigator.of(ctx).pop('file'),
-              ),
-              Divider(height: 1, color: ctx.colors.border),
-              _Action(
-                icon: Icons.link,
-                label: 'Share a link',
-                onTap: () => Navigator.of(ctx).pop('link'),
-              ),
-              Divider(height: 1, color: ctx.colors.border),
-              _Action(
-                icon: Icons.content_copy_outlined,
-                label: 'Copy link',
-                onTap: () => Navigator.of(ctx).pop('copy'),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-
-    if (choice == null || !context.mounted) return;
-    switch (choice) {
-      case 'file':
-        await _shareFile(context, ref, doc);
-      case 'link':
-        await _shareLink(context, ref, doc);
-      case 'copy':
-        await _copyLink(context, ref, doc);
-    }
-  }
-
-  /// The document itself, not a link to it. The bytes come down through the
-  /// authenticated client — the endpoint is cookie-gated, so there is no URL
-  /// another app could fetch on its own.
-  Future<void> _shareFile(
-    BuildContext context,
-    WidgetRef ref,
-    DocumentFile doc,
-  ) async {
-    final messenger = ScaffoldMessenger.of(context);
-    messenger.showSnackBar(
-      const SnackBar(content: Text('Getting the file ready…')),
-    );
-
-    final result = await ref
-        .read(documentControllerProvider.notifier)
-        .open(doc);
-    if (!context.mounted) return;
-    messenger.hideCurrentSnackBar();
-
-    if (result.error != null) {
-      messenger.showSnackBar(SnackBar(content: Text(result.error!.message)));
-      return;
-    }
-
-    // The cached file is named by document id, which is what the receiving app
-    // would show. Override it with the name the user gave the document.
-    final ext = doc.fileExtension;
-    final base = doc.name.trim().isEmpty ? 'document' : doc.name.trim();
-    final filename = base.toLowerCase().endsWith(ext.toLowerCase())
-        ? base
-        : '$base$ext';
-
-    // A share sheet that cannot open is a snackbar, not a crash report. The
-    // reporter treats anything it catches as a defect worth sending, and a
-    // phone with nothing to share to is not one.
-    try {
-      await SharePlus.instance.share(
-        ShareParams(
-          files: [XFile(result.path!, mimeType: doc.mimeType)],
-          fileNameOverrides: [filename],
-          subject: doc.name,
-        ),
-      );
-    } catch (_) {
-      if (!context.mounted) return;
-      messenger.showSnackBar(
-        const SnackBar(content: Text("Couldn't open the share sheet.")),
-      );
-    }
-  }
-
-  /// A signed link, handed to the share sheet rather than the clipboard, so
-  /// the user can see where it is going.
-  Future<void> _shareLink(
-    BuildContext context,
-    WidgetRef ref,
-    DocumentFile doc,
-  ) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final result = await ref
-        .read(documentControllerProvider.notifier)
-        .share(doc.id, mode: 'link');
-    if (!context.mounted) return;
-
-    final url = result.url;
-    if (url == null) {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            result.error?.message ?? 'The server did not return a link.',
-          ),
-        ),
-      );
-      return;
-    }
-
-    try {
-      await SharePlus.instance.share(
-        ShareParams(
-          // The name travels with the link. A bare signed URL in a WhatsApp
-          // thread tells the person receiving it nothing about what it opens.
-          text: '${doc.name} — $url',
-          subject: doc.name,
-        ),
-      );
-    } catch (_) {
-      if (!context.mounted) return;
-      messenger.showSnackBar(
-        const SnackBar(content: Text("Couldn't open the share sheet.")),
-      );
-    }
-  }
-
-  Future<void> _copyLink(
-    BuildContext context,
-    WidgetRef ref,
-    DocumentFile doc,
-  ) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final result = await ref
-        .read(documentControllerProvider.notifier)
-        .share(doc.id, mode: 'copy');
-    if (!context.mounted) return;
-
-    final url = result.url;
-    if (url == null) {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            result.error?.message ?? 'The server did not return a link.',
-          ),
-        ),
-      );
-      return;
-    }
-
-    await Clipboard.setData(ClipboardData(text: url));
-    if (!context.mounted) return;
-    // Says how long it lasts. A link that has quietly expired looks like the
-    // app broke rather than like the link doing its job.
-    messenger.showSnackBar(
-      const SnackBar(content: Text('Link copied. It works for 10 minutes.')),
-    );
-  }
-
-  Future<void> _delete(
-    BuildContext context,
-    WidgetRef ref,
-    DocumentFile doc,
-  ) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final router = GoRouter.of(context);
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: ctx.colors.surface3,
-        title: const Text('Delete this document?'),
-        content: Text(
-          '${doc.name} will be removed from the app. Your team will no longer '
-          'see it.',
-          style: ctx.text.body.copyWith(color: ctx.colors.textMuted),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Keep'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: ctx.colors.danger),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed != true) return;
-    setState(() => _deleting = true);
-    final err = await ref
-        .read(documentControllerProvider.notifier)
-        .remove(doc.id);
-    if (!context.mounted) return;
-    if (err != null) {
-      setState(() => _deleting = false);
-      messenger.showSnackBar(SnackBar(content: Text(err.message)));
-      return;
-    }
-    messenger.showSnackBar(const SnackBar(content: Text('Deleted.')));
-    router.pop();
-  }
 }
 
 /// F2-16 — the document, drawn rather than described.
@@ -914,54 +604,6 @@ class _Note extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _Action extends StatelessWidget {
-  const _Action({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.danger = false,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final bool danger;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final t = context.text;
-    final colour = danger ? c.danger : c.textMuted;
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: Space.s3),
-        child: Row(
-          children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: c.tint(colour),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(icon, size: 18, color: colour),
-            ),
-            const SizedBox(width: Space.s3),
-            Expanded(
-              child: Text(
-                label,
-                style: t.bodyStrong.copyWith(color: danger ? c.danger : c.text),
-              ),
-            ),
-            Icon(Icons.chevron_right, size: 18, color: c.textDim),
-          ],
-        ),
       ),
     );
   }

@@ -16,6 +16,31 @@ Trip _trip({Object? fmNo, Object? tripNumber = 'TRIP-1', String id = 'id-1'}) =>
 
 void main() {
   group('reference', () {
+    test('an FM number that already says FM is not prefixed again', () {
+      // Tenants commonly number memos FM/2026/0042 or FM-001. Prefixing
+      // blindly printed "FM FM/2026/0042", which reads as a broken card.
+      for (final n in ['FM/2026/0042', 'FM-001', 'FM 001', 'fm/9', 'FM123']) {
+        expect(_trip(fmNo: n).referenceLabel, n, reason: n);
+      }
+    });
+
+    test('a bare number gains the prefix', () {
+      expect(_trip(fmNo: '0042').referenceLabel, 'FM 0042');
+      expect(_trip(fmNo: '2026/0042').referenceLabel, 'FM 2026/0042');
+    });
+
+    test('a word merely starting with the letters fm still gets it', () {
+      // "FMX" is not an FM prefix, it is the start of a word.
+      expect(_trip(fmNo: 'FMX-9').referenceLabel, 'FM FMX-9');
+    });
+
+    test('a fallback is never labelled FM', () {
+      // The trip number is not a freight memo, and saying so would be a claim
+      // about a document that does not exist.
+      expect(_trip().referenceLabel, 'TRIP-1');
+      expect(_trip(tripNumber: null).referenceLabel, 'id-1');
+    });
+
     test('the FM number wins when the server sends one', () {
       final t = _trip(fmNo: 'FM/2026/0042');
       expect(t.fmNo, 'FM/2026/0042');

@@ -227,7 +227,8 @@ final routerProvider = Provider<GoRouter>((ref) {
                   phase: 'Everything so far',
                   delivers:
                       'Profile, company and team settings are still to come. '
-                      'Everything you have today is below.',
+                      'Challans, Compliance, Documents and Contacts now live '
+                      'on the Home screen.',
                   showDiagnostics: true,
                 ),
               ),

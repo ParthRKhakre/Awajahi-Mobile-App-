@@ -95,7 +95,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
         // Matches the card that was tapped to get here. Landing on a
         // different number than the one just tapped reads as the wrong trip.
         title: Text(
-          trip.hasFmNo ? 'FM ${trip.reference}' : trip.reference,
+          trip.referenceLabel,
           style: context.text.titleM.copyWith(fontSize: 15).tnum,
         ),
       ),
@@ -196,33 +196,13 @@ class _Header extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Flexible(
-                    child: Text(
-                      trip.origin,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: t.titleM,
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 7),
-                    child: Icon(
-                      Icons.arrow_forward,
-                      size: 15,
-                      color: c.textDim,
-                    ),
-                  ),
-                  Flexible(
-                    child: Text(
-                      trip.destination,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: t.titleM,
-                    ),
-                  ),
-                ],
+              // Same one-span treatment as the card, so a route reads the
+              // same way in the list and on the screen it opens.
+              RouteLine(
+                origin: trip.origin,
+                destination: trip.destination,
+                style: t.titleM,
+                iconSize: 15,
               ),
               const SizedBox(height: 5),
               Row(

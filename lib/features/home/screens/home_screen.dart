@@ -12,6 +12,7 @@ import '../../auth/session.dart';
 import '../../auth/screens/tenant_switcher.dart';
 import '../../challan/challan_controller.dart';
 import '../../compliance/compliance_controller.dart';
+import '../../documents/document_controller.dart';
 import '../home_controller.dart';
 import '../models/dashboard.dart';
 import '../widgets/home_bits.dart';
@@ -121,6 +122,10 @@ class HomeScreen extends ConsumerWidget {
             _KpiRow(summary: summary),
             const SizedBox(height: Space.s3),
           ],
+          // High on the page, under the headline numbers. These four had no
+          // route of their own before — they were reachable only by opening
+          // More and reading a list.
+          const _QuickActions(),
           if (d.money != null) ...[
             _MoneyCard(money: d.money!, growthPct: summary?.momGrowthPct),
             const SizedBox(height: Space.s3),
@@ -129,7 +134,7 @@ class HomeScreen extends ConsumerWidget {
             _ReceivablesCard(r: d.receivables!),
             const SizedBox(height: Space.s3),
           ],
-          const _FleetHealth(),
+          const _UrgentAlert(),
           _ActivityFeed(items: d.activity ?? const []),
         ],
       ],
@@ -578,115 +583,253 @@ class _Legend extends StatelessWidget {
   }
 }
 
-/// The "is anything about to break" section — Compliance and Challans, the
-/// two things that stop a lorry at a checkpoint.
+/// The four sections that have no tab of their own, as a row of targets.
 ///
-/// Neither has a tab. The bar stops at four, and these two are better served
-/// by a card than by an icon: a tab can only say "Compliance", while a row
-/// can say which lorry, which paper, and how long you have. Both read the
-/// fleet payload the app already caches, so both work with no signal and
-/// cost no extra request.
+/// They used to be a list inside More, which meant two taps and a screen of
+/// reading to reach a lorry's papers. A grid puts them one tap from the
+/// screen the app opens on.
 ///
-/// Compliance deliberately does **not** use `summary.documents_expiring_30d`.
-/// That field counts lorries whose RC, insurance or permit expire within 30
-/// days, while `trucks_expiring_30d` counts lorries whose PUC, tax or
-/// national permit do — the same lorry can be in both, so they cannot be
-/// added, and neither counts a document.
-class _FleetHealth extends ConsumerWidget {
-  const _FleetHealth();
+/// Each tile carries a count when there is something to answer for, so the
+/// row doubles as the "is anything about to break" glance rather than being
+/// four inert shortcuts. Counts come from caches the app already holds — the
+/// fleet payload and the document library — so the row costs no request and
+/// fills in offline.
+class _QuickActions extends ConsumerWidget {
+  const _QuickActions();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final perms = ref.watch(permissionsProvider);
+
+    final fleet = ref.watch(complianceControllerProvider).fleet;
+    final challans = ref.watch(challanControllerProvider).summary;
+    final docs = ref.watch(documentControllerProvider).library;
+
+    final c = context.colors;
+
+    // Challans and Compliance both read GET /api/trucks, so trucks:read is
+    // the honest gate for each — the same one the backend enforces.
+    final tiles = <_Action>[
+      if (perms.canRead(Res.trucks))
+        _Action(
+          icon: Icons.receipt_long_outlined,
+          colour: c.danger,
+          label: 'Challans',
+          path: '/challans',
+          badge: challans?.pendingCount ?? 0,
+        ),
+      if (perms.canRead(Res.trucks))
+        _Action(
+          icon: Icons.verified_user_outlined,
+          colour: c.warning,
+          label: 'Compliance',
+          path: '/compliance',
+          badge: (fleet?.expiredCount ?? 0) + (fleet?.soonCount ?? 0),
+        ),
+      if (perms.canRead(Res.documents))
+        _Action(
+          icon: Icons.folder_outlined,
+          colour: c.info,
+          label: 'Documents',
+          path: '/documents',
+          badge: (docs?.expiredCount ?? 0) + (docs?.expiringCount ?? 0),
+        ),
+      if (perms.canRead(Res.parties))
+        _Action(
+          icon: Icons.people_outline,
+          colour: c.secondary,
+          label: 'Contacts',
+          path: '/contacts',
+        ),
+    ];
+
+    if (tiles.isEmpty) return const SizedBox.shrink();
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: Space.s3),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final a in tiles) Expanded(child: _ActionTile(action: a)),
+          // Keeps four columns when a role can see fewer, so the tiles stay
+          // the size a thumb expects instead of stretching to fill the row.
+          for (var i = tiles.length; i < 4; i++) const Spacer(),
+        ],
+      ),
+    );
+  }
+}
+
+class _Action {
+  const _Action({
+    required this.icon,
+    required this.colour,
+    required this.label,
+    required this.path,
+    this.badge = 0,
+  });
+
+  final IconData icon;
+  final Color colour;
+  final String label;
+  final String path;
+
+  /// Zero draws nothing. A badge reading 0 is worse than no badge — it looks
+  /// like a number that failed to load.
+  final int badge;
+}
+
+class _ActionTile extends StatelessWidget {
+  const _ActionTile({required this.action});
+
+  final _Action action;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = context.text;
+
+    return Semantics(
+      button: true,
+      label: action.badge > 0
+          ? '${action.label}, ${action.badge} needing attention'
+          : action.label,
+      child: InkWell(
+        onTap: () => context.push(action.path),
+        borderRadius: Radii.cardBorder,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: Space.s2),
+          child: Column(
+            children: [
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Container(
+                    width: 50,
+                    height: 50,
+                    decoration: BoxDecoration(
+                      color: c.tint(action.colour),
+                      borderRadius: BorderRadius.circular(15),
+                    ),
+                    child: Icon(action.icon, size: 23, color: action.colour),
+                  ),
+                  if (action.badge > 0)
+                    Positioned(
+                      top: -4,
+                      right: -4,
+                      child: Container(
+                        constraints: const BoxConstraints(minWidth: 19),
+                        height: 19,
+                        padding: const EdgeInsets.symmetric(horizontal: 5),
+                        decoration: BoxDecoration(
+                          color: c.danger,
+                          borderRadius: Radii.pillBorder,
+                          // Sits against the page, not the tile, so it needs
+                          // its own edge to read as a badge rather than a blob.
+                          border: Border.all(color: c.bg, width: 2),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          action.badge > 99 ? '99+' : '${action.badge}',
+                          style: t.caption
+                              .copyWith(
+                                color: Colors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                height: 1,
+                              )
+                              .tnum,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 7),
+              Text(
+                action.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: t.caption.copyWith(color: c.textMuted, fontSize: 11),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The single most urgent thing, named.
+///
+/// The quick-action tiles above carry the counts; this carries the sentence a
+/// badge cannot — which lorry, which paper, how long ago. One row, not two:
+/// with the tiles already saying how many, a second full listing of the same
+/// two sections would be the same news twice.
+///
+/// Silent when there is nothing wrong. An always-present "all clear" row
+/// trains people to stop reading the place where the bad news appears.
+///
+/// Compliance outranks challans deliberately. An expired paper stops the
+/// lorry at a checkpoint today; an unpaid fine is money, and money waits.
+class _UrgentAlert extends ConsumerWidget {
+  const _UrgentAlert();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final perms = ref.watch(permissionsProvider);
-
-    // Both screens read GET /api/trucks, so trucks:read is the honest gate —
-    // the same one the backend puts on the challan lookup.
     if (!perms.canRead(Res.trucks)) return const SizedBox.shrink();
 
     final fleet = ref.watch(complianceControllerProvider).fleet;
     final challans = ref.watch(challanControllerProvider).summary;
 
-    // ── Compliance ──────────────────────────────────────────────────────
     final expired = fleet?.expiredCount ?? 0;
     final soon = fleet?.soonCount ?? 0;
-    final worst = (expired > 0 || soon > 0) ? fleet!.sorted.firstOrNull : null;
-    final urgent = worst?.mostUrgent;
 
-    final complianceColour = expired > 0
-        ? c.danger
-        : (soon > 0 ? c.warning : c.primary);
-
-    final complianceTitle = (expired > 0 || soon > 0)
-        ? [
+    if (expired > 0 || soon > 0) {
+      final worst = fleet!.sorted.firstOrNull;
+      final urgent = worst?.mostUrgent;
+      final colour = expired > 0 ? c.danger : c.warning;
+      return _pad(
+        _HealthRow(
+          icon: Icons.shield_outlined,
+          colour: colour,
+          title: [
             if (expired > 0) '$expired expired',
             if (soon > 0) '$soon expiring soon',
-          ].join(', ')
-        : 'Compliance';
+          ].join(', '),
+          subtitle: urgent?.date == null
+              ? 'Tap to see which lorries'
+              : '${urgent!.doc.label} on ${worst!.truckNo} '
+                    '${expiryLabel(urgent.date!).toLowerCase()}',
+          onTap: () => context.push('/compliance'),
+        ),
+      );
+    }
 
-    final complianceLine = switch (fleet) {
-      null => 'Papers and expiry dates for every lorry',
-      _ when urgent?.date != null =>
-        '${urgent!.doc.label} on ${worst!.truckNo} '
-            '${expiryLabel(urgent.date!).toLowerCase()}',
-      _ when fleet.validCount > 0 && fleet.unknownCount == 0 =>
-        'Every lorry is in order',
-      _ when fleet.validCount > 0 =>
-        '${fleet.validCount} in order · ${fleet.unknownCount} not on record',
-      _ => 'Nothing on record yet',
-    };
-
-    // ── Challans ────────────────────────────────────────────────────────
     final pending = challans?.pendingCount ?? 0;
-    final challanColour = pending > 0 ? c.danger : c.primary;
-
-    final challanTitle = pending > 0
-        ? '${challans!.totalPending.format()} pending'
-        : 'Challans';
-
-    final challanLine = switch (challans) {
-      null => 'Pending fines across the fleet',
-      // "No challans" would be a lie when the lookup has never run.
-      _ when challans.nothingChecked => 'No lorry has been checked yet',
-      _ when pending > 0 =>
-        '$pending on ${challans.affectedCount} '
-            '${challans.affectedCount == 1 ? 'lorry' : 'lorries'}',
-      _ when challans.needIdentityCount > 0 =>
-        'Nothing outstanding · ${challans.needIdentityCount} cannot be checked',
-      _ => 'Nothing outstanding',
-    };
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: Space.s3),
-      child: Container(
-        decoration: BoxDecoration(
-          color: c.card,
-          borderRadius: Radii.cardBorder,
-          border: Border.all(color: c.border),
+    if (pending > 0) {
+      final n = challans!.affectedCount;
+      return _pad(
+        _HealthRow(
+          icon: Icons.receipt_long_outlined,
+          colour: c.danger,
+          title: '${challans.totalPending.format()} in unpaid challans',
+          subtitle: '$pending on $n ${n == 1 ? 'lorry' : 'lorries'}',
+          onTap: () => context.push('/challans'),
         ),
-        padding: const EdgeInsets.symmetric(horizontal: Space.s3 + 2),
-        child: Column(
-          children: [
-            _HealthRow(
-              icon: Icons.shield_outlined,
-              colour: complianceColour,
-              title: complianceTitle,
-              subtitle: complianceLine,
-              onTap: () => context.push('/compliance'),
-            ),
-            Divider(height: 1, color: c.border),
-            _HealthRow(
-              icon: Icons.receipt_long_outlined,
-              colour: challanColour,
-              title: challanTitle,
-              subtitle: challanLine,
-              onTap: () => context.push('/challans'),
-            ),
-          ],
-        ),
-      ),
-    );
+      );
+    }
+
+    return const SizedBox.shrink();
   }
+
+  /// The activity feed follows immediately, so the row brings its own gap.
+  static Widget _pad(Widget child) => Padding(
+    padding: const EdgeInsets.only(bottom: Space.s3),
+    child: child,
+  );
 }
 
 class _HealthRow extends StatelessWidget {
@@ -709,11 +852,20 @@ class _HealthRow extends StatelessWidget {
     final c = context.colors;
     final t = context.text;
     return Material(
-      color: Colors.transparent,
+      color: c.card,
+      borderRadius: Radii.cardBorder,
       child: InkWell(
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: Space.s3),
+        borderRadius: Radii.cardBorder,
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: Radii.cardBorder,
+            border: Border.all(color: colour.withValues(alpha: 0.26)),
+          ),
+          padding: const EdgeInsets.symmetric(
+            horizontal: Space.s3 + 2,
+            vertical: Space.s3,
+          ),
           child: Row(
             children: [
               Container(

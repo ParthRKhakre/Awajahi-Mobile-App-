@@ -1,8 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/time/ist.dart';
+import '../document_controller.dart';
 import '../models/document.dart';
 
 /// The pieces both the library root and a folder draw.
@@ -99,12 +102,17 @@ class FileTile extends StatelessWidget {
     required this.doc,
     required this.grid,
     required this.onTap,
+    this.onMenu,
     this.showOwner = false,
   });
 
   final DocumentFile doc;
   final bool grid;
   final VoidCallback onTap;
+
+  /// The ⋮ affordance. Null hides it — a place that offers no actions should
+  /// not draw a control that does nothing.
+  final VoidCallback? onMenu;
 
   /// Search results are flat, so a row there has to say which lorry or driver
   /// it belongs to — without it the list is a pile of files all called
@@ -140,9 +148,14 @@ class FileTile extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(_icon, size: 24, color: colour),
+                _Thumb(doc: doc, fallbackIcon: _icon, colour: colour),
                 const Spacer(),
-                if (doc.isExpired || doc.isExpiringSoon) _Dot(colour: colour),
+                if (doc.isExpired || doc.isExpiringSoon)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 2),
+                    child: _Dot(colour: colour),
+                  ),
+                if (onMenu != null) _MenuButton(onTap: onMenu!, compact: true),
               ],
             ),
             const Spacer(),
@@ -174,6 +187,7 @@ class FileTile extends StatelessWidget {
       subtitle: second,
       trailingText: validity,
       trailingColour: doc.isExpired || doc.isExpiringSoon ? colour : c.textDim,
+      onMenu: onMenu,
     );
   }
 }
@@ -230,6 +244,7 @@ class _Row extends StatelessWidget {
     required this.subtitle,
     this.trailingText,
     this.trailingColour,
+    this.onMenu,
   });
 
   final VoidCallback onTap;
@@ -238,6 +253,7 @@ class _Row extends StatelessWidget {
   final String subtitle;
   final String? trailingText;
   final Color? trailingColour;
+  final VoidCallback? onMenu;
 
   @override
   Widget build(BuildContext context) {
@@ -278,10 +294,95 @@ class _Row extends StatelessWidget {
                 style: t.caption.copyWith(color: trailingColour).tnum,
               ),
             ],
-            Icon(Icons.chevron_right, size: 18, color: c.textDim),
+            // A file row ends in ⋮, a folder row in a chevron. The two say
+            // different things: one opens, the other offers.
+            if (onMenu != null)
+              _MenuButton(onTap: onMenu!)
+            else
+              Icon(Icons.chevron_right, size: 18, color: c.textDim),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The ⋮ affordance.
+///
+/// Sized to the 48dp minimum in a list, where a thumb has room; trimmed in a
+/// grid tile, where it shares the top edge with a state dot and the tile is
+/// itself the larger target.
+class _MenuButton extends StatelessWidget {
+  const _MenuButton({required this.onTap, this.compact = false});
+
+  final VoidCallback onTap;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final side = compact ? 26.0 : Space.touch;
+    return Semantics(
+      button: true,
+      label: 'More actions',
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const CircleBorder(),
+        child: SizedBox(
+          width: side,
+          height: side,
+          child: Icon(
+            Icons.more_vert,
+            size: compact ? 16 : 18,
+            color: c.textDim,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// An image tile shows the image, when the phone already has it.
+///
+/// Drive can do this for everything because it has server-side thumbnails.
+/// This backend has none, so fetching one per tile would mean downloading a
+/// whole screen of documents to draw a grid. Instead the tile shows what is
+/// already cached from a previous open, and the icon otherwise — the library
+/// gets more visual the more of it you have actually used.
+class _Thumb extends StatelessWidget {
+  const _Thumb({
+    required this.doc,
+    required this.fallbackIcon,
+    required this.colour,
+  });
+
+  final DocumentFile doc;
+  final IconData fallbackIcon;
+  final Color colour;
+
+  @override
+  Widget build(BuildContext context) {
+    final icon = Icon(fallbackIcon, size: 24, color: colour);
+    if (!doc.canPreviewInApp) return icon;
+
+    return FutureBuilder<File?>(
+      future: cachedDocumentFile(doc),
+      builder: (context, snap) {
+        final file = snap.data;
+        if (file == null) return icon;
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(7),
+          child: Image.file(
+            file,
+            width: 34,
+            height: 34,
+            fit: BoxFit.cover,
+            // A cached file that will not decode falls back rather than
+            // throwing inside a grid builder.
+            errorBuilder: (_, _, _) => icon,
+          ),
+        );
+      },
     );
   }
 }

@@ -6,6 +6,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../ui/widgets/states.dart';
 import '../document_controller.dart';
+import '../document_actions.dart';
 import '../models/document.dart';
 import '../widgets/document_bits.dart';
 
@@ -126,13 +127,13 @@ class DocumentFolderScreen extends ConsumerWidget {
   }
 }
 
-class _List extends StatelessWidget {
+class _List extends ConsumerWidget {
   const _List({required this.docs});
 
   final List<DocumentFile> docs;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(
@@ -148,18 +149,19 @@ class _List extends StatelessWidget {
         grid: false,
         onTap: () =>
             context.push('/documents/${Uri.encodeComponent(docs[i].id)}'),
+        onMenu: () => showDocumentMenu(context, ref, docs[i]),
       ),
     );
   }
 }
 
-class _Grid extends StatelessWidget {
+class _Grid extends ConsumerWidget {
   const _Grid({required this.docs});
 
   final List<DocumentFile> docs;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return GridView.builder(
       padding: const EdgeInsets.fromLTRB(
         Space.gutter,
@@ -181,6 +183,7 @@ class _Grid extends StatelessWidget {
         grid: true,
         onTap: () =>
             context.push('/documents/${Uri.encodeComponent(docs[i].id)}'),
+        onMenu: () => showDocumentMenu(context, ref, docs[i]),
       ),
     );
   }

@@ -154,7 +154,7 @@ class TripCard extends StatelessWidget {
                 // "FM" would be a claim about a document that does not exist.
                 Expanded(
                   child: Text(
-                    trip.hasFmNo ? 'FM ${trip.reference}' : trip.reference,
+                    trip.referenceLabel,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: t.label.copyWith(color: c.textMuted).tnum,
@@ -167,29 +167,10 @@ class TripCard extends StatelessWidget {
             const SizedBox(height: 9),
 
             // The route, which is what the eye goes to second.
-            Row(
-              children: [
-                Flexible(
-                  child: Text(
-                    trip.origin,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: t.body.copyWith(color: c.text),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 7),
-                  child: Icon(Icons.arrow_forward, size: 13, color: c.textDim),
-                ),
-                Flexible(
-                  child: Text(
-                    trip.destination,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: t.body.copyWith(color: c.text),
-                  ),
-                ),
-              ],
+            RouteLine(
+              origin: trip.origin,
+              destination: trip.destination,
+              style: t.body.copyWith(color: c.text),
             ),
             const SizedBox(height: 4),
 
@@ -273,6 +254,58 @@ class _Figure extends StatelessWidget {
         const SizedBox(height: 1),
         Text(value, style: t.body.copyWith(color: colour ?? c.text).tnum),
       ],
+    );
+  }
+}
+
+/// `Nagpur → Raipur` on one line.
+///
+/// Deliberately one piece of text rather than two Flexibles either side of an
+/// icon. Two Flexibles with equal flex each get exactly half the row as their
+/// maximum, so "Visakhapatnam → Pune" truncated the origin to "Visakhapat…"
+/// while half the destination's share sat empty — the long name cut for no
+/// reason, and the line visibly lopsided.
+///
+/// As one span the whole width is shared, each end takes what it needs, and
+/// the ellipsis appears only when the route genuinely does not fit.
+class RouteLine extends StatelessWidget {
+  const RouteLine({
+    super.key,
+    required this.origin,
+    required this.destination,
+    required this.style,
+    this.iconSize = 13,
+  });
+
+  final String origin;
+  final String destination;
+  final TextStyle style;
+  final double iconSize;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(text: origin),
+          WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 7),
+              child: Icon(
+                Icons.arrow_forward,
+                size: iconSize,
+                color: c.textDim,
+              ),
+            ),
+          ),
+          TextSpan(text: destination),
+        ],
+      ),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: style,
     );
   }
 }

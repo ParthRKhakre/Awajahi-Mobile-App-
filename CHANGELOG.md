@@ -3,6 +3,54 @@
 Versions are `major.minor.patch+build`. The build number is what Android uses
 to decide an upgrade, so it only ever increases.
 
+## 0.9.4+8 — 6 Sep 2026
+
+**Home leads with the four sections that had no tab.** Challans, Compliance,
+Documents and Contacts were reachable only by opening More and reading a
+list. They are now a row of targets at the top of Home, each carrying a
+count when it has something to answer for — so the row doubles as the "is
+anything about to break" glance rather than being four inert shortcuts. The
+counts come from caches the app already holds, so the row costs no request
+and fills in offline.
+
+With the tiles carrying the numbers, the two Compliance and Challans rows
+added in 0.9.2 collapse to a single alert that appears only when something
+is actually wrong, and carries the sentence a badge cannot — which lorry,
+which paper, how long ago. Compliance outranks challans there: an expired
+paper stops the lorry at a checkpoint today, and a fine is money, which
+waits.
+
+**Documents behaves like Drive.** Every file row has a ⋮ menu — Open,
+Share, Rename, Delete — so a paper can be acted on without opening it
+first. Clearing out expired certificates no longer means opening each one.
+Those four actions used to be private to the detail screen, which is why
+nothing else could offer them; they now live in one place that both screens
+use, with the same permission gating throughout.
+
+Section headers count what is under them, a folder row ends in a chevron
+while a file row ends in ⋮ — they make different promises — and grid tiles
+show real thumbnails for images the phone already has. Not for every image:
+this backend has no thumbnail endpoint, so drawing a grid would mean
+downloading a screenful of documents, which on a lorry is somebody's data
+plan. The library gets more visual the more of it you have actually used.
+
+**Two rendering faults fixed.**
+
+`FM/2026/0042` printed as "FM FM/2026/0042" on the card, because 0.9.3
+prefixed the label unconditionally and tenants commonly number their memos
+with it already. The prefix is now added only when the number does not
+carry one, decided in a single place so the card, the title and anything
+added later cannot disagree.
+
+The route line put From and To in two Flexibles either side of the arrow.
+Equal flex caps each at exactly half the row, so "Visakhapatnam → Pune" cut
+the origin while half the destination's space sat empty. It is one text
+span now: the width is shared, each end takes what it needs, and the
+ellipsis appears only when the route genuinely does not fit. Three widget
+tests pin it — no decode test sees rendered width.
+
+357 tests to 364.
+
 ## 0.9.3+7 — 6 Sep 2026
 
 Two features the backend had been serving all along and the app never read.
