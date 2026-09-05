@@ -3,6 +3,37 @@
 Versions are `major.minor.patch+build`. The build number is what Android uses
 to decide an upgrade, so it only ever increases.
 
+## 0.9.5+9 — 6 Sep 2026
+
+**Freight can be priced as a rate.** Step 3 of a new trip opens with the
+eight bases the model accepts — Fixed, per tonne, per kg, per trip, per
+day, per hour, per litre, per bag. Fixed behaves as before; everything else
+asks how many and the rate per one, then shows the total with its
+arithmetic beside it: `12.5 tonnes × ₹1,840 = ₹23,000`.
+
+The computed figure is shown rather than typed. The point of a rate is that
+the total follows from it, and a freight amount an owner could edit away
+from units × rate is one they cannot defend to the customer.
+
+Quantities are held as integer thousandths, for the same reason money is
+held as paise: freight is units × rate, so a binary float on either side
+puts a rounding error straight into a rupee figure. The product rounds to
+the nearest paisa rather than truncating.
+
+The body now carries `billing_type`, and `units` and `rate` where they
+apply. That matters past this screen — the server recomputes `amount` only
+when it is missing, so sending the basis alongside the figure is what makes
+an invoice explicable months later. Nothing was broken before: the model
+requires `billing_type` on an active trip, but the service defaults it to
+Fixed, which is what the app had been relying on without saying so.
+
+**A disabled Create button now says why.** "Enter how many tonnes", "Enter
+the FM number", "Check the LR number". A disabled button with no
+explanation is indistinguishable from a broken one, which is how it tends
+to get reported.
+
+364 tests to 380.
+
 ## 0.9.4+8 — 6 Sep 2026
 
 **Home leads with the four sections that had no tab.** Challans, Compliance,

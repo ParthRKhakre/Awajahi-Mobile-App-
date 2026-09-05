@@ -90,6 +90,93 @@ class PickOption {
   }
 }
 
+/// How the freight is priced. `ENUMS.BILLING_TYPE` verbatim — the model
+/// validates against this list, so a value not on it is a 400.
+///
+/// Everything except [fixed] is a rate against a quantity, and the freight is
+/// then units × rate rather than a number somebody worked out in their head.
+enum BillingType {
+  fixed('Fixed', 'Fixed', null),
+  perTonne('PerTonne', 'Per tonne', 'tonnes'),
+  perKg('PerKg', 'Per kg', 'kg'),
+  perTrip('PerTrip', 'Per trip', 'trips'),
+  perDay('PerDay', 'Per day', 'days'),
+  perHour('PerHour', 'Per hour', 'hours'),
+  perLitre('PerLitre', 'Per litre', 'litres'),
+  perBag('PerBag', 'Per bag', 'bags');
+
+  const BillingType(this.wire, this.label, this.unitLabel);
+
+  final String wire;
+  final String label;
+
+  /// What the quantity is called on this rate. Null for [fixed], which has
+  /// no quantity — the amount is simply the amount.
+  final String? unitLabel;
+
+  /// "Rate per tonne", not "rate per tonnes". Spelled out rather than
+  /// stripped with a regex, because "kg" has no plural to strip.
+  String? get unitSingular => switch (this) {
+    BillingType.fixed => null,
+    BillingType.perTonne => 'tonne',
+    BillingType.perKg => 'kg',
+    BillingType.perTrip => 'trip',
+    BillingType.perDay => 'day',
+    BillingType.perHour => 'hour',
+    BillingType.perLitre => 'litre',
+    BillingType.perBag => 'bag',
+  };
+
+  bool get isFixed => this == BillingType.fixed;
+
+  static BillingType from(Object? raw) {
+    for (final b in BillingType.values) {
+      if (b.wire == raw?.toString()) return b;
+    }
+    // The server defaults a missing billing_type to Fixed, so this agrees
+    // with it rather than inventing a different fallback.
+    return BillingType.fixed;
+  }
+}
+
+/// A quantity, held as integer thousandths.
+///
+/// Same discipline as [Money], and for the same reason: the freight is
+/// units × rate, so a binary float on either side puts a rounding error
+/// straight into a rupee figure. 12.5 tonnes is 12500.
+extension type const Units(int milli) {
+  static const zero = Units(0);
+
+  bool get isZero => milli == 0;
+
+  /// Lenient parse of what a person typed. Null rather than throwing.
+  static Units? tryParse(String input) {
+    final s = input.trim().replaceAll(',', '');
+    if (s.isEmpty) return null;
+    final dot = s.indexOf('.');
+    final whole = dot < 0 ? s : s.substring(0, dot);
+    final frac = dot < 0 ? '' : s.substring(dot + 1);
+    final digits = RegExp(r'^\d*$');
+    if (!digits.hasMatch(whole) || !digits.hasMatch(frac)) return null;
+    if (whole.isEmpty && frac.isEmpty) return null;
+    final f = frac.padRight(3, '0').substring(0, 3);
+    return Units(int.parse(whole.isEmpty ? '0' : whole) * 1000 + int.parse(f));
+  }
+
+  /// `12.5`, `3` — trailing zeros trimmed, because "3.000 trips" reads wrong.
+  String get label {
+    final whole = milli ~/ 1000;
+    var frac = (milli % 1000).toString().padLeft(3, '0');
+    while (frac.endsWith('0')) {
+      frac = frac.substring(0, frac.length - 1);
+    }
+    return frac.isEmpty ? '$whole' : '$whole.$frac';
+  }
+
+  /// The wire value. A plain decimal, which `Number()` takes server-side.
+  String toJson() => label;
+}
+
 /// What the three steps collect, and what it takes to submit.
 class TripDraft {
   const TripDraft({
@@ -106,6 +193,9 @@ class TripDraft {
     this.supplierName,
     this.hireCost = Money.zero,
     this.driverFromLorry = false,
+    this.billing = BillingType.fixed,
+    this.units = Units.zero,
+    this.rate = Money.zero,
     this.freight = Money.zero,
     this.lr = '',
     this.fmNo = '',
@@ -131,9 +221,30 @@ class TripDraft {
   /// nobody would think to check.
   final bool driverFromLorry;
 
+  final BillingType billing;
+
+  /// Only meaningful when [billing] is not Fixed.
+  final Units units;
+  final Money rate;
+
+  /// What the customer is billed. Typed directly on a Fixed trip; derived
+  /// from units × rate on every other kind, so the figure and its basis can
+  /// never disagree.
   final Money freight;
+
   final String lr;
   final String fmNo;
+
+  /// units × rate, in integer arithmetic throughout.
+  ///
+  /// `unitsMilli × paise` is thousandths of a paisa; the `+ 500` rounds to
+  /// the nearest whole one rather than truncating, which over a long invoice
+  /// is the difference between agreeing with the customer and not.
+  Money get computedFreight =>
+      Money.fromPaise((units.milli * rate.paise + 500) ~/ 1000);
+
+  /// The figure that will actually be sent.
+  Money get billedAmount => billing.isFixed ? freight : computedFreight;
 
   /// `^[A-Z0-9\-\/]{3,30}$` — the server's rule, checked here so a typo is
   /// caught on the step that owns it rather than as a 400 after submit.
@@ -154,7 +265,21 @@ class TripDraft {
       truckNo != null && (!hired || (supplierId != null && hireCost.paise > 0));
 
   bool get step3Done =>
-      freight.paise > 0 && fmNo.trim().isNotEmpty && lrLooksValid(lr);
+      billedAmount.paise > 0 && fmNo.trim().isNotEmpty && lrLooksValid(lr);
+
+  /// What is still missing on the money step, in the order the form asks for
+  /// it — so a disabled button is never a guessing game.
+  String? get step3Blocker {
+    if (billing.isFixed) {
+      if (freight.paise <= 0) return 'Enter the freight amount';
+    } else {
+      if (units.isZero) return 'Enter how many ${billing.unitLabel}';
+      if (rate.paise <= 0) return 'Enter the rate';
+    }
+    if (fmNo.trim().isEmpty) return 'Enter the FM number';
+    if (!lrLooksValid(lr)) return 'Check the LR number';
+    return null;
+  }
 
   bool get canSubmit => step1Done && step2Done && step3Done;
 
@@ -175,6 +300,9 @@ class TripDraft {
     bool clearSupplier = false,
     Money? hireCost,
     bool? driverFromLorry,
+    BillingType? billing,
+    Units? units,
+    Money? rate,
     Money? freight,
     String? lr,
     String? fmNo,
@@ -195,6 +323,9 @@ class TripDraft {
     driverFromLorry: clearDriver
         ? false
         : (driverFromLorry ?? this.driverFromLorry),
+    billing: billing ?? this.billing,
+    units: units ?? this.units,
+    rate: rate ?? this.rate,
     freight: freight ?? this.freight,
     lr: lr ?? this.lr,
     fmNo: fmNo ?? this.fmNo,
@@ -213,7 +344,12 @@ class TripDraft {
       'supplier_id': supplierId,
       'truck_hire_cost': hireCost.toJson(),
     },
-    'amount': freight.toJson(),
+    // The server recomputes amount from units × rate only when amount is
+    // missing, so the app sends the figure it showed the user — and the basis
+    // alongside it, which is what makes an invoice explicable later.
+    'billing_type': billing.wire,
+    if (!billing.isFixed) ...{'units': units.toJson(), 'rate': rate.toJson()},
+    'amount': billedAmount.toJson(),
     'fm_no': fmNo.trim(),
     if (lr.trim().isNotEmpty) 'lr': lr.trim().toUpperCase(),
   };

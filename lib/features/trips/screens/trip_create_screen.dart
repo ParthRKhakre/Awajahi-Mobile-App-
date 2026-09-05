@@ -37,6 +37,8 @@ class _TripCreateScreenState extends ConsumerState<TripCreateScreen> {
   final _origin = TextEditingController();
   final _destination = TextEditingController();
   final _freight = TextEditingController();
+  final _units = TextEditingController();
+  final _rate = TextEditingController();
   final _hire = TextEditingController();
   final _lr = TextEditingController();
   final _fm = TextEditingController();
@@ -54,12 +56,23 @@ class _TripCreateScreenState extends ConsumerState<TripCreateScreen> {
     _fm.text = d.fmNo;
     _lr.text = d.lr;
     if (d.freight.paise > 0) _freight.text = d.freight.toJson();
+    if (!d.units.isZero) _units.text = d.units.label;
+    if (d.rate.paise > 0) _rate.text = d.rate.toJson();
     if (d.hireCost.paise > 0) _hire.text = d.hireCost.toJson();
   }
 
   @override
   void dispose() {
-    for (final ctrl in [_origin, _destination, _freight, _hire, _lr, _fm]) {
+    for (final ctrl in [
+      _origin,
+      _destination,
+      _freight,
+      _units,
+      _rate,
+      _hire,
+      _lr,
+      _fm,
+    ]) {
       ctrl.dispose();
     }
     super.dispose();
@@ -157,6 +170,8 @@ class _TripCreateScreenState extends ConsumerState<TripCreateScreen> {
                   _ => _StepMoney(
                     draft: _draft,
                     freight: _freight,
+                    units: _units,
+                    rate: _rate,
                     lr: _lr,
                     fm: _fm,
                     onChanged: _set,
@@ -207,23 +222,57 @@ class _TripCreateScreenState extends ConsumerState<TripCreateScreen> {
             Space.gutter,
             Space.s3,
           ),
-          child: FilledButton(
-            onPressed: !_stepDone || _submitting
-                ? null
-                : () => _step < 2 ? setState(() => _step += 1) : _submit(),
-            child: _submitting
-                ? SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: c.onPrimary,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // A disabled button that does not say why is indistinguishable
+              // from a broken one — which is exactly how it gets reported.
+              if (_step == 2 && !_stepDone && _draft.step3Blocker != null) ...[
+                Row(
+                  children: [
+                    Icon(
+                      Icons.info_outline,
+                      size: 14,
+                      color: context.colors.textDim,
                     ),
-                  )
-                : Text(
-                    _step < 2 ? 'Next' : 'Create trip',
-                    style: context.text.bodyStrong.copyWith(color: c.onPrimary),
-                  ),
+                    const SizedBox(width: 7),
+                    Expanded(
+                      child: Text(
+                        _draft.step3Blocker!,
+                        style: context.text.caption.copyWith(
+                          color: context.colors.textDim,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: Space.s2),
+              ],
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: !_stepDone || _submitting
+                      ? null
+                      : () =>
+                            _step < 2 ? setState(() => _step += 1) : _submit(),
+                  child: _submitting
+                      ? SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: c.onPrimary,
+                          ),
+                        )
+                      : Text(
+                          _step < 2 ? 'Next' : 'Create trip',
+                          style: context.text.bodyStrong.copyWith(
+                            color: c.onPrimary,
+                          ),
+                        ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -679,6 +728,8 @@ class _StepMoney extends StatelessWidget {
   const _StepMoney({
     required this.draft,
     required this.freight,
+    required this.units,
+    required this.rate,
     required this.lr,
     required this.fm,
     required this.onChanged,
@@ -686,6 +737,8 @@ class _StepMoney extends StatelessWidget {
 
   final TripDraft draft;
   final TextEditingController freight;
+  final TextEditingController units;
+  final TextEditingController rate;
   final TextEditingController lr;
   final TextEditingController fm;
   final ValueChanged<TripDraft> onChanged;
@@ -698,12 +751,51 @@ class _StepMoney extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _Label('What is the freight?'),
-        _MoneyField(
-          controller: freight,
-          hint: 'Freight amount',
-          onChanged: (m) => onChanged(draft.copyWith(freight: m)),
+        _Label('How is it priced?'),
+        Wrap(
+          spacing: Space.s2,
+          runSpacing: Space.s2,
+          children: [
+            for (final b in BillingType.values)
+              _BillingChip(
+                type: b,
+                selected: draft.billing == b,
+                onTap: () => onChanged(draft.copyWith(billing: b)),
+              ),
+          ],
         ),
+        const SizedBox(height: Space.s5),
+
+        if (draft.billing.isFixed) ...[
+          _Label('What is the freight?'),
+          _MoneyField(
+            controller: freight,
+            hint: 'Freight amount',
+            onChanged: (m) => onChanged(draft.copyWith(freight: m)),
+          ),
+        ] else ...[
+          _Label('How many ${draft.billing.unitLabel}?'),
+          TextField(
+            controller: units,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(hintText: draft.billing.unitLabel),
+            onChanged: (v) => onChanged(
+              draft.copyWith(units: Units.tryParse(v) ?? Units.zero),
+            ),
+          ),
+          const SizedBox(height: Space.s5),
+          _Label('Rate per ${draft.billing.unitSingular}'),
+          _MoneyField(
+            controller: rate,
+            hint: 'Rate',
+            onChanged: (m) => onChanged(draft.copyWith(rate: m)),
+          ),
+          const SizedBox(height: Space.s4),
+          // Shown, not typed. The whole point of a rate is that the total
+          // follows from it, and a freight amount the owner could edit away
+          // from units × rate would make the invoice unexplainable later.
+          _ComputedFreight(draft: draft),
+        ],
         const SizedBox(height: Space.s5),
         _Label('FM number'),
         TextField(
@@ -743,6 +835,13 @@ class _StepMoney extends StatelessWidget {
               _Summary(label: 'Lorry', value: draft.truckNo ?? '—'),
               if (draft.hired)
                 _Summary(label: 'Hire cost', value: draft.hireCost.format()),
+              if (!draft.billing.isFixed)
+                _Summary(
+                  label: draft.billing.label,
+                  value:
+                      '${draft.units.label} × ${draft.rate.format()}'
+                      '  =  ${draft.computedFreight.format()}',
+                ),
               _Summary(
                 label: 'Starts',
                 value: draft.startDate == null
@@ -753,6 +852,104 @@ class _StepMoney extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// One pricing basis. Eight of them, so a Wrap rather than a row — at 1.35
+/// text scale "Per litre" and "Per hour" will not sit on one line together.
+class _BillingChip extends StatelessWidget {
+  const _BillingChip({
+    required this.type,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final BillingType type;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = context.text;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        height: 34,
+        padding: const EdgeInsets.symmetric(horizontal: 13),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected ? c.tint(c.primary) : Colors.transparent,
+          borderRadius: Radii.pillBorder,
+          border: Border.all(
+            color: selected ? c.primary.withValues(alpha: 0.45) : c.border,
+          ),
+        ),
+        child: Text(
+          type.label,
+          style: t.label.copyWith(
+            color: selected ? c.primary : c.textMuted,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// units × rate, shown as the arithmetic rather than only the answer.
+///
+/// A freight figure an owner cannot reconstruct is one they cannot defend to
+/// the customer, so the sum is on screen next to the total.
+class _ComputedFreight extends StatelessWidget {
+  const _ComputedFreight({required this.draft});
+
+  final TripDraft draft;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = context.text;
+    final ready = !draft.units.isZero && draft.rate.paise > 0;
+
+    return Container(
+      padding: const EdgeInsets.all(Space.s4),
+      decoration: BoxDecoration(
+        color: c.card,
+        borderRadius: Radii.cardBorder,
+        border: Border.all(color: c.border),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Freight', style: t.label.copyWith(color: c.textMuted)),
+                const SizedBox(height: 3),
+                Text(
+                  ready
+                      ? '${draft.units.label} ${draft.billing.unitLabel} '
+                            '× ${draft.rate.format()}'
+                      : 'Enter both to see the total',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: t.caption.copyWith(color: c.textDim).tnum,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: Space.s3),
+          Text(
+            ready ? draft.computedFreight.format() : '—',
+            style: t.display
+                .copyWith(fontSize: 22, color: ready ? c.text : c.textDim)
+                .tnum,
+          ),
+        ],
+      ),
     );
   }
 }
