@@ -26,6 +26,21 @@ class _ChallanListScreenState extends ConsumerState<ChallanListScreen> {
   String _query = '';
   final _searchCtrl = TextEditingController();
 
+  // One per tab, because their sensible defaults differ: what is outstanding
+  // is read worst-first, what has been paid is read as history.
+  ChallanSort _unpaidSort = ChallanSort.amount;
+  ChallanSort _paidSort = ChallanSort.newest;
+
+  ChallanSort get _sort => _paidTab ? _paidSort : _unpaidSort;
+
+  void _setSort(ChallanSort v) => setState(() {
+    if (_paidTab) {
+      _paidSort = v;
+    } else {
+      _unpaidSort = v;
+    }
+  });
+
   @override
   void dispose() {
     _searchCtrl.dispose();
@@ -48,6 +63,7 @@ class _ChallanListScreenState extends ConsumerState<ChallanListScreen> {
       backgroundColor: c.bg,
       appBar: AppBar(
         leading: IconButton(
+          tooltip: 'Back',
           icon: const Icon(Icons.arrow_back),
           onPressed: () => context.pop(),
         ),
@@ -90,14 +106,17 @@ class _ChallanListScreenState extends ConsumerState<ChallanListScreen> {
       body: RefreshIndicator(
         color: c.primary,
         backgroundColor: c.surface2,
-        onRefresh: () =>
-            ref.read(challanControllerProvider.notifier).refresh(),
+        onRefresh: () => ref.read(challanControllerProvider.notifier).refresh(),
         child: _body(context, state, summary),
       ),
     );
   }
 
-  Widget _body(BuildContext context, ChallanState state, FleetChallanSummary? s) {
+  Widget _body(
+    BuildContext context,
+    ChallanState state,
+    FleetChallanSummary? s,
+  ) {
     // Only a cold start with nothing cached gets an error screen. With data in
     // hand, a failed refresh is a staleness note — see the offline chip.
     if (s == null && state.error != null) {
@@ -122,7 +141,11 @@ class _ChallanListScreenState extends ConsumerState<ChallanListScreen> {
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(
-          Space.gutter, 0, Space.gutter, Space.s8 * 2),
+        Space.gutter,
+        0,
+        Space.gutter,
+        Space.s8 * 2,
+      ),
       children: [
         if (state.offline && state.fetchedAt != null) ...[
           Align(
@@ -137,7 +160,10 @@ class _ChallanListScreenState extends ConsumerState<ChallanListScreen> {
   }
 
   List<Widget> _content(
-      BuildContext context, ChallanState state, FleetChallanSummary s) {
+    BuildContext context,
+    ChallanState state,
+    FleetChallanSummary s,
+  ) {
     // F1-12 — the two states that are not "no results".
     if (s.nothingChecked) return [_NothingChecked(summary: s)];
     if (s.allClear && !_paidTab) {
@@ -162,14 +188,25 @@ class _ChallanListScreenState extends ConsumerState<ChallanListScreen> {
         paidCount: s.allPaid.length,
         onChanged: (v) => setState(() => _paidTab = v),
       ),
-      const SizedBox(height: Space.s4),
-      if (_paidTab) ..._paidList(context, s) else ..._unpaidList(context, state, s),
+      const SizedBox(height: Space.s3),
+      _SortBar(sort: _sort, onChanged: _setSort),
+      const SizedBox(height: Space.s2),
+      if (_paidTab)
+        ..._paidList(context, s)
+      else
+        ..._unpaidList(context, state, s),
     ];
   }
 
   List<Widget> _unpaidList(
-      BuildContext context, ChallanState state, FleetChallanSummary s) {
-    final groups = s.withPending.where((t) => _matches(t.truckNo)).toList();
+    BuildContext context,
+    ChallanState state,
+    FleetChallanSummary s,
+  ) {
+    final groups = s
+        .withPendingSorted(_unpaidSort)
+        .where((t) => _matches(t.truckNo))
+        .toList();
     if (groups.isEmpty) {
       return [
         SizedBox(
@@ -199,43 +236,50 @@ class _ChallanListScreenState extends ConsumerState<ChallanListScreen> {
     final out = <Widget>[];
 
     for (final truck in groups) {
-      out.add(Padding(
-        padding: const EdgeInsets.only(top: Space.s5, bottom: Space.s2),
-        child: Row(
-          children: [
-            Text(truck.truckNo, style: t.plate.copyWith(color: c.text)),
-            const SizedBox(width: Space.s2),
-            FreshnessChip(
-              truck: truck,
-              syncing: state.syncing.contains(truck.truckNo),
-            ),
-            const Spacer(),
-            Text(
-              truck.pendingAmount.format(),
-              style: t.label
-                  .copyWith(color: c.danger, fontWeight: FontWeight.w600)
-                  .tnum,
-            ),
-          ],
+      out.add(
+        Padding(
+          padding: const EdgeInsets.only(top: Space.s5, bottom: Space.s2),
+          child: Row(
+            children: [
+              Text(truck.truckNo, style: t.plate.copyWith(color: c.text)),
+              const SizedBox(width: Space.s2),
+              FreshnessChip(
+                truck: truck,
+                syncing: state.syncing.contains(truck.truckNo),
+              ),
+              const Spacer(),
+              Text(
+                truck.pendingAmount.format(),
+                style: t.label
+                    .copyWith(color: c.danger, fontWeight: FontWeight.w600)
+                    .tnum,
+              ),
+            ],
+          ),
         ),
-      ));
+      );
 
       for (final challan in truck.unpaid) {
-        out.add(Padding(
-          padding: const EdgeInsets.only(bottom: Space.s2),
-          child: ChallanCard(
-            challan: challan,
-            onTap: () => showChallanDetail(context, truck: truck, challan: challan),
+        out.add(
+          Padding(
+            padding: const EdgeInsets.only(bottom: Space.s2),
+            child: ChallanCard(
+              challan: challan,
+              onTap: () =>
+                  showChallanDetail(context, truck: truck, challan: challan),
+            ),
           ),
-        ));
+        );
       }
     }
     return out;
   }
 
   List<Widget> _paidList(BuildContext context, FleetChallanSummary s) {
-    final rows =
-        s.allPaid.where((r) => _matches(r.$1.truckNo)).toList();
+    final rows = s
+        .allPaidSorted(_paidSort)
+        .where((r) => _matches(r.$1.truckNo))
+        .toList();
     if (rows.isEmpty) {
       return [
         const SizedBox(
@@ -263,6 +307,50 @@ class _ChallanListScreenState extends ConsumerState<ChallanListScreen> {
           ),
         ),
     ];
+  }
+}
+
+/// The order, stated and tappable. Same shape as the documents list, so the
+/// two screens teach each other.
+class _SortBar extends StatelessWidget {
+  const _SortBar({required this.sort, required this.onChanged});
+
+  final ChallanSort sort;
+  final ValueChanged<ChallanSort> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = context.text;
+    return Row(
+      children: [
+        PopupMenuButton<ChallanSort>(
+          initialValue: sort,
+          tooltip: 'Sort',
+          position: PopupMenuPosition.under,
+          color: c.surface3,
+          onSelected: onChanged,
+          itemBuilder: (_) => [
+            for (final o in ChallanSort.values)
+              PopupMenuItem(
+                value: o,
+                child: Text(
+                  o.label,
+                  style: t.body.copyWith(color: o == sort ? c.primary : c.text),
+                ),
+              ),
+          ],
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(sort.label, style: t.caption.copyWith(color: c.textDim)),
+              const SizedBox(width: 3),
+              Icon(Icons.unfold_more, size: 13, color: c.textDim),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -301,11 +389,13 @@ class _Tabs extends StatelessWidget {
             ),
             child: Text(
               '$label  $count',
-              style: t.label.copyWith(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: on ? c.text : c.textMuted,
-              ).tnum,
+              style: t.label
+                  .copyWith(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: on ? c.text : c.textMuted,
+                  )
+                  .tnum,
             ),
           ),
         ),
@@ -314,12 +404,16 @@ class _Tabs extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.all(3),
-      decoration:
-          BoxDecoration(color: c.surface2, borderRadius: Radii.controlBorder),
-      child: Row(children: [
-        seg(false, 'Unpaid', unpaidCount),
-        seg(true, 'Paid', paidCount),
-      ]),
+      decoration: BoxDecoration(
+        color: c.surface2,
+        borderRadius: Radii.controlBorder,
+      ),
+      child: Row(
+        children: [
+          seg(false, 'Unpaid', unpaidCount),
+          seg(true, 'Paid', paidCount),
+        ],
+      ),
     );
   }
 }
@@ -347,23 +441,30 @@ class _PendingSummaryCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text('Pending across the fleet',
-                    style: t.label.copyWith(color: c.textMuted)),
+                child: Text(
+                  'Pending across the fleet',
+                  style: t.label.copyWith(color: c.textMuted),
+                ),
               ),
               Icon(Icons.warning_amber_rounded, size: 18, color: c.danger),
             ],
           ),
           const SizedBox(height: 5),
-          Text(summary.totalPending.format(),
-              style: t.display.copyWith(color: c.danger).tnum),
+          Text(
+            summary.totalPending.format(),
+            style: t.display.copyWith(color: c.danger).tnum,
+          ),
           const SizedBox(height: Space.s3 + 1),
           Divider(height: 1, color: c.border),
           const SizedBox(height: Space.s3 - 2),
-          StatRow(items: [
-            ('${summary.pendingCount}', 'challans'),
-            ('${summary.affectedCount} of ${summary.fleetSize}', 'lorries'),
-            if (summary.oldest != null) (shortDate(summary.oldest!), 'oldest'),
-          ]),
+          StatRow(
+            items: [
+              ('${summary.pendingCount}', 'challans'),
+              ('${summary.affectedCount} of ${summary.fleetSize}', 'lorries'),
+              if (summary.oldest != null)
+                (shortDate(summary.oldest!), 'oldest'),
+            ],
+          ),
         ],
       ),
     );
@@ -395,8 +496,10 @@ class _PaidSummaryCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text('Paid, on record',
-                    style: t.label.copyWith(color: c.textMuted)),
+                child: Text(
+                  'Paid, on record',
+                  style: t.label.copyWith(color: c.textMuted),
+                ),
               ),
               Icon(Icons.check_circle_outline, size: 18, color: c.success),
             ],
@@ -520,8 +623,10 @@ class _NothingChecked extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: Space.s5),
-          Text(noFleet ? 'No lorries yet' : 'Nothing checked yet',
-              style: t.titleM.copyWith(color: c.text)),
+          Text(
+            noFleet ? 'No lorries yet' : 'Nothing checked yet',
+            style: t.titleM.copyWith(color: c.text),
+          ),
           const SizedBox(height: Space.s2),
           Text(
             noFleet
@@ -556,8 +661,10 @@ class _NothingChecked extends ConsumerWidget {
                         Text(
                           'A challan lookup needs the chassis and engine number. '
                           'An RC sync fills both in.',
-                          style:
-                              t.caption.copyWith(color: c.textMuted, height: 1.5),
+                          style: t.caption.copyWith(
+                            color: c.textMuted,
+                            height: 1.5,
+                          ),
                         ),
                       ],
                     ),
@@ -571,9 +678,11 @@ class _NothingChecked extends ConsumerWidget {
               width: double.infinity,
               child: FilledButton(
                 onPressed: () => context.push('/challans/sync'),
-                child: Text(blocked > 0
-                    ? 'Set up $blocked ${blocked == 1 ? 'lorry' : 'lorries'}'
-                    : 'Check all lorries'),
+                child: Text(
+                  blocked > 0
+                      ? 'Set up $blocked ${blocked == 1 ? 'lorry' : 'lorries'}'
+                      : 'Check all lorries',
+                ),
               ),
             ),
           ],
@@ -598,7 +707,12 @@ class _LoadingSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView(
-      padding: const EdgeInsets.fromLTRB(Space.gutter, 0, Space.gutter, Space.s8),
+      padding: const EdgeInsets.fromLTRB(
+        Space.gutter,
+        0,
+        Space.gutter,
+        Space.s8,
+      ),
       children: [
         const SkeletonBox(width: double.infinity, height: 132, radius: 12),
         const SizedBox(height: Space.s4),

@@ -80,7 +80,10 @@ class DocumentFile {
   bool get typeMismatch {
     final claimed = mimeType?.trim().toLowerCase();
     final actual = detectedType?.trim().toLowerCase();
-    if (claimed == null || actual == null || claimed.isEmpty || actual.isEmpty) {
+    if (claimed == null ||
+        actual == null ||
+        claimed.isEmpty ||
+        actual.isEmpty) {
       return false;
     }
     return claimed != actual;
@@ -93,6 +96,21 @@ class DocumentFile {
 
   bool get isExpired => state == ExpiryState.expired;
   bool get isExpiringSoon => state == ExpiryState.soon;
+
+  /// Whether this can be drawn inside the app.
+  ///
+  /// Decided on the **detected** type, not the claimed one, and refused
+  /// outright when the two disagree: handing bytes that are not what they say
+  /// they are to an image decoder is how a viewer turns into a grey box with
+  /// no explanation. The server accepts only JPEG, PNG and PDF, so images are
+  /// exactly the first two.
+  bool get canPreviewInApp {
+    if (typeMismatch) return false;
+    final type = (detectedType ?? mimeType ?? '').toLowerCase();
+    return type.contains('jpeg') ||
+        type.contains('jpg') ||
+        type.contains('png');
+  }
 
   /// The extension to save a downloaded copy under.
   ///
@@ -119,7 +137,10 @@ class DocumentFile {
   /// "PDF · 1.2 MB · 14 Mar 2025"
   String get subtitle {
     final bits = <String>[
-      if (isPdf) 'PDF' else if (isImage) (mimeType!.split('/').last.toUpperCase()),
+      if (isPdf)
+        'PDF'
+      else if (isImage)
+        (mimeType!.split('/').last.toUpperCase()),
       if (sizeLabel.isNotEmpty) sizeLabel,
       if (uploadedDate != null) shortDate(uploadedDate!),
     ];
@@ -143,7 +164,8 @@ class DocumentFile {
       id: j['document_id']?.toString() ?? j['_id']?.toString() ?? '',
       ownerType: DocOwner.from(j['owner_type']?.toString()),
       ownerId: j['owner_id']?.toString() ?? '',
-      name: _str(j['display_name']) ??
+      name:
+          _str(j['display_name']) ??
           _str(j['original_name']) ??
           _str(j['filename']) ??
           'Untitled document',
@@ -154,24 +176,27 @@ class DocumentFile {
       validityDate: _date(j['validity_date']),
       uploadedDate: _date(j['uploaded_date']) ?? _date(j['created_at']),
       reminderOffsets: offsets is List
-          ? offsets.map((e) => (e as num?)?.toInt() ?? 0).where((e) => e > 0).toList()
+          ? offsets
+                .map((e) => (e as num?)?.toInt() ?? 0)
+                .where((e) => e > 0)
+                .toList()
           : const [30, 7, 3, 1],
     );
   }
 
   DocumentFile copyWith({String? name}) => DocumentFile(
-        id: id,
-        ownerType: ownerType,
-        ownerId: ownerId,
-        name: name ?? this.name,
-        docType: docType,
-        mimeType: mimeType,
-        detectedType: detectedType,
-        sizeBytes: sizeBytes,
-        validityDate: validityDate,
-        uploadedDate: uploadedDate,
-        reminderOffsets: reminderOffsets,
-      );
+    id: id,
+    ownerType: ownerType,
+    ownerId: ownerId,
+    name: name ?? this.name,
+    docType: docType,
+    mimeType: mimeType,
+    detectedType: detectedType,
+    sizeBytes: sizeBytes,
+    validityDate: validityDate,
+    uploadedDate: uploadedDate,
+    reminderOffsets: reminderOffsets,
+  );
 }
 
 /// Documents grouped by what they belong to. You look for "that lorry's
@@ -189,6 +214,24 @@ class DocumentGroup {
 
   int get expiredCount => documents.where((d) => d.isExpired).length;
   int get expiringCount => documents.where((d) => d.isExpiringSoon).length;
+}
+
+/// List or grid. A grid shows more folders at once and reads faster when you
+/// know the plate you are after; a list carries the second line — expiry,
+/// size, date — that a grid tile has no room for. Neither is right for
+/// everyone, so it is a choice rather than a decision.
+enum DocView { list, grid }
+
+/// How the library is ordered. The label is shown above the list, because a
+/// list whose order is not stated is a list the reader cannot trust.
+enum DocSort {
+  urgency('Most urgent first'),
+  newest('Newest first'),
+  name('Name A-Z');
+
+  const DocSort(this.label);
+
+  final String label;
 }
 
 class DocumentLibrary {
@@ -209,6 +252,18 @@ class DocumentLibrary {
   int countFor(DocOwner owner) =>
       documents.where((d) => d.ownerType == owner).length;
 
+  /// One folder, by the pair that identifies it.
+  ///
+  /// Looked up rather than passed through the route so a folder opened before
+  /// a refresh still shows the newest contents, and so the screen can tell
+  /// "this lorry has no papers" apart from "this lorry is gone".
+  DocumentGroup? groupFor(DocOwner ownerType, String ownerId) {
+    for (final g in groups) {
+      if (g.ownerType == ownerType && g.ownerId == ownerId) return g;
+    }
+    return null;
+  }
+
   /// Tally by owner over whatever list is handed in. The filter chips call
   /// this with the *unfiltered* set, so a bucket you are not currently looking
   /// at still shows its real count and stays reachable.
@@ -220,24 +275,76 @@ class DocumentLibrary {
     return out;
   }
 
-  factory DocumentLibrary.from(List<DocumentFile> docs, {DocOwner? filter}) {
-    final visible =
-        filter == null ? docs : docs.where((d) => d.ownerType == filter).toList();
+  /// Plates are written a dozen ways — `MH 12 AB 1234`, `MH12AB1234`,
+  /// `mh-12-ab-1234`. Searching for any of them has to find the others, so
+  /// both sides of the comparison lose their spaces and dashes first.
+  static String _squash(String s) =>
+      s.toLowerCase().replaceAll(RegExp(r'[\s\-]'), '');
 
-    // Group by owner, worst group first, then newest upload.
+  /// True when [d] answers [query]. Matches the document's own name, its free
+  /// text type, and the owner it is filed under — which for a lorry is the
+  /// registration number, so "search by lorry number" needs no separate field.
+  static bool _matches(DocumentFile d, String query) {
+    final q = query.trim().toLowerCase();
+    if (q.isEmpty) return true;
+    if (d.name.toLowerCase().contains(q)) return true;
+    if ((d.docType ?? '').toLowerCase().contains(q)) return true;
+    if (d.ownerId.toLowerCase().contains(q)) return true;
+    // Plate-shaped query against a plate-shaped owner id.
+    final sq = _squash(query);
+    return sq.isNotEmpty && _squash(d.ownerId).contains(sq);
+  }
+
+  static int _byNewest(DocumentFile a, DocumentFile b) {
+    final ad = a.uploadedDate, bd = b.uploadedDate;
+    if (ad == null && bd == null) return 0;
+    if (ad == null) return 1;
+    if (bd == null) return -1;
+    return bd.compareTo(ad);
+  }
+
+  /// Soonest expiry first among the documents that carry one; everything with
+  /// no validity date sorts after, newest first.
+  static int _byUrgency(DocumentFile a, DocumentFile b) {
+    final av = a.validityDate, bv = b.validityDate;
+    if (av != null && bv != null) return av.compareTo(bv);
+    if (av != null) return -1;
+    if (bv != null) return 1;
+    return _byNewest(a, b);
+  }
+
+  factory DocumentLibrary.from(
+    List<DocumentFile> docs, {
+    DocOwner? filter,
+    String query = '',
+    DocSort sort = DocSort.urgency,
+  }) {
+    final visible = docs
+        .where((d) => filter == null || d.ownerType == filter)
+        .where((d) => _matches(d, query))
+        .toList();
+
+    final rowOrder = switch (sort) {
+      DocSort.urgency => _byUrgency,
+      DocSort.newest => _byNewest,
+      DocSort.name =>
+        (DocumentFile a, DocumentFile b) =>
+            a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+    };
+
+    // The flat list is ordered too, not just the groups. A library whose
+    // `documents` disagreed with its `groups` about what comes first would be
+    // a trap for the next caller that reads the flat one.
+    visible.sort(rowOrder);
+
+    // Group by owner. What "first" means then depends on the chosen order.
     final byOwner = <String, List<DocumentFile>>{};
     for (final d in visible) {
       byOwner.putIfAbsent('${d.ownerType.name}::${d.ownerId}', () => []).add(d);
     }
 
     final groups = byOwner.entries.map((e) {
-      final list = [...e.value]..sort((a, b) {
-          final ad = a.uploadedDate, bd = b.uploadedDate;
-          if (ad == null && bd == null) return 0;
-          if (ad == null) return 1;
-          if (bd == null) return -1;
-          return bd.compareTo(ad);
-        });
+      final list = [...e.value]..sort(rowOrder);
       return DocumentGroup(
         ownerType: list.first.ownerType,
         ownerId: list.first.ownerId,
@@ -246,11 +353,20 @@ class DocumentLibrary {
     }).toList();
 
     groups.sort((a, b) {
-      final byExpired = b.expiredCount.compareTo(a.expiredCount);
-      if (byExpired != 0) return byExpired;
-      final byExpiring = b.expiringCount.compareTo(a.expiringCount);
-      if (byExpiring != 0) return byExpiring;
-      return a.ownerId.compareTo(b.ownerId);
+      switch (sort) {
+        case DocSort.urgency:
+          final byExpired = b.expiredCount.compareTo(a.expiredCount);
+          if (byExpired != 0) return byExpired;
+          final byExpiring = b.expiringCount.compareTo(a.expiringCount);
+          if (byExpiring != 0) return byExpiring;
+          return a.ownerId.compareTo(b.ownerId);
+        case DocSort.newest:
+          // A group is as new as its newest paper, which is the first row
+          // under this order.
+          return _byNewest(a.documents.first, b.documents.first);
+        case DocSort.name:
+          return a.ownerId.toLowerCase().compareTo(b.ownerId.toLowerCase());
+      }
     });
 
     return DocumentLibrary(

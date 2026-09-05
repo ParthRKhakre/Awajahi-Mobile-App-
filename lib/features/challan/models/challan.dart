@@ -94,17 +94,26 @@ class Challan {
   factory Challan.fromJson(Map<dynamic, dynamic> j) {
     Money amount;
     try {
-      amount = Money.from(_pick(j, ['amount', 'challan_amount', 'fine_amount']));
+      amount = Money.from(
+        _pick(j, ['amount', 'challan_amount', 'fine_amount']),
+      );
     } on FormatException {
       amount = Money.zero;
     }
 
     return Challan(
       raw: j.map((k, v) => MapEntry(k.toString(), v)),
-      number: _str(j, ['challan_number', 'challan_no', 'challanNumber', 'number']),
+      number: _str(j, [
+        'challan_number',
+        'challan_no',
+        'challanNumber',
+        'number',
+      ]),
       offence: _str(j, ['offense', 'offence', 'offense_details', 'violation']),
       amount: amount,
-      date: parseProviderDate(_str(j, ['date', 'challan_date', 'offense_date'])),
+      date: parseProviderDate(
+        _str(j, ['date', 'challan_date', 'offense_date']),
+      ),
       state: _str(j, ['state', 'challan_state', 'rto_state']),
       status: _str(j, ['status', 'challan_status', 'payment_status']),
       documentUrl: _str(j, ['document_url', 'documentUrl', 'challan_url']),
@@ -207,14 +216,20 @@ class TruckChallans {
       pendingCount: (d['challan_pending_count'] as num?)?.toInt() ?? 0,
       pendingAmount: amount,
       totalCount: (d['challan_total_count'] as num?)?.toInt() ?? 0,
-      lastChecked: DateTime.tryParse(d['challan_last_checked']?.toString() ?? ''),
+      lastChecked: DateTime.tryParse(
+        d['challan_last_checked']?.toString() ?? '',
+      ),
       blacklisted: d['blacklist_status'] == true,
     );
   }
 }
 
 /// The rollups a truck carries alongside its challan array.
-typedef ChallanRollups = ({bool hasPending, int pendingCount, num totalPending});
+typedef ChallanRollups = ({
+  bool hasPending,
+  int pendingCount,
+  num totalPending,
+});
 
 /// Recompute a truck's challan rollups from the raw stored array.
 ///
@@ -249,6 +264,23 @@ ChallanRollups recomputeRollups(List<dynamic> challans) {
   );
 }
 
+/// How the challan lists are ordered.
+///
+/// The unpaid list is grouped by lorry, so amount and lorry sort the groups
+/// while `oldest` reaches inside them for the earliest offence date — that is
+/// the one an owner is actually chasing, and it is not the same lorry as the
+/// one that owes the most.
+enum ChallanSort {
+  amount('Most owed first'),
+  oldest('Oldest first'),
+  newest('Newest first'),
+  lorry('Lorry A-Z');
+
+  const ChallanSort(this.label);
+
+  final String label;
+}
+
 /// F1-03 — the number the owner opens the app for.
 class FleetChallanSummary {
   const FleetChallanSummary({
@@ -277,7 +309,8 @@ class FleetChallanSummary {
   final int staleCount;
 
   int get fleetSize => trucks.length;
-  bool get allClear => pendingCount == 0 && needIdentityCount == 0 && checkedCount > 0;
+  bool get allClear =>
+      pendingCount == 0 && needIdentityCount == 0 && checkedCount > 0;
   int get checkedCount => trucks.where((t) => !t.neverChecked).length;
   bool get nothingChecked => checkedCount == 0;
 
@@ -287,9 +320,73 @@ class FleetChallanSummary {
     final list = trucks.where((t) => t.unpaid.isNotEmpty).toList();
     list.sort((a, b) {
       final byAmount = b.pendingAmount.compareTo(a.pendingAmount);
-      return byAmount != 0 ? byAmount : b.pendingCount.compareTo(a.pendingCount);
+      return byAmount != 0
+          ? byAmount
+          : b.pendingCount.compareTo(a.pendingCount);
     });
     return list;
+  }
+
+  /// The unpaid groups under [sort]. `withPending` is the amount-first
+  /// default this delegates to, kept so existing callers and its test are
+  /// untouched.
+  List<TruckChallans> withPendingSorted(ChallanSort sort) {
+    final list = withPending;
+    switch (sort) {
+      case ChallanSort.amount:
+        return list;
+      case ChallanSort.lorry:
+        return list..sort((a, b) => a.truckNo.compareTo(b.truckNo));
+      case ChallanSort.oldest:
+      case ChallanSort.newest:
+        DateTime? edge(TruckChallans t) {
+          DateTime? out;
+          for (final c in t.unpaid) {
+            final d = c.date;
+            if (d == null) continue;
+            if (out == null ||
+                (sort == ChallanSort.oldest
+                    ? d.isBefore(out)
+                    : d.isAfter(out))) {
+              out = d;
+            }
+          }
+          return out;
+        }
+
+        return list..sort((a, b) {
+          final da = edge(a), db = edge(b);
+          // A lorry with no dated challan cannot be ordered by date, so it
+          // sorts last rather than pretending to be the oldest.
+          if (da == null && db == null) return 0;
+          if (da == null) return 1;
+          if (db == null) return -1;
+          return sort == ChallanSort.oldest
+              ? da.compareTo(db)
+              : db.compareTo(da);
+        });
+    }
+  }
+
+  /// The paid rows under [sort]. `allPaid` is newest-first.
+  List<(TruckChallans, Challan)> allPaidSorted(ChallanSort sort) {
+    final list = allPaid;
+    switch (sort) {
+      case ChallanSort.newest:
+        return list;
+      case ChallanSort.lorry:
+        return list..sort((a, b) => a.$1.truckNo.compareTo(b.$1.truckNo));
+      case ChallanSort.amount:
+        return list..sort((a, b) => b.$2.amount.compareTo(a.$2.amount));
+      case ChallanSort.oldest:
+        return list..sort((a, b) {
+          final da = a.$2.date, db = b.$2.date;
+          if (da == null && db == null) return 0;
+          if (da == null) return 1;
+          if (db == null) return -1;
+          return da.compareTo(db);
+        });
+    }
   }
 
   List<(TruckChallans, Challan)> get allPaid {

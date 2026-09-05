@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/tokens.dart';
@@ -27,7 +28,8 @@ class _TripTabsState extends ConsumerState<TripTabs> {
   void initState() {
     super.initState();
     Future.microtask(
-        () => ref.read(tripLedgersProvider(widget.tripId).notifier).ensure(_tab));
+      () => ref.read(tripLedgersProvider(widget.tripId).notifier).ensure(_tab),
+    );
   }
 
   void _select(TripTab tab) {
@@ -97,8 +99,9 @@ class _Segments extends StatelessWidget {
                     tab.label,
                     style: t.label.copyWith(
                       color: tab == selected ? c.text : c.textMuted,
-                      fontWeight:
-                          tab == selected ? FontWeight.w600 : FontWeight.w500,
+                      fontWeight: tab == selected
+                          ? FontWeight.w600
+                          : FontWeight.w500,
                     ),
                   ),
                 ),
@@ -124,11 +127,13 @@ class _LedgerPanel extends StatelessWidget {
     if (state == null || state!.loading) {
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: Space.s5),
-        child: Column(children: [
-          SkeletonBox(width: double.infinity, height: 16),
-          SizedBox(height: Space.s3),
-          SkeletonBox(width: double.infinity, height: 16),
-        ]),
+        child: Column(
+          children: [
+            SkeletonBox(width: double.infinity, height: 16),
+            SizedBox(height: Space.s3),
+            SkeletonBox(width: double.infinity, height: 16),
+          ],
+        ),
       );
     }
 
@@ -172,12 +177,16 @@ class _LedgerPanel extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: Space.s3 + 1),
           child: Row(
             children: [
-              Text('${ledger.entries.length} '
-                  '${ledger.entries.length == 1 ? "entry" : "entries"}',
-                  style: t.caption.copyWith(color: c.textDim)),
+              Text(
+                '${ledger.entries.length} '
+                '${ledger.entries.length == 1 ? "entry" : "entries"}',
+                style: t.caption.copyWith(color: c.textDim),
+              ),
               const Spacer(),
-              Text(ledger.total.format(),
-                  style: t.bodyStrong.copyWith(color: c.text).tnum),
+              Text(
+                ledger.total.format(),
+                style: t.bodyStrong.copyWith(color: c.text).tnum,
+              ),
             ],
           ),
         ),
@@ -208,10 +217,12 @@ class _Row extends StatelessWidget {
                 Row(
                   children: [
                     Flexible(
-                      child: Text(entry.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: t.body.copyWith(color: c.text)),
+                      child: Text(
+                        entry.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: t.body.copyWith(color: c.text),
+                      ),
                     ),
                     if (entry.hasAttachment) ...[
                       const SizedBox(width: 6),
@@ -286,33 +297,46 @@ class _DocsPanel extends ConsumerWidget {
       children: [
         for (var i = 0; i < docs.length; i++) ...[
           if (i != 0) Divider(height: 1, color: c.border),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: Space.s3),
-            child: Row(
-              children: [
-                Icon(
-                  docs[i].isPdf
-                      ? Icons.picture_as_pdf_outlined
-                      : Icons.image_outlined,
-                  size: 18,
-                  color: c.textMuted,
-                ),
-                const SizedBox(width: Space.s3),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(docs[i].name,
+          // These rows listed a trip's papers but had no tap target at all, so
+          // the only way to open one was to leave the trip and find it again
+          // in the library. The detail screen owns open, rename, share and
+          // delete, so it is the right destination rather than a second viewer.
+          InkWell(
+            onTap: () =>
+                context.push('/documents/${Uri.encodeComponent(docs[i].id)}'),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: Space.s3),
+              child: Row(
+                children: [
+                  Icon(
+                    docs[i].isPdf
+                        ? Icons.picture_as_pdf_outlined
+                        : Icons.image_outlined,
+                    size: 18,
+                    color: c.textMuted,
+                  ),
+                  const SizedBox(width: Space.s3),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          docs[i].name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: t.body.copyWith(color: c.text)),
-                      const SizedBox(height: 2),
-                      Text(docs[i].subtitle,
-                          style: t.caption.copyWith(color: c.textDim).tnum),
-                    ],
+                          style: t.body.copyWith(color: c.text),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          docs[i].subtitle,
+                          style: t.caption.copyWith(color: c.textDim).tnum,
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                  Icon(Icons.chevron_right, size: 18, color: c.textDim),
+                ],
+              ),
             ),
           ),
         ],

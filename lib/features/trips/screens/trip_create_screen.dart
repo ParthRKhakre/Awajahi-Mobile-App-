@@ -7,6 +7,7 @@ import '../../../core/money/money.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/time/ist.dart';
+import '../models/cities.dart';
 import '../models/trip_draft.dart';
 import '../trip_controller.dart';
 
@@ -65,15 +66,15 @@ class _TripCreateScreenState extends ConsumerState<TripCreateScreen> {
   }
 
   void _set(TripDraft next) => setState(() {
-        _draft = next;
-        _error = null;
-      });
+    _draft = next;
+    _error = null;
+  });
 
   bool get _stepDone => switch (_step) {
-        0 => _draft.step1Done,
-        1 => _draft.step2Done,
-        _ => _draft.step3Done,
-      };
+    0 => _draft.step1Done,
+    1 => _draft.step2Done,
+    _ => _draft.step3Done,
+  };
 
   Future<void> _submit() async {
     if (!_draft.canSubmit || _submitting) return;
@@ -85,7 +86,9 @@ class _TripCreateScreenState extends ConsumerState<TripCreateScreen> {
     final router = GoRouter.of(context);
     final messenger = ScaffoldMessenger.of(context);
     try {
-      final trip = await ref.read(tripRepositoryProvider).create(
+      final trip = await ref
+          .read(tripRepositoryProvider)
+          .create(
             _draft,
             // One key for this trip, minted before the first attempt. A retry
             // must reuse it or a flaky connection books the trip twice.
@@ -93,9 +96,9 @@ class _TripCreateScreenState extends ConsumerState<TripCreateScreen> {
           );
       await ref.read(tripListProvider.notifier).refresh();
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(
-        content: Text('Trip ${trip?.number ?? "created"}.'),
-      ));
+      messenger.showSnackBar(
+        SnackBar(content: Text('Trip ${trip?.reference ?? "created"}.')),
+      );
       router.pop();
     } catch (e) {
       if (!mounted) return;
@@ -137,27 +140,27 @@ class _TripCreateScreenState extends ConsumerState<TripCreateScreen> {
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(
-                  Space.gutter, Space.s4, Space.gutter, Space.s8),
+                Space.gutter,
+                Space.s4,
+                Space.gutter,
+                Space.s8,
+              ),
               children: [
                 switch (_step) {
                   0 => _StepRoute(
-                      draft: _draft,
-                      origin: _origin,
-                      destination: _destination,
-                      onChanged: _set,
-                    ),
-                  1 => _StepLorry(
-                      draft: _draft,
-                      hire: _hire,
-                      onChanged: _set,
-                    ),
+                    draft: _draft,
+                    origin: _origin,
+                    destination: _destination,
+                    onChanged: _set,
+                  ),
+                  1 => _StepLorry(draft: _draft, hire: _hire, onChanged: _set),
                   _ => _StepMoney(
-                      draft: _draft,
-                      freight: _freight,
-                      lr: _lr,
-                      fm: _fm,
-                      onChanged: _set,
-                    ),
+                    draft: _draft,
+                    freight: _freight,
+                    lr: _lr,
+                    fm: _fm,
+                    onChanged: _set,
+                  ),
                 },
                 if (_error != null) ...[
                   const SizedBox(height: Space.s4),
@@ -167,17 +170,24 @@ class _TripCreateScreenState extends ConsumerState<TripCreateScreen> {
                       color: c.tint(c.danger),
                       borderRadius: Radii.controlBorder,
                       border: Border.all(
-                          color: c.danger.withValues(alpha: 0.30)),
-                    ),
-                    child: Row(children: [
-                      Icon(Icons.error_outline, size: 17, color: c.danger),
-                      const SizedBox(width: 9),
-                      Expanded(
-                        child: Text(_error!,
-                            style: context.text.label
-                                .copyWith(color: c.danger, height: 1.45)),
+                        color: c.danger.withValues(alpha: 0.30),
                       ),
-                    ]),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.error_outline, size: 17, color: c.danger),
+                        const SizedBox(width: 9),
+                        Expanded(
+                          child: Text(
+                            _error!,
+                            style: context.text.label.copyWith(
+                              color: c.danger,
+                              height: 1.45,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ],
@@ -192,7 +202,11 @@ class _TripCreateScreenState extends ConsumerState<TripCreateScreen> {
             border: Border(top: BorderSide(color: c.border)),
           ),
           padding: const EdgeInsets.fromLTRB(
-              Space.gutter, Space.s3, Space.gutter, Space.s3),
+            Space.gutter,
+            Space.s3,
+            Space.gutter,
+            Space.s3,
+          ),
           child: FilledButton(
             onPressed: !_stepDone || _submitting
                 ? null
@@ -202,7 +216,9 @@ class _TripCreateScreenState extends ConsumerState<TripCreateScreen> {
                     width: 18,
                     height: 18,
                     child: CircularProgressIndicator(
-                        strokeWidth: 2, color: c.onPrimary),
+                      strokeWidth: 2,
+                      color: c.onPrimary,
+                    ),
                   )
                 : Text(
                     _step < 2 ? 'Next' : 'Create trip',
@@ -228,7 +244,11 @@ class _Progress extends StatelessWidget {
     final t = context.text;
     return Padding(
       padding: const EdgeInsets.fromLTRB(
-          Space.gutter, 0, Space.gutter, Space.s2),
+        Space.gutter,
+        0,
+        Space.gutter,
+        Space.s2,
+      ),
       child: Row(
         children: [
           for (var i = 0; i < 3; i++) ...[
@@ -249,8 +269,7 @@ class _Progress extends StatelessWidget {
                     _labels[i],
                     style: t.caption.copyWith(
                       color: i <= step ? c.primary : c.textDim,
-                      fontWeight:
-                          i == step ? FontWeight.w600 : FontWeight.w500,
+                      fontWeight: i == step ? FontWeight.w600 : FontWeight.w500,
                     ),
                   ),
                 ],
@@ -284,17 +303,15 @@ class _StepRoute extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _Label('Where is it going?'),
-        TextField(
+        _CityField(
           controller: origin,
-          textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(labelText: 'From'),
+          label: 'From',
           onChanged: (v) => onChanged(draft.copyWith(origin: v)),
         ),
         const SizedBox(height: Space.s3),
-        TextField(
+        _CityField(
           controller: destination,
-          textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(labelText: 'To'),
+          label: 'To',
           onChanged: (v) => onChanged(draft.copyWith(destination: v)),
         ),
         const SizedBox(height: Space.s5),
@@ -314,6 +331,134 @@ class _StepRoute extends ConsumerWidget {
           onPicked: (d) => onChanged(draft.copyWith(startDate: d)),
         ),
       ],
+    );
+  }
+}
+
+/// From / To, with the bundled city list offered as you type.
+///
+/// Deliberately an autocomplete over a plain field rather than a picker sheet:
+/// a picker would make the list authoritative, and plenty of freight moves to
+/// a mandi or a plant gate that is on no list. Typing anything is still
+/// allowed and still submits — this only saves the common case from being
+/// spelled out, and spelled differently by two people on two days.
+class _CityField extends StatefulWidget {
+  const _CityField({
+    required this.controller,
+    required this.label,
+    required this.onChanged,
+  });
+
+  final TextEditingController controller;
+  final String label;
+  final ValueChanged<String> onChanged;
+
+  @override
+  State<_CityField> createState() => _CityFieldState();
+}
+
+class _CityFieldState extends State<_CityField> {
+  final _focus = FocusNode();
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  /// Cities that start with what was typed come before cities that merely
+  /// contain it, so "Nag" offers Nagpur before Sri Ganganagar. Within each
+  /// band the list keeps its own tonnage order.
+  Iterable<String> _suggest(String raw) {
+    final q = raw.trim().toLowerCase();
+    if (q.isEmpty) return const [];
+    final starts = <String>[];
+    final contains = <String>[];
+    for (final city in kIndianCities) {
+      final lower = city.toLowerCase();
+      if (lower == q) continue; // Already typed in full; nothing to offer.
+      if (lower.startsWith(q)) {
+        starts.add(city);
+      } else if (lower.contains(q)) {
+        contains.add(city);
+      }
+    }
+    return [...starts, ...contains].take(8);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = context.text;
+
+    return LayoutBuilder(
+      builder: (context, constraints) => RawAutocomplete<String>(
+        textEditingController: widget.controller,
+        focusNode: _focus,
+        optionsBuilder: (value) => _suggest(value.text),
+        onSelected: widget.onChanged,
+        fieldViewBuilder: (context, ctrl, node, onSubmitted) => TextField(
+          controller: ctrl,
+          focusNode: node,
+          textCapitalization: TextCapitalization.words,
+          textInputAction: TextInputAction.next,
+          decoration: InputDecoration(labelText: widget.label),
+          onChanged: widget.onChanged,
+          onSubmitted: (_) => onSubmitted(),
+        ),
+        optionsViewBuilder: (context, onSelected, options) => Align(
+          alignment: Alignment.topLeft,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Material(
+              color: c.surface3,
+              elevation: 4,
+              borderRadius: Radii.controlBorder,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: constraints.maxWidth,
+                  maxHeight: 232,
+                ),
+                child: ListView.builder(
+                  padding: EdgeInsets.zero,
+                  shrinkWrap: true,
+                  itemCount: options.length,
+                  itemBuilder: (context, i) {
+                    final city = options.elementAt(i);
+                    return InkWell(
+                      onTap: () => onSelected(city),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: Space.s3 + 2,
+                          vertical: Space.s3,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.place_outlined,
+                              size: 16,
+                              color: c.textDim,
+                            ),
+                            const SizedBox(width: Space.s2 + 2),
+                            Expanded(
+                              child: Text(
+                                city,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: t.body.copyWith(color: c.text),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -345,34 +490,36 @@ class _StepLorryState extends ConsumerState<_StepLorry> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _Label('Whose lorry?'),
-        Row(children: [
-          Expanded(
-            child: _Choice(
-              label: 'Mine',
-              selected: !d.hired,
-              // Switching ownership invalidates the lorry, driver and
-              // supplier: the availability call is scoped by it.
-              onTap: () => widget.onChanged(d.copyWith(
-                hired: false,
-                clearTruck: true,
-                clearDriver: true,
-                clearSupplier: true,
-              )),
+        Row(
+          children: [
+            Expanded(
+              child: _Choice(
+                label: 'Mine',
+                selected: !d.hired,
+                // Switching ownership invalidates the lorry, driver and
+                // supplier: the availability call is scoped by it.
+                onTap: () => widget.onChanged(
+                  d.copyWith(
+                    hired: false,
+                    clearTruck: true,
+                    clearDriver: true,
+                    clearSupplier: true,
+                  ),
+                ),
+              ),
             ),
-          ),
-          const SizedBox(width: Space.s3),
-          Expanded(
-            child: _Choice(
-              label: 'Hired',
-              selected: d.hired,
-              onTap: () => widget.onChanged(d.copyWith(
-                hired: true,
-                clearTruck: true,
-                clearDriver: true,
-              )),
+            const SizedBox(width: Space.s3),
+            Expanded(
+              child: _Choice(
+                label: 'Hired',
+                selected: d.hired,
+                onTap: () => widget.onChanged(
+                  d.copyWith(hired: true, clearTruck: true, clearDriver: true),
+                ),
+              ),
             ),
-          ),
-        ]),
+          ],
+        ),
 
         if (d.hired) ...[
           const SizedBox(height: Space.s5),
@@ -382,11 +529,13 @@ class _StepLorryState extends ConsumerState<_StepLorry> {
             value: d.supplierName,
             title: 'Supplier',
             load: () => repo.suppliers(),
-            onPicked: (o) => widget.onChanged(d.copyWith(
-              supplierId: o.id,
-              supplierName: o.label,
-              clearTruck: true,
-            )),
+            onPicked: (o) => widget.onChanged(
+              d.copyWith(
+                supplierId: o.id,
+                supplierName: o.label,
+                clearTruck: true,
+              ),
+            ),
           ),
         ],
 
@@ -403,8 +552,7 @@ class _StepLorryState extends ConsumerState<_StepLorry> {
             hired: d.hired,
             supplierId: d.supplierId,
             startDate: d.startDate,
-          ))
-              .trucks,
+          )).trucks,
           onPicked: (o) => widget.onChanged(d.copyWith(truckNo: o.id)),
         ),
 
@@ -418,10 +566,9 @@ class _StepLorryState extends ConsumerState<_StepLorry> {
             hired: d.hired,
             supplierId: d.supplierId,
             startDate: d.startDate,
-          ))
-              .drivers,
-          onPicked: (o) => widget.onChanged(
-              d.copyWith(driverId: o.id, driverName: o.label)),
+          )).drivers,
+          onPicked: (o) =>
+              widget.onChanged(d.copyWith(driverId: o.id, driverName: o.label)),
         ),
 
         if (d.hired) ...[
@@ -435,8 +582,7 @@ class _StepLorryState extends ConsumerState<_StepLorry> {
           const SizedBox(height: 6),
           Text(
             'Required for a hired lorry.',
-            style: context.text.caption
-                .copyWith(color: context.colors.textDim),
+            style: context.text.caption.copyWith(color: context.colors.textDim),
           ),
         ],
       ],
@@ -504,19 +650,24 @@ class _StepMoney extends StatelessWidget {
             borderRadius: Radii.cardBorder,
             border: Border.all(color: c.border),
           ),
-          child: Column(children: [
-            _Summary(label: 'Route', value: '${draft.origin} → ${draft.destination}'),
-            _Summary(label: 'Customer', value: draft.partyName ?? '—'),
-            _Summary(label: 'Lorry', value: draft.truckNo ?? '—'),
-            if (draft.hired)
-              _Summary(label: 'Hire cost', value: draft.hireCost.format()),
-            _Summary(
-              label: 'Starts',
-              value: draft.startDate == null
-                  ? '—'
-                  : longDate(draft.startDate!),
-            ),
-          ]),
+          child: Column(
+            children: [
+              _Summary(
+                label: 'Route',
+                value: '${draft.origin} → ${draft.destination}',
+              ),
+              _Summary(label: 'Customer', value: draft.partyName ?? '—'),
+              _Summary(label: 'Lorry', value: draft.truckNo ?? '—'),
+              if (draft.hired)
+                _Summary(label: 'Hire cost', value: draft.hireCost.format()),
+              _Summary(
+                label: 'Starts',
+                value: draft.startDate == null
+                    ? '—'
+                    : longDate(draft.startDate!),
+              ),
+            ],
+          ),
         ),
       ],
     );
@@ -535,15 +686,20 @@ class _Summary extends StatelessWidget {
     final t = context.text;
     return Padding(
       padding: const EdgeInsets.only(bottom: Space.s2 + 2),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(label, style: t.label.copyWith(color: c.textMuted)),
-        const SizedBox(width: Space.s4),
-        Expanded(
-          child: Text(value,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: t.label.copyWith(color: c.textMuted)),
+          const SizedBox(width: Space.s4),
+          Expanded(
+            child: Text(
+              value,
               textAlign: TextAlign.right,
-              style: t.label.copyWith(color: c.text).tnum),
-        ),
-      ]),
+              style: t.label.copyWith(color: c.text).tnum,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -562,13 +718,15 @@ class _Label extends StatelessWidget {
     final t = context.text;
     return Padding(
       padding: const EdgeInsets.only(bottom: 9),
-      child: Row(children: [
-        Text(text, style: t.label.copyWith(color: c.textMuted)),
-        if (optional) ...[
-          const SizedBox(width: 6),
-          Text('optional', style: t.caption.copyWith(color: c.textDim)),
+      child: Row(
+        children: [
+          Text(text, style: t.label.copyWith(color: c.textMuted)),
+          if (optional) ...[
+            const SizedBox(width: 6),
+            Text('optional', style: t.caption.copyWith(color: c.textDim)),
+          ],
         ],
-      ]),
+      ),
     );
   }
 }
@@ -596,7 +754,8 @@ class _Choice extends StatelessWidget {
           color: selected ? c.tint(c.primary) : Colors.transparent,
           borderRadius: Radii.controlBorder,
           border: Border.all(
-              color: selected ? c.primary.withValues(alpha: 0.5) : c.border),
+            color: selected ? c.primary.withValues(alpha: 0.5) : c.border,
+          ),
         ),
         alignment: Alignment.center,
         child: Text(
@@ -666,16 +825,18 @@ class _DateField extends StatelessWidget {
           borderRadius: Radii.controlBorder,
           border: Border.all(color: c.border),
         ),
-        child: Row(children: [
-          Icon(Icons.calendar_today_outlined, size: 17, color: c.textDim),
-          const SizedBox(width: Space.s3),
-          Text(
-            value == null ? 'Choose a date' : longDate(value!),
-            style: t.body
-                .copyWith(color: value == null ? c.textDim : c.text)
-                .tnum,
-          ),
-        ]),
+        child: Row(
+          children: [
+            Icon(Icons.calendar_today_outlined, size: 17, color: c.textDim),
+            const SizedBox(width: Space.s3),
+            Text(
+              value == null ? 'Choose a date' : longDate(value!),
+              style: t.body
+                  .copyWith(color: value == null ? c.textDim : c.text)
+                  .tnum,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -727,18 +888,21 @@ class _PickerField extends StatelessWidget {
           borderRadius: Radii.controlBorder,
           border: Border.all(color: c.border),
         ),
-        child: Row(children: [
-          Expanded(
-            child: Text(
-              value ?? hint,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: t.body.copyWith(
-                  color: value == null ? c.textDim : c.text),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                value ?? hint,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: t.body.copyWith(
+                  color: value == null ? c.textDim : c.text,
+                ),
+              ),
             ),
-          ),
-          Icon(Icons.expand_more, size: 20, color: c.textDim),
-        ]),
+            Icon(Icons.expand_more, size: 20, color: c.textDim),
+          ],
+        ),
       ),
     );
   }
@@ -775,115 +939,143 @@ class _PickerSheetState extends State<_PickerSheet> {
         color: c.surface3,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      padding: const EdgeInsets.fromLTRB(Space.gutter, Space.s3, Space.gutter, 0),
-      child: Column(children: [
-        Container(
-          width: 36,
-          height: 4,
-          decoration: BoxDecoration(
-            color: c.textMuted.withValues(alpha: 0.4),
-            borderRadius: Radii.pillBorder,
+      padding: const EdgeInsets.fromLTRB(
+        Space.gutter,
+        Space.s3,
+        Space.gutter,
+        0,
+      ),
+      child: Column(
+        children: [
+          Container(
+            width: 36,
+            height: 4,
+            decoration: BoxDecoration(
+              color: c.textMuted.withValues(alpha: 0.4),
+              borderRadius: Radii.pillBorder,
+            ),
           ),
-        ),
-        const SizedBox(height: Space.s4),
-        Row(children: [
-          Text(widget.title, style: t.titleM),
-          const Spacer(),
-          IconButton(
-            icon: Icon(Icons.close, size: 20, color: c.textMuted),
-            onPressed: () => Navigator.of(context).pop(),
+          const SizedBox(height: Space.s4),
+          Row(
+            children: [
+              Text(widget.title, style: t.titleM),
+              const Spacer(),
+              IconButton(
+                tooltip: 'Close',
+                icon: Icon(Icons.close, size: 20, color: c.textMuted),
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            ],
           ),
-        ]),
-        const SizedBox(height: Space.s2),
-        TextField(
-          autofocus: false,
-          decoration: const InputDecoration(hintText: 'Search'),
-          onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
-        ),
-        const SizedBox(height: Space.s3),
-        Expanded(
-          child: FutureBuilder<List<PickOption>>(
-            future: _future,
-            builder: (context, snap) {
-              if (snap.connectionState != ConnectionState.done) {
-                return const Center(child: CircularProgressIndicator());
-              }
-              if (snap.hasError) {
-                return Center(
-                  child: Text("Couldn't load these.",
-                      style: t.body.copyWith(color: c.textMuted)),
-                );
-              }
-              final all = snap.data ?? const <PickOption>[];
-              final rows = _query.isEmpty
-                  ? all
-                  : all
-                      .where((o) => o.label.toLowerCase().contains(_query))
-                      .toList();
-
-              if (rows.isEmpty) {
-                return Center(
-                  child: Text(
-                    all.isEmpty ? 'Nothing to choose from yet.' : 'No match.',
-                    style: t.body.copyWith(color: c.textMuted),
-                  ),
-                );
-              }
-
-              return ListView.separated(
-                itemCount: rows.length,
-                separatorBuilder: (_, _) =>
-                    Divider(height: 1, color: c.border),
-                itemBuilder: (context, i) {
-                  final o = rows[i];
-                  return InkWell(
-                    onTap: () => Navigator.of(context).pop(o),
-                    child: Padding(
-                      padding:
-                          const EdgeInsets.symmetric(vertical: Space.s3 + 2),
-                      child: Row(children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(o.label,
-                                  style: t.body.copyWith(color: c.text)),
-                              if (o.sublabel != null) ...[
-                                const SizedBox(height: 2),
-                                Text(o.sublabel!,
-                                    style: t.caption
-                                        .copyWith(color: c.textDim)),
-                              ],
-                            ],
-                          ),
-                        ),
-                        // Labelled, not hidden: a lorry that is out today may
-                        // still be the one being booked, and the server
-                        // allows it.
-                        if (o.busy)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: c.tint(c.warning),
-                              borderRadius: Radii.pillBorder,
-                            ),
-                            child: Row(mainAxisSize: MainAxisSize.min, children: [
-                              Text('On a trip',
-                                  style: t.caption.copyWith(
-                                      color: c.warning,
-                                      fontWeight: FontWeight.w600)),
-                            ]),
-                          ),
-                      ]),
+          const SizedBox(height: Space.s2),
+          TextField(
+            autofocus: false,
+            decoration: const InputDecoration(hintText: 'Search'),
+            onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
+          ),
+          const SizedBox(height: Space.s3),
+          Expanded(
+            child: FutureBuilder<List<PickOption>>(
+              future: _future,
+              builder: (context, snap) {
+                if (snap.connectionState != ConnectionState.done) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (snap.hasError) {
+                  return Center(
+                    child: Text(
+                      "Couldn't load these.",
+                      style: t.body.copyWith(color: c.textMuted),
                     ),
                   );
-                },
-              );
-            },
+                }
+                final all = snap.data ?? const <PickOption>[];
+                final rows = _query.isEmpty
+                    ? all
+                    : all
+                          .where((o) => o.label.toLowerCase().contains(_query))
+                          .toList();
+
+                if (rows.isEmpty) {
+                  return Center(
+                    child: Text(
+                      all.isEmpty ? 'Nothing to choose from yet.' : 'No match.',
+                      style: t.body.copyWith(color: c.textMuted),
+                    ),
+                  );
+                }
+
+                return ListView.separated(
+                  itemCount: rows.length,
+                  separatorBuilder: (_, _) =>
+                      Divider(height: 1, color: c.border),
+                  itemBuilder: (context, i) {
+                    final o = rows[i];
+                    return InkWell(
+                      onTap: () => Navigator.of(context).pop(o),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: Space.s3 + 2,
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    o.label,
+                                    style: t.body.copyWith(color: c.text),
+                                  ),
+                                  if (o.sublabel != null) ...[
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      o.sublabel!,
+                                      style: t.caption.copyWith(
+                                        color: c.textDim,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                            // Labelled, not hidden: a lorry that is out today may
+                            // still be the one being booked, and the server
+                            // allows it.
+                            if (o.busy)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: c.tint(c.warning),
+                                  borderRadius: Radii.pillBorder,
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      'On a trip',
+                                      style: t.caption.copyWith(
+                                        color: c.warning,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                );
+              },
+            ),
           ),
-        ),
-      ]),
+        ],
+      ),
     );
   }
 }

@@ -30,6 +30,7 @@ class ExpiringSoonScreen extends ConsumerWidget {
       backgroundColor: c.bg,
       appBar: AppBar(
         leading: IconButton(
+          tooltip: 'Back',
           icon: const Icon(Icons.arrow_back),
           onPressed: () => context.pop(),
         ),
@@ -41,22 +42,30 @@ class ExpiringSoonScreen extends ConsumerWidget {
     );
   }
 
-  Widget _body(BuildContext context, ComplianceState state, FleetCompliance fleet) {
+  Widget _body(
+    BuildContext context,
+    ComplianceState state,
+    FleetCompliance fleet,
+  ) {
     final items = fleet.expiringItems;
 
     if (items.isEmpty) {
-      return ListView(children: [
-        SizedBox(
-          height: 480,
-          child: EmptyState(
-            icon: Icons.verified_outlined,
-            title: fleet.validCount > 0 ? 'Nothing expiring' : 'Nothing checked yet',
-            body: fleet.validCount > 0
-                ? 'No paperwork across your fleet expires in the next 30 days.'
-                : "We don't have expiry dates for any of your lorries yet.",
+      return ListView(
+        children: [
+          SizedBox(
+            height: 480,
+            child: EmptyState(
+              icon: Icons.verified_outlined,
+              title: fleet.validCount > 0
+                  ? 'Nothing expiring'
+                  : 'Nothing checked yet',
+              body: fleet.validCount > 0
+                  ? 'No paperwork across your fleet expires in the next 30 days.'
+                  : "We don't have expiry dates for any of your lorries yet.",
+            ),
           ),
-        ),
-      ]);
+        ],
+      );
     }
 
     // Expired → this week → next 30 days. Worst first.
@@ -69,7 +78,12 @@ class ExpiringSoonScreen extends ConsumerWidget {
         .toList();
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(Space.gutter, 0, Space.gutter, Space.s8),
+      padding: const EdgeInsets.fromLTRB(
+        Space.gutter,
+        0,
+        Space.gutter,
+        Space.s8 * 2,
+      ),
       children: [
         if (state.offline && state.fetchedAt != null) ...[
           Align(
@@ -80,13 +94,25 @@ class ExpiringSoonScreen extends ConsumerWidget {
         ],
         Row(
           children: [
-            Expanded(child: _Counter(n: expired.length, label: 'Expired', danger: true)),
+            Expanded(
+              child: _Counter(
+                n: expired.length,
+                label: 'Expired',
+                danger: true,
+              ),
+            ),
             const SizedBox(width: Space.s2 + 2),
-            Expanded(child: _Counter(n: thisWeek.length + later.length, label: 'Next 30 days')),
+            Expanded(
+              child: _Counter(
+                n: thisWeek.length + later.length,
+                label: 'Next 30 days',
+              ),
+            ),
           ],
         ),
         const SizedBox(height: Space.s4),
-        if (expired.isNotEmpty) _group(context, 'Already expired', expired, true),
+        if (expired.isNotEmpty)
+          _group(context, 'Already expired', expired, true),
         if (thisWeek.isNotEmpty) _group(context, 'This week', thisWeek, false),
         if (later.isNotEmpty) _group(context, 'Next 30 days', later, false),
       ],
@@ -94,7 +120,11 @@ class ExpiringSoonScreen extends ConsumerWidget {
   }
 
   Widget _group(
-      BuildContext context, String title, List<ExpiryItem> items, bool danger) {
+    BuildContext context,
+    String title,
+    List<ExpiryItem> items,
+    bool danger,
+  ) {
     final c = context.colors;
     final t = context.text;
     return Column(
@@ -102,8 +132,10 @@ class ExpiringSoonScreen extends ConsumerWidget {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(2, Space.s4, 2, Space.s2),
-          child: Text(title.toUpperCase(),
-              style: t.eyebrow.copyWith(color: c.textDim)),
+          child: Text(
+            title.toUpperCase(),
+            style: t.eyebrow.copyWith(color: c.textDim),
+          ),
         ),
         Container(
           decoration: BoxDecoration(
@@ -151,8 +183,10 @@ class _Counter extends StatelessWidget {
       ),
       child: Column(
         children: [
-          Text('$n',
-              style: t.titleL.copyWith(color: n > 0 ? colour : c.textDim).tnum),
+          Text(
+            '$n',
+            style: t.titleL.copyWith(color: n > 0 ? colour : c.textDim).tnum,
+          ),
           const SizedBox(height: 2),
           Text(label, style: t.caption.copyWith(color: c.textMuted)),
         ],
@@ -180,9 +214,8 @@ class _Row extends StatelessWidget {
         : '${shortDate(item.date)} · ${days == 0 ? 'today' : 'in $days ${days == 1 ? 'day' : 'days'}'}';
 
     return InkWell(
-      onTap: () => context.push(
-        '/compliance/${Uri.encodeComponent(item.owner)}',
-      ),
+      onTap: () =>
+          context.push('/compliance/${Uri.encodeComponent(item.owner)}'),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: Space.s3),
         child: Row(
@@ -194,7 +227,11 @@ class _Row extends StatelessWidget {
                 color: c.tint(colour),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: Icon(Icons.local_shipping_outlined, size: 18, color: colour),
+              child: Icon(
+                Icons.local_shipping_outlined,
+                size: 18,
+                color: colour,
+              ),
             ),
             const SizedBox(width: Space.s3),
             Expanded(
@@ -209,7 +246,10 @@ class _Row extends StatelessWidget {
                         const TextSpan(text: '  ·  '),
                         TextSpan(
                           text: item.owner,
-                          style: t.plate.copyWith(color: c.textMuted, fontSize: 13),
+                          style: t.plate.copyWith(
+                            color: c.textMuted,
+                            fontSize: 13,
+                          ),
                         ),
                       ],
                     ),

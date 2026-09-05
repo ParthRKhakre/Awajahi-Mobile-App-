@@ -27,10 +27,15 @@ class ComplianceDashboardScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: c.bg,
       appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.pop(),
-        ),
+        // This is a tab root now, so there is usually nothing behind it. The
+        // arrow survives for the case where a drill-down pushed it.
+        leading: context.canPop()
+            ? IconButton(
+                tooltip: 'Back',
+                icon: const Icon(Icons.arrow_back),
+                onPressed: () => context.pop(),
+              )
+            : null,
         title: const Text('Compliance'),
         actions: [
           IconButton(
@@ -43,30 +48,42 @@ class ComplianceDashboardScreen extends ConsumerWidget {
       body: RefreshIndicator(
         color: c.primary,
         backgroundColor: c.surface2,
-        onRefresh: () => ref.read(complianceControllerProvider.notifier).refresh(),
+        onRefresh: () =>
+            ref.read(complianceControllerProvider.notifier).refresh(),
         child: _body(context, ref, state, fleet),
       ),
     );
   }
 
-  Widget _body(BuildContext context, WidgetRef ref, ComplianceState state,
-      FleetCompliance? fleet) {
+  Widget _body(
+    BuildContext context,
+    WidgetRef ref,
+    ComplianceState state,
+    FleetCompliance? fleet,
+  ) {
     if (fleet == null && state.error != null) {
-      return ListView(children: [
-        SizedBox(
-          height: MediaQuery.sizeOf(context).height * 0.7,
-          child: ErrorState(
-            message: "Couldn't load compliance",
-            onRetry: () =>
-                ref.read(complianceControllerProvider.notifier).refresh(),
+      return ListView(
+        children: [
+          SizedBox(
+            height: MediaQuery.sizeOf(context).height * 0.7,
+            child: ErrorState(
+              message: "Couldn't load compliance",
+              onRetry: () =>
+                  ref.read(complianceControllerProvider.notifier).refresh(),
+            ),
           ),
-        ),
-      ]);
+        ],
+      );
     }
 
     if (fleet == null) {
       return ListView(
-        padding: const EdgeInsets.fromLTRB(Space.gutter, 0, Space.gutter, Space.s8),
+        padding: const EdgeInsets.fromLTRB(
+          Space.gutter,
+          0,
+          Space.gutter,
+          Space.s8 * 2,
+        ),
         children: const [
           SkeletonBox(width: double.infinity, height: 70, radius: 12),
           SizedBox(height: Space.s4),
@@ -78,20 +95,27 @@ class ComplianceDashboardScreen extends ConsumerWidget {
     }
 
     if (fleet.trucks.isEmpty) {
-      return ListView(children: const [
-        SizedBox(
-          height: 480,
-          child: EmptyState(
-            icon: Icons.local_shipping_outlined,
-            title: 'No lorries yet',
-            body: 'Add a lorry and its paperwork will be tracked here.',
+      return ListView(
+        children: const [
+          SizedBox(
+            height: 480,
+            child: EmptyState(
+              icon: Icons.local_shipping_outlined,
+              title: 'No lorries yet',
+              body: 'Add a lorry and its paperwork will be tracked here.',
+            ),
           ),
-        ),
-      ]);
+        ],
+      );
     }
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(Space.gutter, 0, Space.gutter, Space.s8),
+      padding: const EdgeInsets.fromLTRB(
+        Space.gutter,
+        0,
+        Space.gutter,
+        Space.s8 * 2,
+      ),
       children: [
         if (state.offline && state.fetchedAt != null) ...[
           Align(
@@ -132,9 +156,8 @@ class _TruckCard extends StatelessWidget {
       color: c.card,
       borderRadius: Radii.cardBorder,
       child: InkWell(
-        onTap: () => context.push(
-          '/compliance/${Uri.encodeComponent(truck.truckNo)}',
-        ),
+        onTap: () =>
+            context.push('/compliance/${Uri.encodeComponent(truck.truckNo)}'),
         borderRadius: Radii.cardBorder,
         child: Container(
           padding: const EdgeInsets.all(Space.s3 + 1),
@@ -162,8 +185,10 @@ class _TruckCard extends StatelessWidget {
                   for (final d in truck.dates.where((d) => d.isRecorded))
                     ExpiryBadge(entry: d, compact: true),
                   if (truck.recorded.isEmpty)
-                    Text('Nothing on record yet',
-                        style: t.caption.copyWith(color: c.textDim)),
+                    Text(
+                      'Nothing on record yet',
+                      style: t.caption.copyWith(color: c.textDim),
+                    ),
                 ],
               ),
               if (truck.blacklisted || urgent != null) ...[
@@ -185,9 +210,11 @@ class _TruckCard extends StatelessWidget {
                         truck.blacklisted
                             ? 'Blacklisted by the RTO'
                             : '${urgent!.doc.label} · ${urgent.label}',
-                        style: t.caption.copyWith(
-                          color: truck.blacklisted ? c.danger : colour,
-                        ).tnum,
+                        style: t.caption
+                            .copyWith(
+                              color: truck.blacklisted ? c.danger : colour,
+                            )
+                            .tnum,
                       ),
                     ),
                   ],
@@ -236,11 +263,13 @@ class _WorstBadge extends StatelessWidget {
           const SizedBox(width: 5),
           Text(
             label,
-            style: t.caption.copyWith(
-              color: colour,
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-            ).tnum,
+            style: t.caption
+                .copyWith(
+                  color: colour,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                )
+                .tnum,
           ),
         ],
       ),

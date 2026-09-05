@@ -65,6 +65,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
         backgroundColor: c.bg,
         appBar: AppBar(
           leading: IconButton(
+            tooltip: 'Back',
             icon: const Icon(Icons.arrow_back),
             onPressed: () => context.pop(),
           ),
@@ -87,11 +88,16 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
       backgroundColor: c.bg,
       appBar: AppBar(
         leading: IconButton(
+          tooltip: 'Back',
           icon: const Icon(Icons.arrow_back),
           onPressed: () => context.pop(),
         ),
-        title: Text(trip.number,
-            style: context.text.titleM.copyWith(fontSize: 15).tnum),
+        // Matches the card that was tapped to get here. Landing on a
+        // different number than the one just tapped reads as the wrong trip.
+        title: Text(
+          trip.hasFmNo ? 'FM ${trip.reference}' : trip.reference,
+          style: context.text.titleM.copyWith(fontSize: 15).tnum,
+        ),
       ),
       body: RefreshIndicator(
         color: c.primary,
@@ -99,7 +105,11 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
         onRefresh: _refresh,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(
-              Space.gutter, 0, Space.gutter, Space.s8),
+            Space.gutter,
+            0,
+            Space.gutter,
+            Space.s8,
+          ),
           children: [
             _Header(trip: trip),
             const SizedBox(height: Space.s3 + 2),
@@ -137,7 +147,9 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
 
     setState(() => _advancing = true);
     try {
-      await ref.read(tripRepositoryProvider).advance(
+      await ref
+          .read(tripRepositoryProvider)
+          .advance(
             trip.id,
             next,
             // Minted here, before the request. A retry of the same tap must
@@ -152,13 +164,15 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
       );
     } catch (e) {
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(
-        content: Text(
-          e.toString().contains('Couldn')
-              ? "Couldn't reach the server. The trip has not moved."
-              : "Couldn't move this trip.",
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            e.toString().contains('Couldn')
+                ? "Couldn't reach the server. The trip has not moved."
+                : "Couldn't move this trip.",
+          ),
         ),
-      ));
+      );
     } finally {
       if (mounted) setState(() => _advancing = false);
     }
@@ -185,21 +199,28 @@ class _Header extends StatelessWidget {
               Row(
                 children: [
                   Flexible(
-                    child: Text(trip.origin,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: t.titleM),
+                    child: Text(
+                      trip.origin,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: t.titleM,
+                    ),
                   ),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 7),
-                    child:
-                        Icon(Icons.arrow_forward, size: 15, color: c.textDim),
+                    child: Icon(
+                      Icons.arrow_forward,
+                      size: 15,
+                      color: c.textDim,
+                    ),
                   ),
                   Flexible(
-                    child: Text(trip.destination,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: t.titleM),
+                    child: Text(
+                      trip.destination,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: t.titleM,
+                    ),
                   ),
                 ],
               ),
@@ -207,19 +228,24 @@ class _Header extends StatelessWidget {
               Row(
                 children: [
                   if (trip.truckNo != null) ...[
-                    Text(trip.truckNo!,
-                        style:
-                            t.plate.copyWith(color: c.textMuted, fontSize: 12)),
+                    Text(
+                      trip.truckNo!,
+                      style: t.plate.copyWith(color: c.textMuted, fontSize: 12),
+                    ),
                     if (trip.driver != null)
-                      Text('  ·  ',
-                          style: t.caption.copyWith(color: c.textDim)),
+                      Text(
+                        '  ·  ',
+                        style: t.caption.copyWith(color: c.textDim),
+                      ),
                   ],
                   if (trip.driver != null)
                     Flexible(
-                      child: Text(trip.driver!.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: t.caption.copyWith(color: c.textMuted)),
+                      child: Text(
+                        trip.driver!.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: t.caption.copyWith(color: c.textMuted),
+                      ),
                     ),
                 ],
               ),
@@ -295,8 +321,9 @@ class TripTimeline extends StatelessWidget {
                       color: s.wire == now
                           ? c.status[now]
                           : (s.wire < now ? c.textMuted : c.textDim),
-                      fontWeight:
-                          s.wire == now ? FontWeight.w600 : FontWeight.w500,
+                      fontWeight: s.wire == now
+                          ? FontWeight.w600
+                          : FontWeight.w500,
                     ),
                   ),
                 ],
@@ -360,10 +387,13 @@ class _MoneyReceipt extends StatelessWidget {
     final t = context.text;
 
     final billable = Money.fromPaise(
-        trip.freight.paise + trip.pnl.chargesToBill.paise);
-    final due = Money.fromPaise(billable.paise -
-        trip.pnl.payments.paise -
-        trip.pnl.chargesNotToBill.paise);
+      trip.freight.paise + trip.pnl.chargesToBill.paise,
+    );
+    final due = Money.fromPaise(
+      billable.paise -
+          trip.pnl.payments.paise -
+          trip.pnl.chargesNotToBill.paise,
+    );
 
     return Container(
       padding: const EdgeInsets.all(Space.s4),
@@ -383,7 +413,11 @@ class _MoneyReceipt extends StatelessWidget {
             ),
           ],
           const _Rule(),
-          _Line(label: 'Total billable', value: billable.format(), strong: true),
+          _Line(
+            label: 'Total billable',
+            value: billable.format(),
+            strong: true,
+          ),
           if (trip.pnl.payments.paise != 0) ...[
             const SizedBox(height: 9),
             _Line(
@@ -443,14 +477,17 @@ class _Line extends StatelessWidget {
     final t = context.text;
     return Row(
       children: [
-        Text(label,
-            style: t.label
-                .copyWith(color: strong ? c.text : c.textMuted)),
+        Text(
+          label,
+          style: t.label.copyWith(color: strong ? c.text : c.textMuted),
+        ),
         const Spacer(),
-        Text(value,
-            style: (strong ? t.body : t.body)
-                .copyWith(color: colour ?? c.text)
-                .tnum),
+        Text(
+          value,
+          style: (strong ? t.body : t.body)
+              .copyWith(color: colour ?? c.text)
+              .tnum,
+        ),
       ],
     );
   }
@@ -461,9 +498,9 @@ class _Rule extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 11),
-        child: Divider(height: 1, color: context.colors.border),
-      );
+    padding: const EdgeInsets.symmetric(vertical: 11),
+    child: Divider(height: 1, color: context.colors.border),
+  );
 }
 
 class _Details extends StatelessWidget {
@@ -508,8 +545,10 @@ class _Details extends StatelessWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(rows[i].$1,
-                        style: t.label.copyWith(color: c.textMuted)),
+                    Text(
+                      rows[i].$1,
+                      style: t.label.copyWith(color: c.textMuted),
+                    ),
                     const SizedBox(width: Space.s4),
                     Expanded(
                       child: Text(
@@ -558,7 +597,11 @@ class _AdvanceBar extends ConsumerWidget {
           border: Border(top: BorderSide(color: c.border)),
         ),
         padding: const EdgeInsets.fromLTRB(
-            Space.gutter, Space.s3, Space.gutter, Space.s3),
+          Space.gutter,
+          Space.s3,
+          Space.gutter,
+          Space.s3,
+        ),
         child: FilledButton(
           onPressed: busy ? null : onAdvance,
           child: busy
@@ -566,10 +609,14 @@ class _AdvanceBar extends ConsumerWidget {
                   width: 18,
                   height: 18,
                   child: CircularProgressIndicator(
-                      strokeWidth: 2, color: c.onPrimary),
+                    strokeWidth: 2,
+                    color: c.onPrimary,
+                  ),
                 )
-              : Text(trip.status.advanceLabel,
-                  style: t.bodyStrong.copyWith(color: c.onPrimary)),
+              : Text(
+                  trip.status.advanceLabel,
+                  style: t.bodyStrong.copyWith(color: c.onPrimary),
+                ),
         ),
       ),
     );
@@ -595,7 +642,11 @@ class _ConfirmAdvance extends StatelessWidget {
         borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
       ),
       padding: const EdgeInsets.fromLTRB(
-          Space.gutter, Space.s3, Space.gutter, Space.s5),
+        Space.gutter,
+        Space.s3,
+        Space.gutter,
+        Space.s5,
+      ),
       child: SafeArea(
         top: false,
         child: Column(
@@ -633,8 +684,11 @@ class _ConfirmAdvance extends StatelessWidget {
                   TripStatusBadge(status: trip.status, compact: true),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 10),
-                    child:
-                        Icon(Icons.arrow_forward, size: 15, color: c.textDim),
+                    child: Icon(
+                      Icons.arrow_forward,
+                      size: 15,
+                      color: c.textDim,
+                    ),
                   ),
                   TripStatusBadge(status: next, compact: true),
                 ],
@@ -645,8 +699,10 @@ class _ConfirmAdvance extends StatelessWidget {
               width: double.infinity,
               child: FilledButton(
                 onPressed: () => Navigator.of(context).pop(true),
-                child: Text('Move to ${next.label}',
-                    style: t.bodyStrong.copyWith(color: c.onPrimary)),
+                child: Text(
+                  'Move to ${next.label}',
+                  style: t.bodyStrong.copyWith(color: c.onPrimary),
+                ),
               ),
             ),
             const SizedBox(height: Space.s2),

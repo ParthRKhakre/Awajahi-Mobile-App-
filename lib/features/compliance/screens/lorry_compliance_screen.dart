@@ -25,12 +25,16 @@ class LorryComplianceScreen extends ConsumerWidget {
     final c = context.colors;
     final t = context.text;
     final truck = ref.watch(truckComplianceProvider(truckNo));
-    final saving = ref.watch(complianceControllerProvider).saving.contains(truckNo);
+    final saving = ref
+        .watch(complianceControllerProvider)
+        .saving
+        .contains(truckNo);
 
     return Scaffold(
       backgroundColor: c.bg,
       appBar: AppBar(
         leading: IconButton(
+          tooltip: 'Back',
           icon: const Icon(Icons.arrow_back),
           onPressed: () => context.pop(),
         ),
@@ -49,16 +53,23 @@ class LorryComplianceScreen extends ConsumerWidget {
           ? const Center(child: CircularProgressIndicator())
           : ListView(
               padding: const EdgeInsets.fromLTRB(
-                  Space.gutter, 0, Space.gutter, Space.s8),
+                Space.gutter,
+                0,
+                Space.gutter,
+                Space.s8 * 2,
+              ),
               children: [
                 if (truck.blacklisted) ...[
                   BlacklistCard(reasons: truck.blacklistReasons),
                   const SizedBox(height: Space.s3),
                 ],
-                _sectionHead(context, 'Validity',
-                    truck.neverSynced
-                        ? 'Never synced'
-                        : 'Synced ${relativePhrase(truck.lastApiCheck!)}'),
+                _sectionHead(
+                  context,
+                  'Validity',
+                  truck.neverSynced
+                      ? 'Never synced'
+                      : 'Synced ${relativePhrase(truck.lastApiCheck!)}',
+                ),
                 Container(
                   decoration: BoxDecoration(
                     color: c.card,
@@ -69,10 +80,7 @@ class LorryComplianceScreen extends ConsumerWidget {
                   child: Column(
                     children: [
                       for (var i = 0; i < truck.dates.length; i++) ...[
-                        _DateRow(
-                          truckNo: truckNo,
-                          entry: truck.dates[i],
-                        ),
+                        _DateRow(truckNo: truckNo, entry: truck.dates[i]),
                         if (i != truck.dates.length - 1)
                           Divider(height: 1, color: c.border),
                       ],
@@ -99,8 +107,11 @@ class LorryComplianceScreen extends ConsumerWidget {
                         if (truck.permitType != null)
                           _kv(context, 'Permit type', truck.permitType!),
                         if (truck.nationalPermitNumber != null)
-                          _kv(context, 'National permit',
-                              truck.nationalPermitNumber!),
+                          _kv(
+                            context,
+                            'National permit',
+                            truck.nationalPermitNumber!,
+                          ),
                       ],
                     ),
                   ),
@@ -112,7 +123,11 @@ class LorryComplianceScreen extends ConsumerWidget {
           : SafeArea(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(
-                    Space.gutter, 0, Space.gutter, Space.s3),
+                  Space.gutter,
+                  0,
+                  Space.gutter,
+                  Space.s3,
+                ),
                 child: OutlinedButton.icon(
                   onPressed: saving || truck.checkFrozen
                       ? null
@@ -122,12 +137,16 @@ class LorryComplianceScreen extends ConsumerWidget {
                           width: 18,
                           height: 18,
                           child: CircularProgressIndicator(
-                              strokeWidth: 2, color: c.textMuted),
+                            strokeWidth: 2,
+                            color: c.textMuted,
+                          ),
                         )
                       : const Icon(Icons.sync, size: 18),
-                  label: Text(truck.checkFrozen
-                      ? 'Sync cap reached for this lorry'
-                      : 'Re-sync from RC'),
+                  label: Text(
+                    truck.checkFrozen
+                        ? 'Sync cap reached for this lorry'
+                        : 'Re-sync from RC',
+                  ),
                 ),
               ),
             ),
@@ -169,9 +188,11 @@ class LorryComplianceScreen extends ConsumerWidget {
           Text(k, style: t.label.copyWith(color: c.textMuted)),
           const SizedBox(width: Space.s4),
           Expanded(
-            child: Text(v,
-                textAlign: TextAlign.right,
-                style: t.label.copyWith(color: c.text).tnum),
+            child: Text(
+              v,
+              textAlign: TextAlign.right,
+              style: t.label.copyWith(color: c.text).tnum,
+            ),
           ),
         ],
       ),
@@ -182,7 +203,10 @@ class LorryComplianceScreen extends ConsumerWidget {
   /// the challan feature uses, reached through that controller so the two
   /// screens share one in-flight state.
   Future<void> _rcSync(
-      BuildContext context, WidgetRef ref, TruckCompliance truck) async {
+    BuildContext context,
+    WidgetRef ref,
+    TruckCompliance truck,
+  ) async {
     final messenger = ScaffoldMessenger.of(context);
     final ok = await showModalBottomSheet<bool>(
       context: context,
@@ -191,10 +215,16 @@ class LorryComplianceScreen extends ConsumerWidget {
     );
     if (ok != true) return;
 
-    final err = await ref.read(challanControllerProvider.notifier).rcSync(truckNo);
+    final err = await ref
+        .read(challanControllerProvider.notifier)
+        .rcSync(truckNo);
     if (!context.mounted) return;
-    await ref.read(complianceControllerProvider.notifier).refresh(background: true);
-    if (err != null) messenger.showSnackBar(SnackBar(content: Text(err.message)));
+    await ref
+        .read(complianceControllerProvider.notifier)
+        .refresh(background: true);
+    if (err != null) {
+      messenger.showSnackBar(SnackBar(content: Text(err.message)));
+    }
   }
 }
 
@@ -212,13 +242,20 @@ class _PaidLookupSheet extends StatelessWidget {
     return SafeArea(
       top: false,
       child: Padding(
-        padding:
-            const EdgeInsets.fromLTRB(Space.gutter, 0, Space.gutter, Space.s4),
+        padding: const EdgeInsets.fromLTRB(
+          Space.gutter,
+          0,
+          Space.gutter,
+          Space.s4,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Re-sync from the RC?', style: t.titleM.copyWith(color: c.text)),
+            Text(
+              'Re-sync from the RC?',
+              style: t.titleM.copyWith(color: c.text),
+            ),
             const SizedBox(height: 6),
             Text(
               'This refetches all six dates for ${truck.truckNo} straight from '
@@ -242,7 +279,7 @@ class _PaidLookupSheet extends StatelessWidget {
                     child: Text(
                       left > 0
                           ? 'Costs one paid lookup. $left of 5 left for this '
-                              'lorry, for its lifetime.'
+                                'lorry, for its lifetime.'
                           : 'This lorry has used all 5 of its lifetime lookups.',
                       style: t.caption.copyWith(color: c.warning, height: 1.5),
                     ),
@@ -252,13 +289,18 @@ class _PaidLookupSheet extends StatelessWidget {
             ),
             const SizedBox(height: Space.s5),
             FilledButton(
-              onPressed: left > 0 ? () => Navigator.of(context).pop(true) : null,
+              onPressed: left > 0
+                  ? () => Navigator.of(context).pop(true)
+                  : null,
               child: const Text('Re-sync'),
             ),
             const SizedBox(height: Space.s2 + 2),
             TextButton(
               onPressed: () => Navigator.of(context).pop(false),
-              child: Text('Cancel', style: t.label.copyWith(color: c.textMuted)),
+              child: Text(
+                'Cancel',
+                style: t.label.copyWith(color: c.textMuted),
+              ),
             ),
           ],
         ),
@@ -302,55 +344,75 @@ class _DateRow extends ConsumerWidget {
                 color: c.tint(entry.isRecorded ? colour : c.textMuted),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: Icon(_icons[entry.doc], size: 18,
-                  color: entry.isRecorded ? colour : c.textDim),
+              child: Icon(
+                _icons[entry.doc],
+                size: 18,
+                color: entry.isRecorded ? colour : c.textDim,
+              ),
             ),
             const SizedBox(width: Space.s3),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(entry.doc.label,
-                      style: t.bodyStrong.copyWith(
-                          color: entry.isRecorded ? c.text : c.textMuted)),
+                  Text(
+                    entry.doc.label,
+                    style: t.bodyStrong.copyWith(
+                      color: entry.isRecorded ? c.text : c.textMuted,
+                    ),
+                  ),
                   const SizedBox(height: 2),
                   if (entry.isRecorded)
-                    Row(children: [
-                      Text(longDate(entry.date!),
-                          style: t.caption.copyWith(color: c.textDim).tnum),
-                      const SizedBox(width: 6),
-                      SourceChip(source: entry.source),
-                    ])
+                    Row(
+                      children: [
+                        Text(
+                          longDate(entry.date!),
+                          style: t.caption.copyWith(color: c.textDim).tnum,
+                        ),
+                        const SizedBox(width: 6),
+                        SourceChip(source: entry.source),
+                      ],
+                    )
                   else
-                    Text('Not on record',
-                        style: t.caption.copyWith(color: c.textDim)),
+                    Text(
+                      'Not on record',
+                      style: t.caption.copyWith(color: c.textDim),
+                    ),
                 ],
               ),
             ),
             const SizedBox(width: Space.s2),
             if (!entry.isRecorded)
-              Text('Add',
-                  style: t.label
-                      .copyWith(color: c.primary, fontWeight: FontWeight.w600))
+              Text(
+                'Add',
+                style: t.label.copyWith(
+                  color: c.primary,
+                  fontWeight: FontWeight.w600,
+                ),
+              )
             else if (entry.isExpired)
               Container(
                 height: 22,
                 padding: const EdgeInsets.symmetric(horizontal: 9),
                 decoration: BoxDecoration(
-                    color: c.tint(c.danger), borderRadius: Radii.pillBorder),
+                  color: c.tint(c.danger),
+                  borderRadius: Radii.pillBorder,
+                ),
                 alignment: Alignment.center,
-                child: Text('Expired',
-                    style: t.caption.copyWith(
-                        color: c.danger,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600)),
+                child: Text(
+                  'Expired',
+                  style: t.caption.copyWith(
+                    color: c.danger,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               )
             else
               // Days-remaining beats a bare date under a year: "96 days" is
               // actionable, "30 Nov 2026" needs arithmetic. The absolute date
               // is on the line above, so both are available.
-              Text('$days days',
-                  style: t.caption.copyWith(color: colour).tnum),
+              Text('$days days', style: t.caption.copyWith(color: colour).tnum),
           ],
         ),
       ),
@@ -370,11 +432,15 @@ class _DateRow extends ConsumerWidget {
         .read(complianceControllerProvider.notifier)
         .saveDate(truckNo, entry.doc, picked);
     if (!context.mounted) return;
-    messenger.showSnackBar(SnackBar(
-      content: Text(err == null
-          ? '${entry.doc.label} updated to ${shortDate(picked)}.'
-          : err.message),
-    ));
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          err == null
+              ? '${entry.doc.label} updated to ${shortDate(picked)}.'
+              : err.message,
+        ),
+      ),
+    );
   }
 }
 
@@ -412,35 +478,44 @@ class _DateSheetState extends State<_DateSheet> {
     // Road tax and permits renew in fixed terms, and typing a date five years
     // out on a phone keypad is miserable.
     Widget quick(String label, Duration d) => GestureDetector(
-          onTap: () => setState(() => _date = DateTime(
-              now.year, now.month + (d.inDays ~/ 30), now.day)),
-          behavior: HitTestBehavior.opaque,
-          child: Container(
-            height: 34,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: BoxDecoration(
-              borderRadius: Radii.pillBorder,
-              border: Border.all(color: c.border),
-            ),
-            alignment: Alignment.center,
-            child: Text(label, style: t.label.copyWith(color: c.textMuted)),
-          ),
-        );
+      onTap: () => setState(
+        () => _date = DateTime(now.year, now.month + (d.inDays ~/ 30), now.day),
+      ),
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        height: 34,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(
+          borderRadius: Radii.pillBorder,
+          border: Border.all(color: c.border),
+        ),
+        alignment: Alignment.center,
+        child: Text(label, style: t.label.copyWith(color: c.textMuted)),
+      ),
+    );
 
     return SafeArea(
       top: false,
       child: Padding(
-        padding:
-            const EdgeInsets.fromLTRB(Space.gutter, 0, Space.gutter, Space.s4),
+        padding: const EdgeInsets.fromLTRB(
+          Space.gutter,
+          0,
+          Space.gutter,
+          Space.s4,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('${widget.entry.doc.label} valid until',
-                style: t.titleM.copyWith(color: c.text)),
+            Text(
+              '${widget.entry.doc.label} valid until',
+              style: t.titleM.copyWith(color: c.text),
+            ),
             const SizedBox(height: 6),
-            Text('From the paperwork or the RC book.',
-                style: t.body.copyWith(color: c.textMuted)),
+            Text(
+              'From the paperwork or the RC book.',
+              style: t.body.copyWith(color: c.textMuted),
+            ),
             const SizedBox(height: Space.s5),
             InkWell(
               onTap: _pick,
@@ -453,22 +528,32 @@ class _DateSheetState extends State<_DateSheet> {
                   borderRadius: Radii.controlBorder,
                   border: Border.all(color: c.primary, width: 1.6),
                 ),
-                child: Row(children: [
-                  Icon(Icons.calendar_today_outlined, size: 18, color: c.primary),
-                  const SizedBox(width: Space.s2),
-                  Text(longDate(_date),
-                      style: t.body.copyWith(color: c.text).tnum),
-                ]),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.calendar_today_outlined,
+                      size: 18,
+                      color: c.primary,
+                    ),
+                    const SizedBox(width: Space.s2),
+                    Text(
+                      longDate(_date),
+                      style: t.body.copyWith(color: c.text).tnum,
+                    ),
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: Space.s4),
-            Row(children: [
-              quick('+6 months', const Duration(days: 182)),
-              const SizedBox(width: Space.s2),
-              quick('+1 year', const Duration(days: 365)),
-              const SizedBox(width: Space.s2),
-              quick('+5 years', const Duration(days: 1825)),
-            ]),
+            Row(
+              children: [
+                quick('+6 months', const Duration(days: 182)),
+                const SizedBox(width: Space.s2),
+                quick('+1 year', const Duration(days: 365)),
+                const SizedBox(width: Space.s2),
+                quick('+5 years', const Duration(days: 1825)),
+              ],
+            ),
             const SizedBox(height: Space.s4 + 2),
             Container(
               padding: const EdgeInsets.all(Space.s3),
@@ -503,7 +588,10 @@ class _DateSheetState extends State<_DateSheet> {
             const SizedBox(height: Space.s2 + 2),
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: Text('Cancel', style: t.label.copyWith(color: c.textMuted)),
+              child: Text(
+                'Cancel',
+                style: t.label.copyWith(color: c.textMuted),
+              ),
             ),
           ],
         ),

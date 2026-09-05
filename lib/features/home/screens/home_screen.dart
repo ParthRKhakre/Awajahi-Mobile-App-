@@ -42,19 +42,26 @@ class HomeScreen extends ConsumerWidget {
 
   Widget _body(BuildContext context, WidgetRef ref, HomeState state) {
     final pad = const EdgeInsets.fromLTRB(
-        Space.gutter, 0, Space.gutter, Space.s8 * 2);
+      Space.gutter,
+      0,
+      Space.gutter,
+      Space.s8 * 2,
+    );
 
     if (!state.hasData && state.error != null) {
-      return ListView(children: [
-        const _Greeting(),
-        SizedBox(
-          height: MediaQuery.sizeOf(context).height * 0.55,
-          child: ErrorState(
-            message: "Couldn't load your dashboard",
-            onRetry: () => ref.read(homeControllerProvider.notifier).refresh(),
+      return ListView(
+        children: [
+          const _Greeting(),
+          SizedBox(
+            height: MediaQuery.sizeOf(context).height * 0.55,
+            child: ErrorState(
+              message: "Couldn't load your dashboard",
+              onRetry: () =>
+                  ref.read(homeControllerProvider.notifier).refresh(),
+            ),
           ),
-        ),
-      ]);
+        ],
+      );
     }
 
     if (!state.hasData) {
@@ -62,11 +69,25 @@ class HomeScreen extends ConsumerWidget {
         padding: pad,
         children: const [
           _Greeting(),
-          Row(children: [
-            Expanded(child: SkeletonBox(width: double.infinity, height: 96, radius: 12)),
-            SizedBox(width: Space.s3),
-            Expanded(child: SkeletonBox(width: double.infinity, height: 96, radius: 12)),
-          ]),
+          Row(
+            children: [
+              Expanded(
+                child: SkeletonBox(
+                  width: double.infinity,
+                  height: 96,
+                  radius: 12,
+                ),
+              ),
+              SizedBox(width: Space.s3),
+              Expanded(
+                child: SkeletonBox(
+                  width: double.infinity,
+                  height: 96,
+                  radius: 12,
+                ),
+              ),
+            ],
+          ),
           SizedBox(height: Space.s3),
           SkeletonBox(width: double.infinity, height: 108, radius: 12),
           SizedBox(height: Space.s3),
@@ -153,13 +174,15 @@ class HomeScreen extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(children: [
-              Expanded(
-                child: Text("Let's get you running", style: t.titleM),
-              ),
-              Text('$done of ${steps.length}',
-                  style: t.caption.copyWith(color: c.textDim).tnum),
-            ]),
+            Row(
+              children: [
+                Expanded(child: Text("Let's get you running", style: t.titleM)),
+                Text(
+                  '$done of ${steps.length}',
+                  style: t.caption.copyWith(color: c.textDim).tnum,
+                ),
+              ],
+            ),
             const SizedBox(height: 4),
             Text(
               'Three things and your first trip is on the road. '
@@ -167,10 +190,15 @@ class HomeScreen extends ConsumerWidget {
               style: t.caption.copyWith(color: c.textMuted, height: 1.5),
             ),
             const SizedBox(height: Space.s4),
-            Meter(segments: [
-              (value: done.toDouble(), colour: c.primary),
-              (value: (steps.length - done).toDouble(), colour: Colors.transparent),
-            ]),
+            Meter(
+              segments: [
+                (value: done.toDouble(), colour: c.primary),
+                (
+                  value: (steps.length - done).toDouble(),
+                  colour: Colors.transparent,
+                ),
+              ],
+            ),
             const SizedBox(height: Space.s4),
             for (final step in steps)
               _ChecklistRow(
@@ -190,21 +218,25 @@ class HomeScreen extends ConsumerWidget {
       // rearrange itself the moment the first trip lands.
       Opacity(
         opacity: 0.5,
-        child: Column(children: [
-          _PreviewCard(
-            label: 'Owed to you',
-            figure: Money.zero.format(),
-            body: 'Once you invoice a customer, what they owe and how late '
-                'it is shows up here.',
-          ),
-          const SizedBox(height: Space.s3),
-          _PreviewCard(
-            label: 'This month',
-            figure: '${Money.zero.format()}  ·  ${Money.zero.format()}',
-            body: 'Every diesel bill and driver advance you log lands in '
-                'this strip.',
-          ),
-        ]),
+        child: Column(
+          children: [
+            _PreviewCard(
+              label: 'Owed to you',
+              figure: Money.zero.format(),
+              body:
+                  'Once you invoice a customer, what they owe and how late '
+                  'it is shows up here.',
+            ),
+            const SizedBox(height: Space.s3),
+            _PreviewCard(
+              label: 'This month',
+              figure: '${Money.zero.format()}  ·  ${Money.zero.format()}',
+              body:
+                  'Every diesel bill and driver advance you log lands in '
+                  'this strip.',
+            ),
+          ],
+        ),
       ),
     ];
   }
@@ -237,7 +269,9 @@ class _Greeting extends ConsumerWidget {
         : (user?.name.isNotEmpty == true ? user!.name : 'Awajahi');
 
     final role = membership?.roleName;
-    final tenant = (role == null || role.toLowerCase() == 'owner') ? null : role;
+    final tenant = (role == null || role.toLowerCase() == 'owner')
+        ? null
+        : role;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(0, Space.s3, 0, Space.s4),
@@ -247,8 +281,10 @@ class _Greeting extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(longDate(nowIst()),
-                    style: t.caption.copyWith(color: c.textDim).tnum),
+                Text(
+                  longDate(nowIst()),
+                  style: t.caption.copyWith(color: c.textDim).tnum,
+                ),
                 const SizedBox(height: 1),
                 // Tappable only when there is somewhere to go: a chevron on
                 // a single-company account is a control that does nothing.
@@ -307,15 +343,18 @@ class _KpiRow extends StatelessWidget {
         children: [
           Expanded(
             child: KpiCard(
-            icon: Icons.local_shipping_outlined,
-            iconColour: c.primary,
-            label: 'Fleet',
-            figure: '${f.onTrip}',
-            unit: 'on trip',
-            // Reads the whole fleet, not two thirds of it. on_trip plus
-            // available does not have to equal total — a lorry in the
-            // workshop is neither.
+              icon: Icons.local_shipping_outlined,
+              iconColour: c.primary,
+              label: 'Fleet',
+              figure: '${f.onTrip}',
+              unit: 'on trip',
+              // Reads the whole fleet, not two thirds of it. on_trip plus
+              // available does not have to equal total — a lorry in the
+              // workshop is neither.
               footnote: '${f.available} available · ${f.total} total',
+              // Pushed rather than switched to a branch: the lorry list lives
+              // outside the tab shell, and Back must come home.
+              onTap: () => context.push('/contacts?kind=lorries'),
             ),
           ),
           const SizedBox(width: Space.s3),
@@ -326,8 +365,13 @@ class _KpiRow extends StatelessWidget {
               label: 'Active trips',
               figure: '${tr.active}',
               unit: 'running',
-              footnote: '${tr.inTransit} in transit · '
+              footnote:
+                  '${tr.inTransit} in transit · '
                   '${tr.completedThisMonth} done this month',
+              // `go`, not `push`: Trips is a tab, and pushing it over Home
+              // would leave the bar highlighting Home while Trips is on screen.
+              // The list already opens on the Active filter.
+              onTap: () => context.go('/trips'),
             ),
           ),
         ],
@@ -349,69 +393,92 @@ class _MoneyCard extends StatelessWidget {
     final g = growthPct;
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(Space.s3, Space.s4, Space.s3, Space.s4),
+      padding: const EdgeInsets.fromLTRB(
+        Space.s3,
+        Space.s4,
+        Space.s3,
+        Space.s4,
+      ),
       decoration: BoxDecoration(
         color: c.card,
         borderRadius: Radii.cardBorder,
         border: Border.all(color: c.border),
       ),
-      child: Column(children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(4, 0, 4, Space.s3),
-          child: Row(children: [
-            Text('This month', style: t.eyebrow.copyWith(color: c.textMuted)),
-            const Spacer(),
-            // Nothing at all when the server sent null. Last month was zero,
-            // so there is no comparison to make — and "0%" would read as
-            // "flat", which is a different and untrue claim.
-            if (g != null)
-              Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(
-                  g >= 0 ? Icons.trending_up : Icons.trending_down,
-                  size: 12,
-                  color: g >= 0 ? c.success : c.danger,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, Space.s3),
+            child: Row(
+              children: [
+                Text(
+                  'This month',
+                  style: t.eyebrow.copyWith(color: c.textMuted),
                 ),
-                const SizedBox(width: 3),
-                Text('${g.abs().toStringAsFixed(1)}%',
-                    style: t.caption
-                        .copyWith(color: g >= 0 ? c.success : c.danger)
-                        .tnum),
-              ]),
-          ]),
-        ),
-        Row(children: [
-          Expanded(
-            child: MoneyCell(
-              value: money.moneyIn,
-              label: 'In',
-              colour: c.success,
+                const Spacer(),
+                // Nothing at all when the server sent null. Last month was zero,
+                // so there is no comparison to make — and "0%" would read as
+                // "flat", which is a different and untrue claim.
+                if (g != null)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        g >= 0 ? Icons.trending_up : Icons.trending_down,
+                        size: 12,
+                        color: g >= 0 ? c.success : c.danger,
+                      ),
+                      const SizedBox(width: 3),
+                      Text(
+                        '${g.abs().toStringAsFixed(1)}%',
+                        style: t.caption
+                            .copyWith(color: g >= 0 ? c.success : c.danger)
+                            .tnum,
+                      ),
+                    ],
+                  ),
+              ],
             ),
           ),
-          Expanded(child: MoneyCell(value: money.moneyOut, label: 'Out')),
-          Expanded(
-            child: MoneyCell(
-              value: money.net,
-              label: 'Net',
-              colour: money.net.paise >= 0 ? c.primary : c.danger,
-            ),
-          ),
-        ]),
-        // The same caveat the Money tab carries. Showing it there and not
-        // here would let one screen quietly contradict the other.
-        if (!money.exact) ...[
-          const SizedBox(height: Space.s3),
-          Row(children: [
-            Icon(Icons.info_outline, size: 12, color: c.textDim),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                'Indicative — settled freight is counted twice.',
-                style: t.caption.copyWith(color: c.textDim),
+          Row(
+            children: [
+              Expanded(
+                child: MoneyCell(
+                  value: money.moneyIn,
+                  label: 'In',
+                  colour: c.success,
+                ),
               ),
+              Expanded(
+                child: MoneyCell(value: money.moneyOut, label: 'Out'),
+              ),
+              Expanded(
+                child: MoneyCell(
+                  value: money.net,
+                  label: 'Net',
+                  colour: money.net.paise >= 0 ? c.primary : c.danger,
+                ),
+              ),
+            ],
+          ),
+          // The same caveat the Money tab carries. Showing it there and not
+          // here would let one screen quietly contradict the other.
+          if (!money.exact) ...[
+            const SizedBox(height: Space.s3),
+            Row(
+              children: [
+                Icon(Icons.info_outline, size: 12, color: c.textDim),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'Indicative — settled freight is counted twice.',
+                    style: t.caption.copyWith(color: c.textDim),
+                  ),
+                ),
+              ],
             ),
-          ]),
+          ],
         ],
-      ]),
+      ),
     );
   }
 }
@@ -443,19 +510,23 @@ class _ReceivablesCard extends StatelessWidget {
           const SizedBox(height: 5),
           Text(r.total.format(), style: t.display.tnum),
           const SizedBox(height: Space.s4),
-          Meter(segments: [
-            (value: share(r.current), colour: c.success),
-            (value: share(r.b31_60), colour: c.warning),
-            (value: share(r.b61_90), colour: c.danger),
-            (value: share(r.b91plus), colour: const Color(0xFF8F2A45)),
-          ]),
+          Meter(
+            segments: [
+              (value: share(r.current), colour: c.success),
+              (value: share(r.b31_60), colour: c.warning),
+              (value: share(r.b61_90), colour: c.danger),
+              (value: share(r.b91plus), colour: const Color(0xFF8F2A45)),
+            ],
+          ),
           const SizedBox(height: Space.s3),
-          Row(children: [
-            _Legend(colour: c.success, label: 'Current', value: r.current),
-            const Spacer(),
-            if (r.overdue.paise > 0)
-              _Legend(colour: c.danger, label: 'Overdue', value: r.overdue),
-          ]),
+          Row(
+            children: [
+              _Legend(colour: c.success, label: 'Current', value: r.current),
+              const Spacer(),
+              if (r.overdue.paise > 0)
+                _Legend(colour: c.danger, label: 'Overdue', value: r.overdue),
+            ],
+          ),
         ],
       ),
     );
@@ -477,23 +548,31 @@ class _Legend extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final t = context.text;
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      Container(
-        width: 7,
-        height: 7,
-        decoration:
-            BoxDecoration(color: colour, borderRadius: BorderRadius.circular(2)),
-      ),
-      const SizedBox(width: 6),
-      Text(label, style: t.caption.copyWith(color: c.textMuted)),
-      const SizedBox(width: 5),
-      Text(value.compact(),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 7,
+          height: 7,
+          decoration: BoxDecoration(
+            color: colour,
+            borderRadius: BorderRadius.circular(2),
+          ),
+        ),
+        const SizedBox(width: 6),
+        Text(label, style: t.caption.copyWith(color: c.textMuted)),
+        const SizedBox(width: 5),
+        Text(
+          value.compact(),
           style: t.caption
               .copyWith(
-                  color: label == 'Overdue' ? c.danger : c.text,
-                  fontWeight: FontWeight.w600)
-              .tnum),
-    ]);
+                color: label == 'Overdue' ? c.danger : c.text,
+                fontWeight: FontWeight.w600,
+              )
+              .tnum,
+        ),
+      ],
+    );
   }
 }
 
@@ -514,66 +593,94 @@ class _ComplianceAlert extends ConsumerWidget {
     final c = context.colors;
     final t = context.text;
     final fleet = ref.watch(complianceControllerProvider).fleet;
-    if (fleet == null) return const SizedBox.shrink();
 
-    final expired = fleet.expiredCount;
-    final soon = fleet.soonCount;
-    if (expired == 0 && soon == 0) return const SizedBox.shrink();
+    final expired = fleet?.expiredCount ?? 0;
+    final soon = fleet?.soonCount ?? 0;
+    final alarming = expired > 0 || soon > 0;
 
     // `sorted` is worst-first, so the head of it is the lorry to name.
-    final worstTruck = fleet.sorted.firstOrNull;
+    final worstTruck = alarming ? fleet!.sorted.firstOrNull : null;
     final urgent = worstTruck?.mostUrgent;
     final bad = expired > 0;
-    final colour = bad ? c.danger : c.warning;
 
-    final headline = [
-      if (expired > 0) '$expired expired',
-      if (soon > 0) '$soon expiring soon',
-    ].join(', ');
+    // Neutral when nothing is wrong, rather than absent. The card used to
+    // disappear entirely on a healthy fleet, which left Home with no route to
+    // Compliance at all — the section was reachable only via More. Red and
+    // amber still mean exactly what they meant; a clear fleet simply gets a
+    // quiet doorway instead of a hole.
+    final colour = bad ? c.danger : (soon > 0 ? c.warning : c.primary);
+
+    final headline = alarming
+        ? [
+            if (expired > 0) '$expired expired',
+            if (soon > 0) '$soon expiring soon',
+          ].join(', ')
+        : 'Compliance';
+
+    final calmLine = switch (fleet) {
+      null => 'Papers and expiry dates for every lorry',
+      _ when fleet.validCount > 0 && fleet.unknownCount == 0 =>
+        'Every lorry is in order',
+      _ when fleet.validCount > 0 =>
+        '${fleet.validCount} in order · ${fleet.unknownCount} not on record',
+      _ => 'Nothing on record yet',
+    };
 
     return Padding(
       padding: const EdgeInsets.only(bottom: Space.s3),
       child: InkWell(
-        onTap: () => context.push('/compliance'),
+        // `go`, not `push`: Compliance is a tab now, so pushing it over Home
+        // would leave the bar highlighting Home while Compliance is on screen.
+        onTap: () => context.go('/compliance'),
         borderRadius: Radii.cardBorder,
         child: Container(
           padding: const EdgeInsets.all(Space.s3 + 1),
           decoration: BoxDecoration(
             color: c.card,
             borderRadius: Radii.cardBorder,
-            border: Border.all(color: colour.withValues(alpha: 0.26)),
+            border: Border.all(
+              color: alarming ? colour.withValues(alpha: 0.26) : c.border,
+            ),
           ),
-          child: Row(children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: c.tint(colour),
-                borderRadius: BorderRadius.circular(10),
+          child: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: c.tint(colour),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(Icons.shield_outlined, size: 20, color: colour),
               ),
-              child: Icon(Icons.shield_outlined, size: 20, color: colour),
-            ),
-            const SizedBox(width: Space.s3),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(headline, style: t.bodyStrong.copyWith(color: c.text)),
-                  if (urgent?.date != null) ...[
+              const SizedBox(width: Space.s3),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(headline, style: t.bodyStrong.copyWith(color: c.text)),
                     const SizedBox(height: 2),
-                    Text(
-                      '${urgent!.doc.label} on ${worstTruck!.truckNo} '
-                      '${expiryLabel(urgent.date!).toLowerCase()}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: t.caption.copyWith(color: c.textMuted),
-                    ),
+                    if (urgent?.date != null)
+                      Text(
+                        '${urgent!.doc.label} on ${worstTruck!.truckNo} '
+                        '${expiryLabel(urgent.date!).toLowerCase()}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: t.caption.copyWith(color: c.textMuted),
+                      )
+                    else
+                      Text(
+                        calmLine,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: t.caption.copyWith(color: c.textMuted),
+                      ),
                   ],
-                ],
+                ),
               ),
-            ),
-            Icon(Icons.chevron_right, size: 18, color: c.textDim),
-          ]),
+              Icon(Icons.chevron_right, size: 18, color: c.textDim),
+            ],
+          ),
         ),
       ),
     );
@@ -610,8 +717,7 @@ class _ActivityFeed extends StatelessWidget {
             children: [
               for (var i = 0; i < items.length; i++) ...[
                 ActivityRow(item: items[i]),
-                if (i != items.length - 1)
-                  Divider(height: 1, color: c.border),
+                if (i != items.length - 1) Divider(height: 1, color: c.border),
               ],
             ],
           ),
@@ -642,40 +748,44 @@ class _ChecklistRow extends StatelessWidget {
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 11),
-        child: Row(children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: done ? c.primary : c.tint(c.primary),
-              borderRadius: BorderRadius.circular(9),
+        child: Row(
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: done ? c.primary : c.tint(c.primary),
+                borderRadius: BorderRadius.circular(9),
+              ),
+              child: Icon(
+                done ? Icons.check : Icons.add,
+                size: 17,
+                color: done ? c.onPrimary : c.primary,
+              ),
             ),
-            child: Icon(
-              done ? Icons.check : Icons.add,
-              size: 17,
-              color: done ? c.onPrimary : c.primary,
-            ),
-          ),
-          const SizedBox(width: Space.s3),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: t.body.copyWith(
-                    color: done ? c.textMuted : c.text,
-                    decoration: done ? TextDecoration.lineThrough : null,
+            const SizedBox(width: Space.s3),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: t.body.copyWith(
+                      color: done ? c.textMuted : c.text,
+                      decoration: done ? TextDecoration.lineThrough : null,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 1),
-                Text(done ? 'Done' : body,
-                    style: t.caption.copyWith(color: c.textDim)),
-              ],
+                  const SizedBox(height: 1),
+                  Text(
+                    done ? 'Done' : body,
+                    style: t.caption.copyWith(color: c.textDim),
+                  ),
+                ],
+              ),
             ),
-          ),
-          if (!done) Icon(Icons.chevron_right, size: 18, color: c.primary),
-        ]),
+            if (!done) Icon(Icons.chevron_right, size: 18, color: c.primary),
+          ],
+        ),
       ),
     );
   }

@@ -11,7 +11,9 @@ import '../features/challan/screens/challan_list_screen.dart';
 import '../features/challan/screens/challan_sync_screen.dart';
 import '../features/challan/screens/chassis_engine_screen.dart';
 import '../features/compliance/screens/compliance_dashboard_screen.dart';
+import '../features/documents/models/document.dart';
 import '../features/documents/screens/document_detail_screen.dart';
+import '../features/documents/screens/document_folder_screen.dart';
 import '../features/documents/screens/document_list_screen.dart';
 import '../features/documents/screens/document_upload_screen.dart';
 import '../features/compliance/screens/expiring_soon_screen.dart';
@@ -19,6 +21,7 @@ import '../features/compliance/screens/lorry_compliance_screen.dart';
 import '../features/compliance/screens/reminders_screen.dart';
 import '../features/capture/screens/add_expense_screen.dart';
 import '../features/capture/screens/record_payment_screen.dart';
+import '../features/contacts/models/contact.dart';
 import '../features/contacts/screens/contacts_screen.dart';
 import '../features/home/screens/home_screen.dart';
 import '../features/money/screens/money_screen.dart';
@@ -62,14 +65,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       };
     },
     routes: [
-      GoRoute(
-        path: '/splash',
-        builder: (_, _) => const SplashScreen(),
-      ),
-      GoRoute(
-        path: '/login',
-        builder: (_, _) => const LoginScreen(),
-      ),
+      GoRoute(path: '/splash', builder: (_, _) => const SplashScreen()),
+      GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
       GoRoute(
         path: '/otp',
         builder: (_, state) => OtpVerifyScreen(args: state.extra! as OtpArgs),
@@ -95,9 +92,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const RecordPaymentScreen(),
       ),
 
+      // `?kind=lorries` lets Home's Fleet card land on the right list rather
+      // than on Customers with a tab to find.
       GoRoute(
         path: '/contacts',
-        builder: (_, _) => const ContactsScreen(),
+        builder: (_, state) => ContactsScreen(
+          initial: ContactKind.fromKey(state.uri.queryParameters['kind']),
+        ),
       ),
 
       GoRoute(
@@ -106,6 +107,18 @@ final routerProvider = Provider<GoRouter>((ref) {
         routes: [
           // Before ':id', or "new" would be read as a document id.
           GoRoute(path: 'new', builder: (_, _) => const DocumentUploadScreen()),
+          // Likewise 'folder'. The owner id is a plate more often than not,
+          // so it is a path segment of its own rather than part of a key.
+          GoRoute(
+            path: 'folder/:owner/:ownerId',
+            builder: (_, state) => DocumentFolderScreen(
+              ownerType: DocOwner.values.firstWhere(
+                (o) => o.name == state.pathParameters['owner'],
+                orElse: () => DocOwner.other,
+              ),
+              ownerId: state.pathParameters['ownerId']!,
+            ),
+          ),
           GoRoute(
             path: ':id',
             builder: (_, state) =>
@@ -115,56 +128,24 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
 
       GoRoute(
-        path: '/compliance',
-        builder: (_, _) => const ComplianceDashboardScreen(),
-        routes: [
-          GoRoute(
-            path: 'expiring',
-            builder: (_, _) => const ExpiringSoonScreen(),
-          ),
-          GoRoute(
-            path: ':truckNo',
-            builder: (_, state) => LorryComplianceScreen(
-              truckNo: state.pathParameters['truckNo']!,
-            ),
-            routes: [
-              GoRoute(
-                path: 'reminders',
-                builder: (_, state) => RemindersScreen(
-                  truckNo: state.pathParameters['truckNo']!,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-
-      GoRoute(
         path: '/challans',
         builder: (_, _) => const ChallanListScreen(),
         routes: [
-          GoRoute(
-            path: 'sync',
-            builder: (_, _) => const ChallanSyncScreen(),
-          ),
+          GoRoute(path: 'sync', builder: (_, _) => const ChallanSyncScreen()),
           GoRoute(
             path: 'identity/:truckNo',
-            builder: (_, state) => ChassisEngineScreen(
-              truckNo: state.pathParameters['truckNo']!,
-            ),
+            builder: (_, state) =>
+                ChassisEngineScreen(truckNo: state.pathParameters['truckNo']!),
           ),
         ],
       ),
+      // Branch order must match `kTabs` in features/shell/app_shell.dart —
+      // the bar calls goBranch() with the index into that list.
       StatefulShellRoute.indexedStack(
         builder: (_, _, shell) => AppShell(navigationShell: shell),
         branches: [
           StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/',
-                builder: (_, _) => const HomeScreen(),
-              ),
-            ],
+            routes: [GoRoute(path: '/', builder: (_, _) => const HomeScreen())],
           ),
           StatefulShellBranch(
             routes: [
@@ -203,6 +184,37 @@ final routerProvider = Provider<GoRouter>((ref) {
                         path: ':key',
                         builder: (_, s) =>
                             ReportScreen(reportKey: s.pathParameters['key']!),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
+          // Compliance moved inside the shell when it gained a tab. Its
+          // drill-downs stay nested, so a lorry opens *within* the tab and
+          // the bar does not vanish underneath the user.
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/compliance',
+                builder: (_, _) => const ComplianceDashboardScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'expiring',
+                    builder: (_, _) => const ExpiringSoonScreen(),
+                  ),
+                  GoRoute(
+                    path: ':truckNo',
+                    builder: (_, state) => LorryComplianceScreen(
+                      truckNo: state.pathParameters['truckNo']!,
+                    ),
+                    routes: [
+                      GoRoute(
+                        path: 'reminders',
+                        builder: (_, state) => RemindersScreen(
+                          truckNo: state.pathParameters['truckNo']!,
+                        ),
                       ),
                     ],
                   ),

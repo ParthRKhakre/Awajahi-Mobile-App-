@@ -47,7 +47,11 @@ class PhaseStub extends ConsumerWidget {
         // floats over the last row otherwise -- the permission chips were
         // half hidden behind it.
         padding: const EdgeInsets.fromLTRB(
-            Space.gutter, 0, Space.gutter, Space.s8 * 2),
+          Space.gutter,
+          0,
+          Space.gutter,
+          Space.s8 * 2,
+        ),
         children: [
           if (user != null && showDiagnostics) ...[
             Card(
@@ -56,10 +60,15 @@ class PhaseStub extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Signed in', style: t.eyebrow.copyWith(color: c.textDim)),
+                    Text(
+                      'Signed in',
+                      style: t.eyebrow.copyWith(color: c.textDim),
+                    ),
                     const SizedBox(height: Space.s2),
-                    Text(user.name.isEmpty ? user.email : user.name,
-                        style: t.titleM.copyWith(color: c.text)),
+                    Text(
+                      user.name.isEmpty ? user.email : user.name,
+                      style: t.titleM.copyWith(color: c.text),
+                    ),
                     const SizedBox(height: 2),
                     Text(
                       [
@@ -71,14 +80,21 @@ class PhaseStub extends ConsumerWidget {
                     const SizedBox(height: Space.s3),
                     Row(
                       children: [
-                        Icon(online ? Icons.wifi : Icons.wifi_off,
-                            size: 14, color: online ? c.success : c.textMuted),
+                        Icon(
+                          online ? Icons.wifi : Icons.wifi_off,
+                          size: 14,
+                          color: online ? c.success : c.textMuted,
+                        ),
                         const SizedBox(width: 6),
-                        Text(online ? 'Online' : 'Offline',
-                            style: t.caption.copyWith(color: c.textMuted)),
+                        Text(
+                          online ? 'Online' : 'Offline',
+                          style: t.caption.copyWith(color: c.textMuted),
+                        ),
                         const SizedBox(width: Space.s3),
-                        Text('IST ${timeOfDay(DateTime.now())}',
-                            style: t.caption.copyWith(color: c.textDim).tnum),
+                        Text(
+                          'IST ${timeOfDay(DateTime.now())}',
+                          style: t.caption.copyWith(color: c.textDim).tnum,
+                        ),
                       ],
                     ),
                   ],
@@ -99,8 +115,10 @@ class PhaseStub extends ConsumerWidget {
                   const SizedBox(height: Space.s2),
                   Text('Coming soon', style: t.titleM.copyWith(color: c.text)),
                   const SizedBox(height: Space.s2),
-                  Text(delivers,
-                      style: t.body.copyWith(color: c.textMuted, height: 1.5)),
+                  Text(
+                    delivers,
+                    style: t.body.copyWith(color: c.textMuted, height: 1.5),
+                  ),
                 ],
               ),
             ),
@@ -139,13 +157,17 @@ class _QueueCard extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Write queue',
-                      style: t.eyebrow.copyWith(color: c.textDim)),
+                  Text(
+                    'Write queue',
+                    style: t.eyebrow.copyWith(color: c.textDim),
+                  ),
                   const SizedBox(height: Space.s2),
                   queue.when(
                     loading: () => const SkeletonBox(width: 140, height: 15),
-                    error: (e, _) => Text('Queue unavailable',
-                        style: t.body.copyWith(color: c.danger)),
+                    error: (e, _) => Text(
+                      'Queue unavailable',
+                      style: t.body.copyWith(color: c.danger),
+                    ),
                     data: (rows) => Text(
                       rows.isEmpty
                           ? 'Everything is synced'
@@ -186,39 +208,44 @@ class _LiveModules extends ConsumerWidget {
     return Card(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: Space.s4),
-        child: Column(children: [
-          _ModuleRow(
-            icon: Icons.receipt_long_outlined,
-            colour: c.danger,
-            title: 'Challans',
-            subtitle: 'Pending fines across the fleet',
-            path: '/challans',
-          ),
-          Divider(height: 1, color: c.border),
-          _ModuleRow(
-            icon: Icons.verified_user_outlined,
-            colour: c.warning,
-            title: 'Compliance',
-            subtitle: 'What expires when, per lorry',
-            path: '/compliance',
-          ),
-          Divider(height: 1, color: c.border),
-          _ModuleRow(
-            icon: Icons.folder_outlined,
-            colour: c.info,
-            title: 'Documents',
-            subtitle: 'Every paper, filed by what it belongs to',
-            path: '/documents',
-          ),
-          Divider(height: 1, color: c.border),
-          _ModuleRow(
-            icon: Icons.people_outline,
-            colour: c.secondary,
-            title: 'Contacts & fleet',
-            subtitle: 'Customers, suppliers, drivers and lorries',
-            path: '/contacts',
-          ),
-        ]),
+        child: Column(
+          children: [
+            _ModuleRow(
+              icon: Icons.receipt_long_outlined,
+              colour: c.danger,
+              title: 'Challans',
+              subtitle: 'Pending fines across the fleet',
+              path: '/challans',
+            ),
+            Divider(height: 1, color: c.border),
+            _ModuleRow(
+              icon: Icons.verified_user_outlined,
+              colour: c.warning,
+              title: 'Compliance',
+              subtitle: 'What expires when, per lorry',
+              path: '/compliance',
+              // It has its own tab now, so this row switches branch rather
+              // than stacking a second copy on top of More.
+              tab: true,
+            ),
+            Divider(height: 1, color: c.border),
+            _ModuleRow(
+              icon: Icons.folder_outlined,
+              colour: c.info,
+              title: 'Documents',
+              subtitle: 'Every paper, filed by what it belongs to',
+              path: '/documents',
+            ),
+            Divider(height: 1, color: c.border),
+            _ModuleRow(
+              icon: Icons.people_outline,
+              colour: c.secondary,
+              title: 'Contacts & fleet',
+              subtitle: 'Customers, suppliers, drivers and lorries',
+              path: '/contacts',
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -231,6 +258,7 @@ class _ModuleRow extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.path,
+    this.tab = false,
   });
 
   final IconData icon;
@@ -239,6 +267,11 @@ class _ModuleRow extends StatelessWidget {
   final String subtitle;
   final String path;
 
+  /// True when [path] is one of the shell's branches. Those are switched to,
+  /// not pushed — pushing a branch route leaves the bar highlighting the tab
+  /// you came from.
+  final bool tab;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -246,7 +279,7 @@ class _ModuleRow extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: () => context.push(path),
+        onTap: () => tab ? context.go(path) : context.push(path),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: Space.s3),
           child: Row(
@@ -267,8 +300,10 @@ class _ModuleRow extends StatelessWidget {
                   children: [
                     Text(title, style: t.bodyStrong.copyWith(color: c.text)),
                     const SizedBox(height: 2),
-                    Text(subtitle,
-                        style: t.caption.copyWith(color: c.textMuted)),
+                    Text(
+                      subtitle,
+                      style: t.caption.copyWith(color: c.textMuted),
+                    ),
                   ],
                 ),
               ),
@@ -296,8 +331,10 @@ class _PermissionsCard extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('What this role can read',
-                style: t.eyebrow.copyWith(color: c.textDim)),
+            Text(
+              'What this role can read',
+              style: t.eyebrow.copyWith(color: c.textDim),
+            ),
             const SizedBox(height: Space.s3),
             Wrap(
               spacing: Space.s2,
@@ -306,7 +343,9 @@ class _PermissionsCard extends ConsumerWidget {
                 for (final r in Res.all)
                   Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 9, vertical: 3),
+                      horizontal: 9,
+                      vertical: 3,
+                    ),
                     decoration: BoxDecoration(
                       color: perms.canRead(r)
                           ? c.tint(c.primary)

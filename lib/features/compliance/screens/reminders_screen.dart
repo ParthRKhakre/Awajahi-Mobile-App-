@@ -55,12 +55,17 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
     if (t == null) return;
     _loaded = true;
     _emiDate = t.nextEmiDate;
-    _emiRep = _repetitions.contains(t.emiRepetition) ? t.emiRepetition! : 'Monthly';
+    _emiRep = _repetitions.contains(t.emiRepetition)
+        ? t.emiRepetition!
+        : 'Monthly';
     if (t.emiCustomDays != null) _emiDays.text = '${t.emiCustomDays}';
     _serviceDate = t.nextServiceDate;
-    _serviceRep =
-        _repetitions.contains(t.serviceRepetition) ? t.serviceRepetition! : 'Custom';
-    if (t.serviceCustomDays != null) _serviceDays.text = '${t.serviceCustomDays}';
+    _serviceRep = _repetitions.contains(t.serviceRepetition)
+        ? t.serviceRepetition!
+        : 'Custom';
+    if (t.serviceCustomDays != null) {
+      _serviceDays.text = '${t.serviceCustomDays}';
+    }
   }
 
   Future<DateTime?> _pick(DateTime? current) {
@@ -78,12 +83,15 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
 
-    final err = await ref.read(complianceControllerProvider.notifier).saveReminders(
+    final err = await ref
+        .read(complianceControllerProvider.notifier)
+        .saveReminders(
           widget.truckNo,
           emiDate: _emiDate,
           emiRepetition: _emiRep,
-          emiCustomDays:
-              _emiRep == 'Custom' ? int.tryParse(_emiDays.text.trim()) : null,
+          emiCustomDays: _emiRep == 'Custom'
+              ? int.tryParse(_emiDays.text.trim())
+              : null,
           serviceDate: _serviceDate,
           serviceRepetition: _serviceRep,
           serviceCustomDays: _serviceRep == 'Custom'
@@ -93,9 +101,9 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
 
     if (!mounted) return;
     setState(() => _busy = false);
-    messenger.showSnackBar(SnackBar(
-      content: Text(err == null ? 'Reminders saved.' : err.message),
-    ));
+    messenger.showSnackBar(
+      SnackBar(content: Text(err == null ? 'Reminders saved.' : err.message)),
+    );
     if (err == null) context.pop();
   }
 
@@ -109,14 +117,19 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
       backgroundColor: c.bg,
       appBar: AppBar(
         leading: IconButton(
+          tooltip: 'Back',
           icon: const Icon(Icons.arrow_back),
           onPressed: () => context.pop(),
         ),
         title: const Text('Reminders'),
       ),
       body: ListView(
-        padding:
-            const EdgeInsets.fromLTRB(Space.gutter, 0, Space.gutter, Space.s8),
+        padding: const EdgeInsets.fromLTRB(
+          Space.gutter,
+          0,
+          Space.gutter,
+          Space.s8 * 2,
+        ),
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(2, 4, 2, Space.s3 + 2),
@@ -130,7 +143,9 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                     style: t.plate.copyWith(color: c.text, fontSize: 12),
                   ),
                   const TextSpan(
-                      text: ". These are yours, not the RTO's — nothing syncs them."),
+                    text:
+                        ". These are yours, not the RTO's — nothing syncs them.",
+                  ),
                 ],
               ),
             ),
@@ -172,8 +187,12 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
       ),
       bottomNavigationBar: SafeArea(
         child: Padding(
-          padding:
-              const EdgeInsets.fromLTRB(Space.gutter, 0, Space.gutter, Space.s3),
+          padding: const EdgeInsets.fromLTRB(
+            Space.gutter,
+            0,
+            Space.gutter,
+            Space.s3,
+          ),
           child: FilledButton(
             onPressed: _busy ? null : _save,
             child: _busy
@@ -181,7 +200,9 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                     width: 20,
                     height: 20,
                     child: CircularProgressIndicator(
-                        strokeWidth: 2.2, color: c.onPrimary),
+                      strokeWidth: 2.2,
+                      color: c.onPrimary,
+                    ),
                   )
                 : const Text('Save reminders'),
           ),
@@ -233,28 +254,33 @@ class _Block extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: accent.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(10),
+          Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icon, size: 20, color: accent),
               ),
-              child: Icon(icon, size: 20, color: accent),
-            ),
-            const SizedBox(width: Space.s3),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: t.bodyStrong.copyWith(color: c.text)),
-                  const SizedBox(height: 2),
-                  Text(subtitle, style: t.caption.copyWith(color: c.textMuted)),
-                ],
+              const SizedBox(width: Space.s3),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: t.bodyStrong.copyWith(color: c.text)),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: t.caption.copyWith(color: c.textMuted),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ]),
+            ],
+          ),
           const SizedBox(height: Space.s4),
           InkWell(
             onTap: onPickDate,
@@ -267,16 +293,22 @@ class _Block extends StatelessWidget {
                 borderRadius: Radii.controlBorder,
                 border: Border.all(color: c.border),
               ),
-              child: Row(children: [
-                Icon(Icons.calendar_today_outlined, size: 18, color: c.textDim),
-                const SizedBox(width: Space.s2),
-                Text(
-                  date == null ? 'Not set' : longDate(date!),
-                  style: t.body
-                      .copyWith(color: date == null ? c.textDim : c.text)
-                      .tnum,
-                ),
-              ]),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.calendar_today_outlined,
+                    size: 18,
+                    color: c.textDim,
+                  ),
+                  const SizedBox(width: Space.s2),
+                  Text(
+                    date == null ? 'Not set' : longDate(date!),
+                    style: t.body
+                        .copyWith(color: date == null ? c.textDim : c.text)
+                        .tnum,
+                  ),
+                ],
+              ),
             ),
           ),
           const SizedBox(height: Space.s3 + 2),
@@ -294,7 +326,9 @@ class _Block extends StatelessWidget {
                     height: 34,
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     decoration: BoxDecoration(
-                      color: r == repetition ? c.tint(c.primary) : Colors.transparent,
+                      color: r == repetition
+                          ? c.tint(c.primary)
+                          : Colors.transparent,
                       borderRadius: Radii.pillBorder,
                       border: Border.all(
                         color: r == repetition
@@ -325,41 +359,49 @@ class _Block extends StatelessWidget {
           ),
           if (repetition == 'Custom') ...[
             const SizedBox(height: Space.s3),
-            Row(children: [
-              SizedBox(
-                width: 110,
-                child: TextField(
-                  controller: customDays,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.digitsOnly,
-                    LengthLimitingTextInputFormatter(4),
-                  ],
-                  style: t.body.copyWith(color: c.text).tnum,
-                  decoration: const InputDecoration(labelText: 'Every'),
+            Row(
+              children: [
+                SizedBox(
+                  width: 110,
+                  child: TextField(
+                    controller: customDays,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      LengthLimitingTextInputFormatter(4),
+                    ],
+                    style: t.body.copyWith(color: c.text).tnum,
+                    decoration: const InputDecoration(labelText: 'Every'),
+                  ),
                 ),
-              ),
-              const SizedBox(width: Space.s3),
-              Text('days', style: t.label.copyWith(color: c.textMuted)),
-            ]),
+                const SizedBox(width: Space.s3),
+                Text('days', style: t.label.copyWith(color: c.textMuted)),
+              ],
+            ),
             if (customHelper != null) ...[
               const SizedBox(height: 6),
-              Text(customHelper!,
-                  style: t.caption.copyWith(color: c.textDim, height: 1.5)),
+              Text(
+                customHelper!,
+                style: t.caption.copyWith(color: c.textDim, height: 1.5),
+              ),
             ],
           ],
           if (footnote != null) ...[
             const SizedBox(height: Space.s3 + 1),
             Divider(height: 1, color: c.border),
             const SizedBox(height: Space.s2 + 2),
-            Row(children: [
-              Icon(Icons.notifications_none, size: 14, color: accent),
-              const SizedBox(width: 7),
-              Expanded(
-                child: Text(footnote!,
-                    style: t.caption.copyWith(color: c.textMuted)),
-              ),
-            ]),
+            Row(
+              children: [
+                Icon(Icons.notifications_none, size: 14, color: accent),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: Text(
+                    footnote!,
+                    style: t.caption.copyWith(color: c.textMuted),
+                  ),
+                ),
+              ],
+            ),
           ],
         ],
       ),

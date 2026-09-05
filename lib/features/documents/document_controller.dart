@@ -83,7 +83,8 @@ class DocumentRepository {
         'owner_type': ownerType.wire,
         'owner_id': ownerId,
         'display_name': displayName,
-        if (docType != null && docType.trim().isNotEmpty) 'doc_type': docType.trim(),
+        if (docType != null && docType.trim().isNotEmpty)
+          'doc_type': docType.trim(),
         if (validityDate != null)
           'validity_date': validityDate.toUtc().toIso8601String(),
       },
@@ -151,6 +152,9 @@ class DocumentState {
     this.offline = false,
     this.filter,
     this.counts = const {},
+    this.query = '',
+    this.sort = DocSort.urgency,
+    this.view = DocView.list,
   });
 
   final DocumentLibrary? library;
@@ -159,6 +163,18 @@ class DocumentState {
   final ApiError? error;
   final bool offline;
   final DocOwner? filter;
+
+  /// Matched locally against name, type and owner id. The whole library is
+  /// cached, so searching is a scan of a few hundred rows and keeps working
+  /// with no signal — a round trip per keystroke would be slower and would
+  /// stop working in a dead zone.
+  final String query;
+
+  final DocSort sort;
+
+  /// Purely presentational — it changes nothing about what is in the library,
+  /// so it does not go through `_publish`.
+  final DocView view;
 
   /// Counts over the **unfiltered** library. The filter chips have to be drawn
   /// from these: taking them off [library] means that once you filter to
@@ -180,16 +196,21 @@ class DocumentState {
     DocOwner? filter,
     bool clearFilter = false,
     Map<DocOwner, int>? counts,
-  }) =>
-      DocumentState(
-        library: library ?? this.library,
-        fetchedAt: fetchedAt ?? this.fetchedAt,
-        refreshing: refreshing ?? this.refreshing,
-        error: clearError ? null : (error ?? this.error),
-        offline: offline ?? this.offline,
-        filter: clearFilter ? null : (filter ?? this.filter),
-        counts: counts ?? this.counts,
-      );
+    String? query,
+    DocSort? sort,
+    DocView? view,
+  }) => DocumentState(
+    library: library ?? this.library,
+    fetchedAt: fetchedAt ?? this.fetchedAt,
+    refreshing: refreshing ?? this.refreshing,
+    error: clearError ? null : (error ?? this.error),
+    offline: offline ?? this.offline,
+    filter: clearFilter ? null : (filter ?? this.filter),
+    counts: counts ?? this.counts,
+    query: query ?? this.query,
+    sort: sort ?? this.sort,
+    view: view ?? this.view,
+  );
 }
 
 final documentControllerProvider =
@@ -198,8 +219,7 @@ final documentControllerProvider =
 /// Looked up in the unfiltered set on purpose. `state.library` holds the
 /// filtered view, and a document that is merely filtered out is not a document
 /// that is gone — the detail screen tells those two apart.
-final documentByIdProvider =
-    Provider.family<DocumentFile?, String>((ref, id) {
+final documentByIdProvider = Provider.family<DocumentFile?, String>((ref, id) {
   final state = ref.watch(documentControllerProvider);
   if (state.library == null) return null;
   for (final d in ref.read(documentControllerProvider.notifier).all) {
@@ -222,13 +242,24 @@ class DocumentController extends Notifier<DocumentState> {
 
   DocumentRepository get _repo => ref.read(documentRepositoryProvider);
 
-  void _publish({DocOwner? filter, bool clearFilter = false}) {
+  void _publish({
+    DocOwner? filter,
+    bool clearFilter = false,
+    String? query,
+    DocSort? sort,
+  }) {
     final f = clearFilter ? null : (filter ?? state.filter);
+    final q = query ?? state.query;
+    final srt = sort ?? state.sort;
     state = state.copyWith(
-      library: DocumentLibrary.from(_all, filter: f),
+      library: DocumentLibrary.from(_all, filter: f, query: q, sort: srt),
+      // Always over the unfiltered, unsearched set, so a chip never reads zero
+      // just because the search box is narrowing the view.
       counts: DocumentLibrary.countsOf(_all),
       filter: f,
       clearFilter: f == null,
+      query: q,
+      sort: srt,
     );
   }
 
@@ -237,7 +268,12 @@ class DocumentController extends Notifier<DocumentState> {
     if (cached != null) {
       _all = cached.docs;
       state = state.copyWith(
-        library: DocumentLibrary.from(_all, filter: state.filter),
+        library: DocumentLibrary.from(
+          _all,
+          filter: state.filter,
+          query: state.query,
+          sort: state.sort,
+        ),
         counts: DocumentLibrary.countsOf(_all),
         fetchedAt: cached.fetchedAt,
         clearError: true,
@@ -251,7 +287,12 @@ class DocumentController extends Notifier<DocumentState> {
     try {
       _all = await _repo.fetch();
       state = state.copyWith(
-        library: DocumentLibrary.from(_all, filter: state.filter),
+        library: DocumentLibrary.from(
+          _all,
+          filter: state.filter,
+          query: state.query,
+          sort: state.sort,
+        ),
         counts: DocumentLibrary.countsOf(_all),
         fetchedAt: DateTime.now().toUtc(),
         refreshing: false,
@@ -270,6 +311,15 @@ class DocumentController extends Notifier<DocumentState> {
 
   void setFilter(DocOwner? owner) =>
       _publish(filter: owner, clearFilter: owner == null);
+
+  void setQuery(String query) => _publish(query: query);
+
+  void setSort(DocSort sort) => _publish(sort: sort);
+
+  void setView(DocView view) => state = state.copyWith(view: view);
+
+  void toggleView() =>
+      setView(state.view == DocView.list ? DocView.grid : DocView.list);
 
   Future<ApiError?> upload({
     required File file,
@@ -325,9 +375,16 @@ class DocumentController extends Notifier<DocumentState> {
     }
   }
 
-  Future<({String? url, ApiError? error})> share(String id) async {
+  /// [mode] picks the server's signing window: `link` is valid for 24 hours
+  /// and is what gets sent to someone else, `copy` for 10 minutes and is what
+  /// goes on the clipboard to be pasted straight away. The server refuses the
+  /// request without one.
+  Future<({String? url, ApiError? error})> share(
+    String id, {
+    String mode = 'link',
+  }) async {
     try {
-      return (url: await _repo.share(id), error: null);
+      return (url: await _repo.share(id, mode: mode), error: null);
     } on ApiError catch (e) {
       return (url: null, error: e);
     }
@@ -337,12 +394,32 @@ class DocumentController extends Notifier<DocumentState> {
   ///
   /// The file lands in the cache directory under its own id, so opening the
   /// same document twice does not accumulate copies.
-  Future<({String? path, ApiError? error})> open(DocumentFile doc) async {
+  ///
+  /// A file already on disk is reused rather than re-fetched. Stored bytes are
+  /// immutable — a rename changes `display_name` and nothing else, and a
+  /// replaced document gets a new id — so a cached copy cannot go stale. This
+  /// started mattering when the detail screen began fetching images on open
+  /// for the preview: without it, every visit to a document costs its full
+  /// size again, which on a lorry is somebody's data plan.
+  ///
+  /// [force] re-fetches anyway, for the retry after a failed or truncated
+  /// download.
+  Future<({String? path, ApiError? error})> open(
+    DocumentFile doc, {
+    bool force = false,
+  }) async {
     try {
       final dir = await getTemporaryDirectory();
       final folder = Directory('${dir.path}/documents');
       if (!await folder.exists()) await folder.create(recursive: true);
       final path = '${folder.path}/${doc.id}${doc.fileExtension}';
+
+      // Zero bytes means an interrupted download, not a cached file.
+      final existing = File(path);
+      if (!force && await existing.exists() && await existing.length() > 0) {
+        return (path: path, error: null);
+      }
+
       await _repo.download(doc.id, savePath: path);
       return (path: path, error: null);
     } on ApiError catch (e) {

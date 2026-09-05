@@ -30,18 +30,17 @@ enum TripStatus {
   bool get isComplete => this == TripStatus.podReceived;
 
   /// The single legal next step, or null at the end of the ladder.
-  TripStatus? get next =>
-      isComplete ? null : TripStatus.values[wire + 1];
+  TripStatus? get next => isComplete ? null : TripStatus.values[wire + 1];
 
   /// What the button at the bottom of board 12 should say.
   String get advanceLabel => switch (this) {
-        TripStatus.loading => 'Mark loaded',
-        TripStatus.loaded => 'Start transit',
-        TripStatus.inTransit => 'Mark unloading',
-        TripStatus.unloading => 'Mark unloaded',
-        TripStatus.unloaded => 'POD received',
-        TripStatus.podReceived => 'Done',
-      };
+    TripStatus.loading => 'Mark loaded',
+    TripStatus.loaded => 'Start transit',
+    TripStatus.inTransit => 'Mark unloading',
+    TripStatus.unloading => 'Mark unloaded',
+    TripStatus.unloaded => 'POD received',
+    TripStatus.podReceived => 'Done',
+  };
 
   static TripStatus from(Object? raw) {
     final n = raw is num ? raw.toInt() : int.tryParse('$raw');
@@ -70,7 +69,8 @@ class TripContact {
     final name = j['name']?.toString().trim() ?? '';
     if (name.isEmpty) return null;
     return TripContact(
-      id: (j['party_id'] ?? j['driver_id'] ?? j['supplier_id'] ?? '').toString(),
+      id: (j['party_id'] ?? j['driver_id'] ?? j['supplier_id'] ?? '')
+          .toString(),
       name: name,
       phone: (j['phone'] ?? j['contact_number'])?.toString(),
     );
@@ -120,6 +120,7 @@ class Trip {
     required this.destination,
     required this.freight,
     required this.pnl,
+    this.fmNo,
     this.lr,
     this.truckNo,
     this.party,
@@ -146,6 +147,15 @@ class Trip {
   final Money freight;
 
   final TripPnl pnl;
+
+  /// The freight memo number. What the trade calls the trip and what the
+  /// paperwork carries — `trip_number` is the database's name for it, which
+  /// nobody at a weighbridge has ever heard of.
+  ///
+  /// Nullable because a server that predates the field simply will not send
+  /// it, and because create only requires it for a non-draft trip.
+  final String? fmNo;
+
   final String? lr;
   final String? truckNo;
   final TripContact? party;
@@ -159,11 +169,26 @@ class Trip {
 
   final bool invoiced;
 
+  /// What the card and the header call this trip.
+  ///
+  /// FM first because that is the number written on the memo in the driver's
+  /// hand; the trip number, and then the raw id, are fallbacks so a card can
+  /// never render a blank reference. A blank chip reads as a broken row.
+  String get reference {
+    final fm = fmNo?.trim();
+    return (fm != null && fm.isNotEmpty) ? fm : number;
+  }
+
+  /// True when [reference] is the FM number rather than a fallback — the
+  /// label beside it has to say which one the reader is looking at.
+  bool get hasFmNo => fmNo?.trim().isNotEmpty ?? false;
+
   bool get isHired => ownershipMode == 'supplier';
   bool get isActive => status.isActive;
 
   /// "Nagpur → Raipur"
-  String get route => [origin, destination].where((s) => s.isNotEmpty).join('  →  ');
+  String get route =>
+      [origin, destination].where((s) => s.isNotEmpty).join('  →  ');
 
   /// Money still out there. Amber whenever non-zero, per board 11 — it is not
   /// an error, but it is not settled either.
@@ -179,7 +204,9 @@ class Trip {
   factory Trip.fromJson(Map<dynamic, dynamic> j) {
     final route = j['route'];
     final r = route is Map ? route : const {};
-    final id = _str(j['trip_id']).isNotEmpty ? _str(j['trip_id']) : _str(j['_id']);
+    final id = _str(j['trip_id']).isNotEmpty
+        ? _str(j['trip_id'])
+        : _str(j['_id']);
     final number = _str(j['trip_number']);
 
     return Trip(
@@ -190,6 +217,11 @@ class Trip {
       destination: _str(r['destination']),
       freight: Money.from(j['amount']),
       pnl: TripPnl.fromJson(j['pnl']),
+      // The controller spells it `fm_no`; `fmNo` is read too so a serialiser
+      // that camel-cases the payload does not silently drop it.
+      fmNo: _str(j['fm_no']).isNotEmpty
+          ? _str(j['fm_no'])
+          : (_str(j['fmNo']).isEmpty ? null : _str(j['fmNo'])),
       lr: _str(j['lr']).isEmpty ? null : _str(j['lr']),
       truckNo: _str(j['truck_no']).isEmpty ? null : _str(j['truck_no']),
       party: TripContact.fromJson(j['party']),

@@ -6,11 +6,11 @@ import '../../../core/db/database.dart';
 import '../../../core/outbox/outbox.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/tokens.dart';
-import '../../../core/time/ist.dart';
 import '../../../ui/widgets/states.dart';
 import '../../auth/auth_controller.dart';
 import '../document_controller.dart';
 import '../models/document.dart';
+import '../widgets/document_bits.dart';
 
 /// Board 35 — F2-11.
 ///
@@ -28,10 +28,23 @@ class DocumentListScreen extends ConsumerWidget {
       backgroundColor: c.bg,
       appBar: AppBar(
         leading: IconButton(
+          tooltip: 'Back',
           icon: const Icon(Icons.arrow_back),
           onPressed: () => context.pop(),
         ),
         title: const Text('Documents'),
+        actions: [
+          IconButton(
+            tooltip: state.view == DocView.grid ? 'List' : 'Grid',
+            icon: Icon(
+              state.view == DocView.grid
+                  ? Icons.view_list_outlined
+                  : Icons.grid_view_outlined,
+            ),
+            onPressed: () =>
+                ref.read(documentControllerProvider.notifier).toggleView(),
+          ),
+        ],
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () => context.push('/documents/new'),
@@ -41,7 +54,8 @@ class DocumentListScreen extends ConsumerWidget {
       body: RefreshIndicator(
         color: c.primary,
         backgroundColor: c.surface2,
-        onRefresh: () => ref.read(documentControllerProvider.notifier).refresh(),
+        onRefresh: () =>
+            ref.read(documentControllerProvider.notifier).refresh(),
         child: _body(context, ref, state),
       ),
     );
@@ -51,20 +65,28 @@ class DocumentListScreen extends ConsumerWidget {
     final lib = state.library;
 
     if (lib == null && state.error != null) {
-      return ListView(children: [
-        SizedBox(
-          height: MediaQuery.sizeOf(context).height * 0.7,
-          child: ErrorState(
-            message: "Couldn't load documents",
-            onRetry: () => ref.read(documentControllerProvider.notifier).refresh(),
+      return ListView(
+        children: [
+          SizedBox(
+            height: MediaQuery.sizeOf(context).height * 0.7,
+            child: ErrorState(
+              message: "Couldn't load documents",
+              onRetry: () =>
+                  ref.read(documentControllerProvider.notifier).refresh(),
+            ),
           ),
-        ),
-      ]);
+        ],
+      );
     }
 
     if (lib == null) {
       return ListView(
-        padding: const EdgeInsets.fromLTRB(Space.gutter, 0, Space.gutter, Space.s8),
+        padding: const EdgeInsets.fromLTRB(
+          Space.gutter,
+          0,
+          Space.gutter,
+          Space.s8,
+        ),
         children: const [
           SkeletonBox(width: double.infinity, height: 44, radius: 999),
           SizedBox(height: Space.s5),
@@ -77,11 +99,17 @@ class DocumentListScreen extends ConsumerWidget {
 
     final tenantId = ref.watch(tenantIdProvider);
     final queued = ref.watch(pendingWritesProvider(tenantId)).valueOrNull ?? [];
-    final queuedUploads =
-        queued.where((r) => r.path == '/documents' && r.status != OutboxStatus.done).toList();
+    final queuedUploads = queued
+        .where((r) => r.path == '/documents' && r.status != OutboxStatus.done)
+        .toList();
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(Space.gutter, 0, Space.gutter, Space.s8 * 2),
+      padding: const EdgeInsets.fromLTRB(
+        Space.gutter,
+        0,
+        Space.gutter,
+        Space.s8 * 2,
+      ),
       children: [
         if (state.offline && state.fetchedAt != null) ...[
           Align(
@@ -93,10 +121,16 @@ class DocumentListScreen extends ConsumerWidget {
         // A filter row reading "All 0" over a sort note, above an empty
         // state, is three pieces of furniture describing nothing. On a brand
         // new account the empty state should stand alone.
-        if (!lib.isEmpty || state.filter != null) ...[
+        //
+        // A live search counts as a reason to keep it: hiding the box the
+        // moment a query matches nothing traps the user with no way to clear
+        // what they typed.
+        if (!lib.isEmpty || state.filter != null || state.query.isNotEmpty) ...[
+          const _SearchField(),
+          const SizedBox(height: Space.s3),
           _Filters(state: state),
           const SizedBox(height: Space.s2 + 2),
-          _Summary(lib: lib),
+          _Summary(lib: lib, state: state),
         ],
         if (queuedUploads.isNotEmpty) ...[
           const SizedBox(height: Space.s3),
@@ -106,24 +140,143 @@ class DocumentListScreen extends ConsumerWidget {
           SizedBox(
             height: 380,
             child: EmptyState(
-              icon: Icons.folder_open_outlined,
-              title: state.filter == null
-                  ? 'No documents yet'
-                  : 'Nothing filed under ${state.filter!.label}',
-              body: state.filter == null
-                  ? 'Snap an RC, an insurance policy or a POD and it will be filed here.'
-                  : 'Try another filter, or add one.',
-              action: state.filter == null
+              icon: state.query.isNotEmpty
+                  ? Icons.search_off_outlined
+                  : Icons.folder_open_outlined,
+              // Names what produced the emptiness. "No documents yet" on an
+              // account that has two hundred of them, because a search is
+              // running, is a support ticket waiting to happen.
+              title: switch (state) {
+                _ when state.query.trim().isNotEmpty =>
+                  'Nothing matches that search',
+                _ when state.filter != null =>
+                  'Nothing filed under ${state.filter!.label}',
+                _ => 'No documents yet',
+              },
+              body: switch (state) {
+                _ when state.query.trim().isNotEmpty =>
+                  'Try a lorry number, a file name, or part of one.',
+                _ when state.filter != null =>
+                  'Try another filter, or add one.',
+                _ =>
+                  'Snap an RC, an insurance policy or a POD and it will be filed here.',
+              },
+              action: (state.query.isEmpty && state.filter == null)
                   ? null
                   : OutlinedButton(
-                      onPressed: () =>
-                          ref.read(documentControllerProvider.notifier).setFilter(null),
+                      onPressed: () {
+                        final n = ref.read(documentControllerProvider.notifier);
+                        n.setQuery('');
+                        n.setFilter(null);
+                      },
                       child: const Text('Show all'),
                     ),
             ),
           )
+        // Searching goes flat, the way Drive does: you are looking for a
+        // file, not for the folder it happens to live in. Browsing shows
+        // folders, because a fleet's papers are looked for as "that lorry's
+        // insurance" and never as "all insurances".
+        else if (state.query.trim().isNotEmpty)
+          _Files(docs: lib.documents, grid: state.view == DocView.grid)
         else
-          for (final g in lib.groups) _Group(group: g),
+          _Folders(groups: lib.groups, grid: state.view == DocView.grid),
+      ],
+    );
+  }
+}
+
+class _Folders extends StatelessWidget {
+  const _Folders({required this.groups, required this.grid});
+
+  final List<DocumentGroup> groups;
+  final bool grid;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+
+    void open(DocumentGroup g) => context.push(
+      '/documents/folder/${g.ownerType.name}/${Uri.encodeComponent(g.ownerId)}',
+    );
+
+    if (grid) {
+      return GridView.builder(
+        padding: const EdgeInsets.only(top: Space.s3),
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 2,
+          crossAxisSpacing: Space.s3,
+          mainAxisSpacing: Space.s3,
+          childAspectRatio: 1.45,
+        ),
+        itemCount: groups.length,
+        itemBuilder: (context, i) => FolderTile(
+          group: groups[i],
+          grid: true,
+          onTap: () => open(groups[i]),
+        ),
+      );
+    }
+
+    return Column(
+      children: [
+        for (var i = 0; i < groups.length; i++) ...[
+          if (i != 0) Divider(height: 1, color: c.border),
+          FolderTile(
+            group: groups[i],
+            grid: false,
+            onTap: () => open(groups[i]),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _Files extends StatelessWidget {
+  const _Files({required this.docs, required this.grid});
+
+  final List<DocumentFile> docs;
+  final bool grid;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+
+    void open(DocumentFile d) =>
+        context.push('/documents/${Uri.encodeComponent(d.id)}');
+
+    if (grid) {
+      return GridView.builder(
+        padding: const EdgeInsets.only(top: Space.s3),
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 2,
+          crossAxisSpacing: Space.s3,
+          mainAxisSpacing: Space.s3,
+          childAspectRatio: 1.45,
+        ),
+        itemCount: docs.length,
+        itemBuilder: (context, i) =>
+            FileTile(doc: docs[i], grid: true, onTap: () => open(docs[i])),
+      );
+    }
+
+    return Column(
+      children: [
+        for (var i = 0; i < docs.length; i++) ...[
+          if (i != 0) Divider(height: 1, color: c.border),
+          // Flat results need to say what each file belongs to.
+          FileTile(
+            doc: docs[i],
+            grid: false,
+            showOwner: true,
+            onTap: () => open(docs[i]),
+          ),
+        ],
       ],
     );
   }
@@ -160,10 +313,12 @@ class _Filters extends ConsumerWidget {
             alignment: Alignment.center,
             child: Text(
               '$label  $n',
-              style: t.label.copyWith(
-                color: on ? c.primary : c.textMuted,
-                fontWeight: on ? FontWeight.w600 : FontWeight.w500,
-              ).tnum,
+              style: t.label
+                  .copyWith(
+                    color: on ? c.primary : c.textMuted,
+                    fontWeight: on ? FontWeight.w600 : FontWeight.w500,
+                  )
+                  .tnum,
             ),
           ),
         ),
@@ -192,44 +347,128 @@ class _Filters extends ConsumerWidget {
   }
 }
 
-class _Summary extends StatelessWidget {
-  const _Summary({required this.lib});
+class _Summary extends ConsumerWidget {
+  const _Summary({required this.lib, required this.state});
 
   final DocumentLibrary lib;
+  final DocumentState state;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final t = context.text;
     return Row(
       children: [
-        // Says what the order actually is. Groups sort worst-first, and only
-        // the rows *inside* a group are newest-first — "Newest first" over the
-        // whole list would be a lie.
-        Text(
-          lib.expiredCount > 0 || lib.expiringCount > 0
-              ? 'Most urgent first'
-              : 'Grouped by owner',
-          style: t.caption.copyWith(color: c.textDim),
+        // The order was already stated here rather than left implied, which
+        // makes this the obvious thing to tap to change it.
+        PopupMenuButton<DocSort>(
+          initialValue: state.sort,
+          tooltip: 'Sort',
+          position: PopupMenuPosition.under,
+          color: c.surface3,
+          onSelected: (v) =>
+              ref.read(documentControllerProvider.notifier).setSort(v),
+          itemBuilder: (_) => [
+            for (final o in DocSort.values)
+              PopupMenuItem(
+                value: o,
+                child: Text(
+                  o.label,
+                  style: t.body.copyWith(
+                    color: o == state.sort ? c.primary : c.text,
+                  ),
+                ),
+              ),
+          ],
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                state.sort.label,
+                style: t.caption.copyWith(color: c.textDim),
+              ),
+              const SizedBox(width: 3),
+              Icon(Icons.unfold_more, size: 13, color: c.textDim),
+            ],
+          ),
         ),
         const Spacer(),
         if (lib.expiredCount > 0)
           Padding(
             padding: const EdgeInsets.only(left: Space.s3),
-            child: Row(children: [
-              Icon(Icons.warning_amber_rounded, size: 12, color: c.danger),
-              const SizedBox(width: 5),
-              Text('${lib.expiredCount} expired',
-                  style: t.caption.copyWith(color: c.danger).tnum),
-            ]),
+            child: Row(
+              children: [
+                Icon(Icons.warning_amber_rounded, size: 12, color: c.danger),
+                const SizedBox(width: 5),
+                Text(
+                  '${lib.expiredCount} expired',
+                  style: t.caption.copyWith(color: c.danger).tnum,
+                ),
+              ],
+            ),
           ),
         if (lib.expiringCount > 0)
           Padding(
             padding: const EdgeInsets.only(left: Space.s3),
-            child: Text('${lib.expiringCount} expiring',
-                style: t.caption.copyWith(color: c.warning).tnum),
+            child: Text(
+              '${lib.expiringCount} expiring',
+              style: t.caption.copyWith(color: c.warning).tnum,
+            ),
           ),
       ],
+    );
+  }
+}
+
+/// Searches name, free-text doc type and owner id — which for a lorry is the
+/// registration number, so one box covers both "by lorry number" and "by file
+/// name" without asking the user which they meant.
+///
+/// Local, over the cached library, so it works with no signal.
+class _SearchField extends ConsumerStatefulWidget {
+  const _SearchField();
+
+  @override
+  ConsumerState<_SearchField> createState() => _SearchFieldState();
+}
+
+class _SearchFieldState extends ConsumerState<_SearchField> {
+  late final TextEditingController _ctrl = TextEditingController(
+    text: ref.read(documentControllerProvider).query,
+  );
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final hasText = ref.watch(
+      documentControllerProvider.select((s) => s.query.isNotEmpty),
+    );
+
+    return TextField(
+      controller: _ctrl,
+      textInputAction: TextInputAction.search,
+      onChanged: (v) =>
+          ref.read(documentControllerProvider.notifier).setQuery(v),
+      decoration: InputDecoration(
+        hintText: 'Lorry number or file name',
+        prefixIcon: Icon(Icons.search, size: 19, color: c.textDim),
+        suffixIcon: hasText
+            ? IconButton(
+                tooltip: 'Clear',
+                icon: Icon(Icons.close, size: 18, color: c.textDim),
+                onPressed: () {
+                  _ctrl.clear();
+                  ref.read(documentControllerProvider.notifier).setQuery('');
+                },
+              )
+            : null,
+      ),
     );
   }
 }
@@ -262,24 +501,26 @@ class _QueuedUploads extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(children: [
-            Icon(
-              failed.isNotEmpty ? Icons.error_outline : Icons.schedule,
-              size: 18,
-              color: failed.isNotEmpty ? c.danger : c.warning,
-            ),
-            const SizedBox(width: Space.s2 + 2),
-            Expanded(
-              child: Text(
-                failed.isNotEmpty
-                    ? '${failed.length} upload${failed.length == 1 ? '' : 's'} failed'
-                    : '$waiting waiting to upload',
-                style: t.bodyStrong.copyWith(
-                  color: failed.isNotEmpty ? c.danger : c.warning,
+          Row(
+            children: [
+              Icon(
+                failed.isNotEmpty ? Icons.error_outline : Icons.schedule,
+                size: 18,
+                color: failed.isNotEmpty ? c.danger : c.warning,
+              ),
+              const SizedBox(width: Space.s2 + 2),
+              Expanded(
+                child: Text(
+                  failed.isNotEmpty
+                      ? '${failed.length} upload${failed.length == 1 ? '' : 's'} failed'
+                      : '$waiting waiting to upload',
+                  style: t.bodyStrong.copyWith(
+                    color: failed.isNotEmpty ? c.danger : c.warning,
+                  ),
                 ),
               ),
-            ),
-          ]),
+            ],
+          ),
           const SizedBox(height: 6),
           for (final r in rows.take(3))
             Padding(
@@ -293,158 +534,6 @@ class _QueuedUploads extends StatelessWidget {
               ),
             ),
         ],
-      ),
-    );
-  }
-}
-
-class _Group extends StatelessWidget {
-  const _Group({required this.group});
-
-  final DocumentGroup group;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final t = context.text;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(2, Space.s5, 2, Space.s2),
-          child: Row(children: [
-            Text(
-              group.ownerId.isEmpty ? group.ownerType.label : group.ownerId,
-              style: t.eyebrow.copyWith(color: c.textDim),
-            ),
-            // Only when it adds something. With no owner id the heading has
-            // already fallen back to the type, and "Other · Other" reads as a
-            // rendering fault.
-            if (group.ownerId.isNotEmpty) ...[
-              const SizedBox(width: Space.s2),
-              Text('· ${group.ownerType.label}',
-                  style: t.caption.copyWith(color: c.textDim)),
-            ],
-          ]),
-        ),
-        Container(
-          decoration: BoxDecoration(
-            color: c.card,
-            borderRadius: Radii.cardBorder,
-            border: Border.all(color: c.border),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: Space.s3 + 2),
-          child: Column(
-            children: [
-              for (var i = 0; i < group.documents.length; i++) ...[
-                _Row(doc: group.documents[i]),
-                if (i != group.documents.length - 1)
-                  Divider(height: 1, color: c.border),
-              ],
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _Row extends StatelessWidget {
-  const _Row({required this.doc});
-
-  final DocumentFile doc;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final t = context.text;
-
-    final colour = doc.isExpired
-        ? c.danger
-        : doc.isExpiringSoon
-            ? c.warning
-            : c.textMuted;
-
-    return InkWell(
-      onTap: () => context.push('/documents/${Uri.encodeComponent(doc.id)}'),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: Space.s3),
-        child: Row(
-          children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: c.tint(colour),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(
-                doc.isPdf ? Icons.picture_as_pdf_outlined : Icons.image_outlined,
-                size: 18,
-                color: colour,
-              ),
-            ),
-            const SizedBox(width: Space.s3),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(doc.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: t.bodyStrong.copyWith(color: c.text)),
-                  const SizedBox(height: 2),
-                  Text(doc.subtitle,
-                      style: t.caption.copyWith(color: c.textDim).tnum),
-                ],
-              ),
-            ),
-            const SizedBox(width: Space.s2),
-            _ValidityTag(doc: doc),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ValidityTag extends StatelessWidget {
-  const _ValidityTag({required this.doc});
-
-  final DocumentFile doc;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final t = context.text;
-
-    // Stated, not blank. validity_date is nullable and plenty of documents
-    // genuinely never expire — an empty cell reads as missing data and sends
-    // someone looking for it.
-    if (doc.validityDate == null) {
-      return Text('No expiry', style: t.caption.copyWith(color: c.textDim));
-    }
-
-    final expired = doc.isExpired;
-    final soon = doc.isExpiringSoon;
-    if (!expired && !soon) {
-      return Text(shortDate(doc.validityDate!),
-          style: t.caption.copyWith(color: c.success).tnum);
-    }
-
-    final colour = expired ? c.danger : c.warning;
-    return Container(
-      height: 22,
-      padding: const EdgeInsets.symmetric(horizontal: 9),
-      decoration:
-          BoxDecoration(color: c.tint(colour), borderRadius: Radii.pillBorder),
-      alignment: Alignment.center,
-      child: Text(
-        expiryLabel(doc.validityDate!),
-        style: t.caption
-            .copyWith(color: colour, fontSize: 11, fontWeight: FontWeight.w600)
-            .tnum,
       ),
     );
   }

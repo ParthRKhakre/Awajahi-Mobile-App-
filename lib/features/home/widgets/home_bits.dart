@@ -16,6 +16,7 @@ class KpiCard extends StatelessWidget {
     required this.figure,
     required this.unit,
     required this.footnote,
+    this.onTap,
   });
 
   final IconData icon;
@@ -25,51 +26,77 @@ class KpiCard extends StatelessWidget {
   final String unit;
   final String footnote;
 
+  /// Null leaves the card inert, exactly as it was before it could be tapped.
+  /// The figure is the headline, so the whole card is the target rather than
+  /// a chevron nobody's thumb can find.
+  final VoidCallback? onTap;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final t = context.text;
 
-    return Container(
-      padding: const EdgeInsets.all(13),
-      decoration: BoxDecoration(
-        color: c.card,
+    // Material carries the fill so the ink splash draws above it; a Container
+    // with its own opaque colour would swallow the ripple entirely.
+    return Material(
+      color: c.card,
+      borderRadius: Radii.cardBorder,
+      child: InkWell(
+        onTap: onTap,
         borderRadius: Radii.cardBorder,
-        border: Border.all(color: c.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(children: [
-            Icon(icon, size: 16, color: iconColour),
-            const SizedBox(width: 7),
-            Flexible(
-              child: Text(label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: t.caption.copyWith(color: c.textMuted)),
-            ),
-          ]),
-          const SizedBox(height: 8),
-          Row(crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                Text(figure,
-                    style: t.display.copyWith(fontSize: 32, height: 1).tnum),
-                const SizedBox(width: 5),
-                Flexible(
-                  child: Text(unit,
+        child: Container(
+          padding: const EdgeInsets.all(13),
+          decoration: BoxDecoration(
+            borderRadius: Radii.cardBorder,
+            border: Border.all(color: c.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(icon, size: 16, color: iconColour),
+                  const SizedBox(width: 7),
+                  Flexible(
+                    child: Text(
+                      label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: t.label.copyWith(color: c.textMuted)),
-                ),
-              ]),
-          const SizedBox(height: 5),
-          Text(footnote,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: t.caption.copyWith(color: c.textDim).tnum),
-        ],
+                      style: t.caption.copyWith(color: c.textMuted),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Text(
+                    figure,
+                    style: t.display.copyWith(fontSize: 32, height: 1).tnum,
+                  ),
+                  const SizedBox(width: 5),
+                  Flexible(
+                    child: Text(
+                      unit,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: t.label.copyWith(color: c.textMuted),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 5),
+              Text(
+                footnote,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: t.caption.copyWith(color: c.textDim).tnum,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -123,7 +150,10 @@ class Meter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final total = segments.fold<double>(0, (a, s) => a + (s.value <= 0 ? 0 : s.value));
+    final total = segments.fold<double>(
+      0,
+      (a, s) => a + (s.value <= 0 ? 0 : s.value),
+    );
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(height / 2),
@@ -158,7 +188,8 @@ class ActivityRow extends StatelessWidget {
   final ActivityItem item;
 
   static ({IconData icon, Color Function(AppColors) colour}) _look(
-      ActivityKind kind) {
+    ActivityKind kind,
+  ) {
     switch (kind) {
       case ActivityKind.paid:
         return (icon: Icons.south_west, colour: (c) => c.success);
@@ -218,7 +249,9 @@ class ActivityRow extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: t.label.copyWith(
-                      color: c.text, fontWeight: FontWeight.w500),
+                    color: c.text,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
                 if (trailing.isNotEmpty) ...[
                   const SizedBox(height: 2),

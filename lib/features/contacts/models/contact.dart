@@ -34,13 +34,23 @@ enum ContactKind {
   final String path;
   final BalanceMeaning balanceMeaning;
 
+  /// Resolves the `?kind=` deep link Home uses to open straight onto one
+  /// list. An unknown value falls back to Customers rather than throwing —
+  /// a stale link is not worth a crash.
+  static ContactKind fromKey(String? key) {
+    for (final k in ContactKind.values) {
+      if (k.key == key) return k;
+    }
+    return ContactKind.customers;
+  }
+
   /// The singular, for empty states and headings.
   String get one => switch (this) {
-        ContactKind.customers => 'customer',
-        ContactKind.suppliers => 'supplier',
-        ContactKind.drivers => 'driver',
-        ContactKind.lorries => 'lorry',
-      };
+    ContactKind.customers => 'customer',
+    ContactKind.suppliers => 'supplier',
+    ContactKind.drivers => 'driver',
+    ContactKind.lorries => 'lorry',
+  };
 }
 
 class Contact {
@@ -112,8 +122,9 @@ class Contact {
       out.sort((a, b) => a.name.compareTo(b.name));
     } else {
       out.sort((a, b) {
-        final byBalance = (b.balance?.paise.abs() ?? 0)
-            .compareTo(a.balance?.paise.abs() ?? 0);
+        final byBalance = (b.balance?.paise.abs() ?? 0).compareTo(
+          a.balance?.paise.abs() ?? 0,
+        );
         return byBalance != 0 ? byBalance : a.name.compareTo(b.name);
       });
     }

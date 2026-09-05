@@ -32,6 +32,10 @@ class TabSpec {
   final String? resource;
 }
 
+/// **Order is load-bearing.** [AppShell] calls `goBranch(i)` with the index
+/// into this list, so it must match the order of the `StatefulShellBranch`es
+/// in `core/router.dart` exactly. Adding a tab means adding a branch in the
+/// same position. `test/shell_tabs_test.dart` pins it.
 const kTabs = <TabSpec>[
   TabSpec(
     path: '/',
@@ -53,6 +57,17 @@ const kTabs = <TabSpec>[
     activeIcon: Icons.account_balance_wallet_rounded,
     label: 'Money',
     resource: Res.expenses,
+  ),
+  // Gated on trucks:read, not compliance:read — the screens read the six
+  // expiry dates out of `GET /api/trucks`, which is the permission the
+  // backend actually checks. Gating on a resource the screen never calls
+  // would hide the tab from a role that can use it perfectly well.
+  TabSpec(
+    path: '/compliance',
+    icon: Icons.verified_user_outlined,
+    activeIcon: Icons.verified_user_rounded,
+    label: 'Compliance',
+    resource: Res.trucks,
   ),
   TabSpec(
     path: '/more',
@@ -80,7 +95,9 @@ class AppShell extends ConsumerWidget {
       }
     }
 
-    // Split around the FAB. With four tabs this is 2 | FAB | 2.
+    // Split around the FAB. Four tabs give 2 | FAB | 2, five give 3 | FAB | 2.
+    // The count is permission-dependent, so this is computed rather than
+    // fixed — a role without trucks:read sees the four-tab bar.
     final split = (visible.length / 2).ceil();
 
     return Scaffold(
@@ -152,10 +169,20 @@ class _Tab extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(selected ? spec.activeIcon : spec.icon, size: 22, color: colour),
+              Icon(
+                selected ? spec.activeIcon : spec.icon,
+                size: 22,
+                color: colour,
+              ),
               const SizedBox(height: 3),
+              // Five tabs leave roughly 60dp each on a 360dp phone, and the
+              // text scaler is allowed up to 1.35 — so the longest label has
+              // to degrade rather than overflow into a stripe.
               Text(
                 spec.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
                 style: context.text.caption.copyWith(
                   color: colour,
                   fontSize: 10,
@@ -172,4 +199,5 @@ class _Tab extends StatelessWidget {
 
 /// Board 16. The real sheet lives with the capture feature; this keeps the
 /// shell's FAB pointing at one place.
-Future<void> showCaptureSheet(BuildContext context) => CaptureSheet.show(context);
+Future<void> showCaptureSheet(BuildContext context) =>
+    CaptureSheet.show(context);

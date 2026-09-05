@@ -9,7 +9,11 @@ import '../models/trip.dart';
 ///
 /// The ramp has no red in it on purpose: a trip's status is never a failure.
 class TripStatusBadge extends StatelessWidget {
-  const TripStatusBadge({super.key, required this.status, this.compact = false});
+  const TripStatusBadge({
+    super.key,
+    required this.status,
+    this.compact = false,
+  });
 
   final TripStatus status;
   final bool compact;
@@ -144,9 +148,13 @@ class TripCard extends StatelessWidget {
           children: [
             Row(
               children: [
+                // The freight memo number, which is what is written on the
+                // paper in the driver's hand. `FM` is prefixed only when the
+                // server actually sent one — labelling a fallback trip number
+                // "FM" would be a claim about a document that does not exist.
                 Expanded(
                   child: Text(
-                    trip.number,
+                    trip.hasFmNo ? 'FM ${trip.reference}' : trip.reference,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: t.label.copyWith(color: c.textMuted).tnum,
@@ -162,20 +170,24 @@ class TripCard extends StatelessWidget {
             Row(
               children: [
                 Flexible(
-                  child: Text(trip.origin,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: t.body.copyWith(color: c.text)),
+                  child: Text(
+                    trip.origin,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: t.body.copyWith(color: c.text),
+                  ),
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 7),
                   child: Icon(Icons.arrow_forward, size: 13, color: c.textDim),
                 ),
                 Flexible(
-                  child: Text(trip.destination,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: t.body.copyWith(color: c.text)),
+                  child: Text(
+                    trip.destination,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: t.body.copyWith(color: c.text),
+                  ),
                 ),
               ],
             ),
@@ -184,8 +196,10 @@ class TripCard extends StatelessWidget {
             Row(
               children: [
                 if (trip.truckNo != null) ...[
-                  Text(trip.truckNo!,
-                      style: t.plate.copyWith(color: c.textMuted, fontSize: 12)),
+                  Text(
+                    trip.truckNo!,
+                    style: t.plate.copyWith(color: c.textMuted, fontSize: 12),
+                  ),
                   if (trip.party != null)
                     Text('  ·  ', style: t.caption.copyWith(color: c.textDim)),
                 ],
@@ -251,13 +265,13 @@ class _Figure extends StatelessWidget {
     final c = context.colors;
     final t = context.text;
     return Column(
-      crossAxisAlignment:
-          alignRight ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+      crossAxisAlignment: alignRight
+          ? CrossAxisAlignment.end
+          : CrossAxisAlignment.start,
       children: [
         Text(label, style: t.caption.copyWith(color: c.textDim)),
         const SizedBox(height: 1),
-        Text(value,
-            style: t.body.copyWith(color: colour ?? c.text).tnum),
+        Text(value, style: t.body.copyWith(color: colour ?? c.text).tnum),
       ],
     );
   }

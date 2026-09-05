@@ -42,20 +42,12 @@ dependencies:
   drift_flutter: ^0.3.1
   sqlite3_flutter_libs: ^0.6.0+eol
   path_provider: ^2.1.6
-  freezed_annotation: ^3.1.0
-  json_annotation: ^4.12.0
   go_router: ^18.0.0
   intl: ^0.20.2
   uuid: ^4.6.0
-  collection: ^1.19.1
   connectivity_plus: ^7.3.1
   image_picker: ^1.2.3
   flutter_image_compress: ^2.5.1
-  cached_network_image: ^3.4.1
-  shimmer: ^4.0.0
-  fl_chart: ^1.2.0
-  package_info_plus: ^10.2.1
-  device_info_plus: ^13.2.0
   url_launcher: ^6.3.2
   file_picker: ^12.1.1
   # Opening a document means handing bytes to whatever app the phone uses for
@@ -63,6 +55,13 @@ dependencies:
   # FileUriExposedException, and /documents/:id/file is cookie-authenticated so
   # the system browser cannot fetch it either.
   open_filex: ^4.7.0
+  # Sending a document onward — into WhatsApp, mail, anywhere. Same constraint
+  # as open_filex: /documents/:id/file is cookie-authenticated, so the bytes
+  # must come down through ApiClient first and be shared as a local XFile. A
+  # signed link is shared as text instead, which is a different action and a
+  # different server signing window.
+  share_plus: ^13.3.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
