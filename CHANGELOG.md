@@ -3,6 +3,36 @@
 Versions are `major.minor.patch+build`. The build number is what Android uses
 to decide an upgrade, so it only ever increases.
 
+## 0.9.3+7 — 6 Sep 2026
+
+Two features the backend had been serving all along and the app never read.
+
+**The driver fills in from the lorry.** `Truck.current_driver_id` has been
+in the `/trips/availability` payload since that endpoint existed. Choosing
+a lorry now offers its usual driver, resolved from the same response — that
+call returns trucks and drivers together, so this costs no extra request.
+
+It says out loud that it is a guess: *"Usually drives MH 12 AB 1234. Change
+it if someone else is."* `current_driver_id` is who normally drives the
+lorry, not who is driving it today, and someone else being behind the wheel
+is exactly the case nobody thinks to check. Choosing a driver by hand
+clears the note, and only a driver the availability call actually returned
+is ever offered — one who has left the fleet is still on the truck record,
+and filling them in would be a 400 on submit.
+
+**Trip status carries its date and time.** `Trip.milestone_dates` records
+every transition, and the app had been ignoring it. Each rung the trip has
+reached now shows the day beneath its pip, and the current status is spelled
+out under the strip: "In-Transit since 24 Aug, 04:08 pm" — the question a
+timeline always raises and rarely answers.
+
+A rung is dated from the *last* time it was reached rather than the first,
+because a trip reverted and re-advanced carries two entries and the later
+one is where it actually is. Entries with an unusable timestamp are dropped
+rather than drawn as "changed on —".
+
+343 tests to 357.
+
 ## 0.9.2+6 — 6 Sep 2026
 
 **The navigation bar stays at four.** 0.9.1 gave Compliance a fifth tab,

@@ -16,11 +16,17 @@ class PickOption {
     required this.label,
     this.sublabel,
     this.busy = false,
+    this.linkedId,
   });
 
   final String id;
   final String label;
   final String? sublabel;
+
+  /// For a lorry, the driver usually on it — `Truck.current_driver_id`. The
+  /// availability endpoint has always sent this; nothing read it until the
+  /// create form started offering the driver as soon as the lorry is chosen.
+  final String? linkedId;
 
   /// Shown, never hidden. A lorry that is out today may still be the one the
   /// owner means to book, and the server allows it.
@@ -38,6 +44,7 @@ class PickOption {
     idKeys: const ['truck_no'],
     nameKeys: const ['truck_no'],
     subKeys: const ['truck_type', 'ownership'],
+    linkKeys: const ['current_driver_id'],
   );
 
   static List<PickOption> drivers(Object? data) => _decode(
@@ -52,6 +59,7 @@ class PickOption {
     required List<String> idKeys,
     required List<String> nameKeys,
     List<String> subKeys = const [],
+    List<String> linkKeys = const [],
   }) {
     if (data is! List) return const [];
     final out = <PickOption>[];
@@ -66,6 +74,7 @@ class PickOption {
           label: name,
           sublabel: _first(row, subKeys),
           busy: row['busy'] == true,
+          linkedId: _first(row, linkKeys),
         ),
       );
     }
@@ -96,6 +105,7 @@ class TripDraft {
     this.supplierId,
     this.supplierName,
     this.hireCost = Money.zero,
+    this.driverFromLorry = false,
     this.freight = Money.zero,
     this.lr = '',
     this.fmNo = '',
@@ -114,6 +124,12 @@ class TripDraft {
   final String? supplierId;
   final String? supplierName;
   final Money hireCost;
+
+  /// True when the driver was filled in from the lorry rather than chosen.
+  /// The form says so out loud — the usual driver is a good guess and a bad
+  /// assumption, and someone else being behind the wheel is exactly the case
+  /// nobody would think to check.
+  final bool driverFromLorry;
 
   final Money freight;
   final String lr;
@@ -158,6 +174,7 @@ class TripDraft {
     String? supplierName,
     bool clearSupplier = false,
     Money? hireCost,
+    bool? driverFromLorry,
     Money? freight,
     String? lr,
     String? fmNo,
@@ -174,6 +191,10 @@ class TripDraft {
     supplierId: clearSupplier ? null : (supplierId ?? this.supplierId),
     supplierName: clearSupplier ? null : (supplierName ?? this.supplierName),
     hireCost: hireCost ?? this.hireCost,
+    // A cleared driver cannot still be "from the lorry".
+    driverFromLorry: clearDriver
+        ? false
+        : (driverFromLorry ?? this.driverFromLorry),
     freight: freight ?? this.freight,
     lr: lr ?? this.lr,
     fmNo: fmNo ?? this.fmNo,

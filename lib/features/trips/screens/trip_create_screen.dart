@@ -481,6 +481,70 @@ class _StepLorry extends ConsumerStatefulWidget {
 }
 
 class _StepLorryState extends ConsumerState<_StepLorry> {
+  /// The last availability answer, kept so picking a lorry can look up its
+  /// usual driver without a second round trip. `/trips/availability` returns
+  /// trucks and drivers together, so both are already in hand.
+  ({List<PickOption> trucks, List<PickOption> drivers})? _avail;
+
+  Future<({List<PickOption> trucks, List<PickOption> drivers})> _load() async {
+    final d = widget.draft;
+    final result = await ref
+        .read(tripRepositoryProvider)
+        .availability(
+          hired: d.hired,
+          supplierId: d.supplierId,
+          startDate: d.startDate,
+        );
+    _avail = result;
+    return result;
+  }
+
+  /// Fills the driver in from the lorry, when the lorry has a usual one and
+  /// that driver is available to this trip.
+  ///
+  /// A guess, and flagged as one. `Truck.current_driver_id` is who normally
+  /// drives it, not who is driving it today, so the field stays editable and
+  /// the form says where the value came from.
+  void _pickTruck(PickOption truck) {
+    final d = widget.draft;
+    final linked = truck.linkedId;
+
+    if (linked == null || linked.isEmpty) {
+      // A lorry with no usual driver must clear a driver inferred from the
+      // previous one, or the old guess silently survives the change.
+      widget.onChanged(
+        d.driverFromLorry
+            ? d.copyWith(truckNo: truck.id, clearDriver: true)
+            : d.copyWith(truckNo: truck.id),
+      );
+      return;
+    }
+
+    // Only a driver the availability call actually returned. One who has left
+    // the fleet is still on the truck record, and offering them would be a
+    // 400 on submit.
+    PickOption? driver;
+    for (final o in _avail?.drivers ?? const <PickOption>[]) {
+      if (o.id == linked) {
+        driver = o;
+        break;
+      }
+    }
+    if (driver == null) {
+      widget.onChanged(d.copyWith(truckNo: truck.id));
+      return;
+    }
+
+    widget.onChanged(
+      d.copyWith(
+        truckNo: truck.id,
+        driverId: driver.id,
+        driverName: driver.label,
+        driverFromLorry: true,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final d = widget.draft;
@@ -548,12 +612,8 @@ class _StepLorryState extends ConsumerState<_StepLorry> {
           value: d.truckNo,
           title: 'Lorry',
           enabled: !d.hired || d.supplierId != null,
-          load: () async => (await repo.availability(
-            hired: d.hired,
-            supplierId: d.supplierId,
-            startDate: d.startDate,
-          )).trucks,
-          onPicked: (o) => widget.onChanged(d.copyWith(truckNo: o.id)),
+          load: () async => (await _load()).trucks,
+          onPicked: _pickTruck,
         ),
 
         const SizedBox(height: Space.s5),
@@ -562,14 +622,37 @@ class _StepLorryState extends ConsumerState<_StepLorry> {
           hint: 'Choose a driver',
           value: d.driverName,
           title: 'Driver',
-          load: () async => (await repo.availability(
-            hired: d.hired,
-            supplierId: d.supplierId,
-            startDate: d.startDate,
-          )).drivers,
-          onPicked: (o) =>
-              widget.onChanged(d.copyWith(driverId: o.id, driverName: o.label)),
+          load: () async => (await _load()).drivers,
+          // Choosing by hand is no longer a guess.
+          onPicked: (o) => widget.onChanged(
+            d.copyWith(
+              driverId: o.id,
+              driverName: o.label,
+              driverFromLorry: false,
+            ),
+          ),
         ),
+        if (d.driverFromLorry) ...[
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Icon(
+                Icons.auto_awesome_outlined,
+                size: 13,
+                color: context.colors.textDim,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Usually drives ${d.truckNo}. Change it if someone else is.',
+                  style: context.text.caption.copyWith(
+                    color: context.colors.textDim,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
 
         if (d.hired) ...[
           const SizedBox(height: Space.s5),

@@ -54,6 +54,45 @@ enum TripStatus {
   }
 }
 
+/// When a trip reached one rung of the ladder.
+///
+/// `Trip.milestone_dates` is written on every status change, seeded at
+/// creation with Loading, and popped when a status is reverted — so the last
+/// entry for a rung is the one that counts, and a rung can legitimately have
+/// none at all on a trip imported in bulk.
+class TripMilestone {
+  const TripMilestone({required this.status, required this.at, this.note});
+
+  final TripStatus status;
+  final DateTime at;
+
+  /// The server's own label for the rung, or whatever the person moving the
+  /// trip typed instead.
+  final String? note;
+
+  static List<TripMilestone> decode(Object? data) {
+    if (data is! List) return const [];
+    final out = <TripMilestone>[];
+    for (final row in data) {
+      if (row is! Map) continue;
+      final at = DateTime.tryParse(row['at']?.toString() ?? '');
+      // A milestone with no timestamp is the one thing this type cannot
+      // represent, and "changed on —" is worse than not showing the row.
+      if (at == null) continue;
+      final note = row['note']?.toString().trim();
+      out.add(
+        TripMilestone(
+          status: TripStatus.from(row['status']),
+          at: at,
+          note: (note == null || note.isEmpty) ? null : note,
+        ),
+      );
+    }
+    out.sort((a, b) => a.at.compareTo(b.at));
+    return out;
+  }
+}
+
 /// A named party on a trip — customer, supplier, driver. All four lookups in
 /// `listTripsEnriched` return `null` rather than an empty object when the row
 /// is missing, so every one of these is nullable at the call site.
@@ -130,6 +169,7 @@ class Trip {
     this.endDate,
     this.ownershipMode,
     this.invoiced = false,
+    this.milestones = const [],
   });
 
   final String id;
@@ -183,6 +223,24 @@ class Trip {
   /// label beside it has to say which one the reader is looking at.
   bool get hasFmNo => fmNo?.trim().isNotEmpty ?? false;
 
+  /// Oldest first. Empty against a server that predates the field.
+  final List<TripMilestone> milestones;
+
+  /// The last time this trip reached [rung], or null if it never did.
+  ///
+  /// Last rather than first: a status reverted and re-advanced leaves two
+  /// entries, and the later one describes where the trip actually is.
+  TripMilestone? milestoneFor(TripStatus rung) {
+    TripMilestone? found;
+    for (final m in milestones) {
+      if (m.status == rung) found = m;
+    }
+    return found;
+  }
+
+  /// When the trip reached the status it is on now.
+  DateTime? get statusChangedAt => milestoneFor(status)?.at;
+
   bool get isHired => ownershipMode == 'supplier';
   bool get isActive => status.isActive;
 
@@ -233,6 +291,7 @@ class Trip {
           ? null
           : _str(j['ownership_mode']),
       invoiced: j['invoice'] == true,
+      milestones: TripMilestone.decode(j['milestone_dates']),
     );
   }
 }

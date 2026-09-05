@@ -113,7 +113,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
           children: [
             _Header(trip: trip),
             const SizedBox(height: Space.s3 + 2),
-            TripTimeline(status: trip.status),
+            TripTimeline(status: trip.status, trip: trip),
             const SizedBox(height: Space.s3),
             _MoneyReceipt(trip: trip),
             const SizedBox(height: Space.s4),
@@ -269,9 +269,13 @@ class _Header extends StatelessWidget {
 /// exactly one step and irreversible, so tapping a future pip does nothing —
 /// the only way to move is the button at the bottom of the screen.
 class TripTimeline extends StatelessWidget {
-  const TripTimeline({super.key, required this.status});
+  const TripTimeline({super.key, required this.status, this.trip});
 
   final TripStatus status;
+
+  /// Optional so the preview harness can draw a bare ladder. With it, each
+  /// rung the trip has actually reached carries the day it happened.
+  final Trip? trip;
 
   @override
   Widget build(BuildContext context) {
@@ -279,7 +283,10 @@ class TripTimeline extends StatelessWidget {
     final t = context.text;
     final now = status.wire;
 
-    return Container(
+    DateTime? reached(TripStatus rung) =>
+        rung.wire <= now ? trip?.milestoneFor(rung)?.at : null;
+
+    final strip = Container(
       padding: const EdgeInsets.fromLTRB(8, 14, 8, 12),
       decoration: BoxDecoration(
         color: c.card,
@@ -326,12 +333,55 @@ class TripTimeline extends StatelessWidget {
                           : FontWeight.w500,
                     ),
                   ),
+                  // Day only. A 44dp column has no room for a time, and the
+                  // full stamp for the rung the trip is on is spelled out
+                  // under the strip anyway.
+                  if (reached(s) != null) ...[
+                    const SizedBox(height: 3),
+                    Text(
+                      shortDate(reached(s)!),
+                      textAlign: TextAlign.center,
+                      style: t.caption
+                          .copyWith(
+                            fontSize: 8.5,
+                            height: 1.2,
+                            color: c.textDim,
+                          )
+                          .tnum,
+                    ),
+                  ],
                 ],
               ),
             ),
           ],
         ],
       ),
+    );
+
+    final changedAt = trip?.statusChangedAt;
+    if (changedAt == null) return strip;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        strip,
+        const SizedBox(height: Space.s2),
+        Row(
+          children: [
+            Icon(Icons.schedule, size: 12, color: c.textDim),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                // "In-Transit since 24 Aug, 04:08 pm" — the answer to the
+                // question a timeline always raises and rarely answers.
+                '${status.label} since ${shortDate(changedAt)}, '
+                '${timeOfDay(changedAt)}',
+                style: t.caption.copyWith(color: c.textDim).tnum,
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

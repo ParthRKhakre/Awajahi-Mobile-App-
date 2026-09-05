@@ -3,7 +3,7 @@
 Fleet operations for Indian transporters. Flutter, offline-first, against the
 existing Node/Express/MongoDB backend at `api.awajahi.com`.
 
-Current build: **0.9.2+6** · roughly 85% of the planned feature set.
+Current build: **0.9.3+7** · roughly 85% of the planned feature set.
 
 ## Running it
 
@@ -107,7 +107,7 @@ Learned the hard way; each is commented at the site.
 flutter test
 ```
 
-343 tests. Decode tests pin the wire contract; widget tests pin rendered
+357 tests. Decode tests pin the wire contract; widget tests pin rendered
 geometry for the two layout traps above, which no decode test would catch.
 
 `shell_tabs_test.dart` pins something subtler: the tab bar calls

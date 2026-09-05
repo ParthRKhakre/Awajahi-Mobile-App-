@@ -77,4 +77,67 @@ void main() {
       }
     });
   });
+
+  group('milestones', () {
+    Trip withMilestones(Object? raw, {int status = 2}) => Trip.fromJson({
+      'trip_id': 'id-1',
+      'status': status,
+      'route': {'origin': 'A', 'destination': 'B'},
+      'amount': 1,
+      'milestone_dates': raw,
+    });
+
+    test('decodes and orders oldest first', () {
+      final t = withMilestones([
+        {'status': 2, 'at': '2026-08-24T10:38:00Z', 'note': 'In-Transit'},
+        {'status': 0, 'at': '2026-08-22T04:00:00Z', 'note': 'Trip created'},
+        {'status': 1, 'at': '2026-08-23T06:00:00Z'},
+      ]);
+      expect(t.milestones.map((m) => m.status.wire).toList(), [0, 1, 2]);
+      expect(t.milestones.first.note, 'Trip created');
+      expect(t.milestones[1].note, isNull);
+    });
+
+    test('statusChangedAt is when the current rung was reached', () {
+      final t = withMilestones([
+        {'status': 0, 'at': '2026-08-22T04:00:00Z'},
+        {'status': 2, 'at': '2026-08-24T10:38:00Z'},
+      ]);
+      expect(t.statusChangedAt, DateTime.utc(2026, 8, 24, 10, 38));
+    });
+
+    test('a re-advanced rung reports the later visit, not the first', () {
+      // Reverting pops the entry, but a trip moved back and forward again
+      // through a different path can carry two. The later one is where the
+      // trip actually is.
+      final t = withMilestones([
+        {'status': 2, 'at': '2026-08-24T10:00:00Z'},
+        {'status': 2, 'at': '2026-08-26T09:00:00Z'},
+      ]);
+      expect(t.statusChangedAt, DateTime.utc(2026, 8, 26, 9));
+    });
+
+    test('a rung never reached has no milestone', () {
+      final t = withMilestones([
+        {'status': 0, 'at': '2026-08-22T04:00:00Z'},
+      ]);
+      expect(t.milestoneFor(TripStatus.podReceived), isNull);
+    });
+
+    test('an entry with no usable timestamp is dropped, not rendered', () {
+      final t = withMilestones([
+        {'status': 1, 'at': null},
+        {'status': 2, 'at': 'not a date'},
+        {'status': 0, 'at': '2026-08-22T04:00:00Z'},
+      ]);
+      expect(t.milestones, hasLength(1));
+      expect(t.milestones.single.status, TripStatus.loading);
+    });
+
+    test('a server that sends nothing yields an empty list, not a throw', () {
+      expect(withMilestones(null).milestones, isEmpty);
+      expect(withMilestones('nonsense').milestones, isEmpty);
+      expect(withMilestones([]).statusChangedAt, isNull);
+    });
+  });
 }
