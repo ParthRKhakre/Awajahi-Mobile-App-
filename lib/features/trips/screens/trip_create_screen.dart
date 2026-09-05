@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
@@ -40,6 +41,9 @@ class _TripCreateScreenState extends ConsumerState<TripCreateScreen> {
   final _units = TextEditingController();
   final _rate = TextEditingController();
   final _hire = TextEditingController();
+  final _ewb = TextEditingController();
+  final _weight = TextEditingController();
+  final _notes = TextEditingController();
   final _lr = TextEditingController();
   final _fm = TextEditingController();
 
@@ -72,6 +76,9 @@ class _TripCreateScreenState extends ConsumerState<TripCreateScreen> {
       _hire,
       _lr,
       _fm,
+      _ewb,
+      _weight,
+      _notes,
     ]) {
       ctrl.dispose();
     }
@@ -174,6 +181,9 @@ class _TripCreateScreenState extends ConsumerState<TripCreateScreen> {
                     rate: _rate,
                     lr: _lr,
                     fm: _fm,
+                    ewb: _ewb,
+                    weight: _weight,
+                    notes: _notes,
                     onChanged: _set,
                   ),
                 },
@@ -733,6 +743,9 @@ class _StepMoney extends StatelessWidget {
     required this.rate,
     required this.lr,
     required this.fm,
+    required this.ewb,
+    required this.weight,
+    required this.notes,
     required this.onChanged,
   });
 
@@ -742,6 +755,9 @@ class _StepMoney extends StatelessWidget {
   final TextEditingController rate;
   final TextEditingController lr;
   final TextEditingController fm;
+  final TextEditingController ewb;
+  final TextEditingController weight;
+  final TextEditingController notes;
   final ValueChanged<TripDraft> onChanged;
 
   @override
@@ -817,6 +833,14 @@ class _StepMoney extends StatelessWidget {
                 : 'Letters, numbers, - and / only, 3 to 30 characters.',
           ),
           onChanged: (v) => onChanged(draft.copyWith(lr: v)),
+        ),
+        const SizedBox(height: Space.s5),
+        _MoreDetails(
+          draft: draft,
+          ewb: ewb,
+          weight: weight,
+          notes: notes,
+          onChanged: onChanged,
         ),
         const SizedBox(height: Space.s5),
         Container(
@@ -951,6 +975,138 @@ class _ComputedFreight extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Everything the web form collects that a booking does not require.
+///
+/// Folded away by default. The three-step form exists because the web's one
+/// long page is the wrong shape for a phone at a loading point, and putting
+/// an E-Way Bill number between an owner and a booked trip would undo that.
+/// Open it and the fields are all there; ignore it and nothing is missing.
+class _MoreDetails extends StatefulWidget {
+  const _MoreDetails({
+    required this.draft,
+    required this.ewb,
+    required this.weight,
+    required this.notes,
+    required this.onChanged,
+  });
+
+  final TripDraft draft;
+  final TextEditingController ewb;
+  final TextEditingController weight;
+  final TextEditingController notes;
+  final ValueChanged<TripDraft> onChanged;
+
+  @override
+  State<_MoreDetails> createState() => _MoreDetailsState();
+}
+
+class _MoreDetailsState extends State<_MoreDetails> {
+  bool _open = false;
+
+  /// How many optional fields carry something, so a folded section can say
+  /// whether anything is inside it.
+  int get _filled {
+    final d = widget.draft;
+    return [
+      d.ewayBillNumber.isNotEmpty,
+      d.ewbValidityDate != null,
+      d.guaranteedWeight.trim().isNotEmpty,
+      d.notes.trim().isNotEmpty,
+    ].where((x) => x).length;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = context.text;
+    final d = widget.draft;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        InkWell(
+          onTap: () => setState(() => _open = !_open),
+          borderRadius: Radii.controlBorder,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: Space.s2),
+            child: Row(
+              children: [
+                Icon(
+                  _open ? Icons.expand_less : Icons.expand_more,
+                  size: 20,
+                  color: c.textMuted,
+                ),
+                const SizedBox(width: Space.s2),
+                Text(
+                  'More details',
+                  style: t.label.copyWith(color: c.textMuted),
+                ),
+                const SizedBox(width: Space.s2),
+                Text(
+                  _filled == 0 ? 'optional' : '$_filled filled in',
+                  style: t.caption.copyWith(
+                    color: _filled == 0 ? c.textDim : c.primary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (_open) ...[
+          const SizedBox(height: Space.s3),
+          _Label('E-Way Bill number', optional: true),
+          TextField(
+            controller: widget.ewb,
+            keyboardType: TextInputType.number,
+            // Digits only, twelve of them, trimmed as it is typed — the same
+            // rule the web applies. The server validates none of this.
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(TripDraft.ewbDigits),
+            ],
+            decoration: InputDecoration(
+              hintText: '12-digit number',
+              counterText: d.ewayBillNumber.isEmpty
+                  ? null
+                  : '${d.ewayBillNumber.length}/${TripDraft.ewbDigits}',
+              errorText: d.ewbLooksValid ? null : 'Needs all 12 digits',
+            ),
+            onChanged: (v) => widget.onChanged(d.copyWith(ewayBillNumber: v)),
+          ),
+          const SizedBox(height: Space.s5),
+          _Label('E-Way Bill valid until', optional: true),
+          _DateField(
+            value: d.ewbValidityDate,
+            onPicked: (date) =>
+                widget.onChanged(d.copyWith(ewbValidityDate: date)),
+          ),
+          const SizedBox(height: Space.s5),
+          _Label('Guaranteed weight', optional: true),
+          TextField(
+            controller: widget.weight,
+            // Free text, because the field is a String on the model: a fleet
+            // writes "25 MT" as readily as "25", and refusing the first would
+            // be a rule the server does not have.
+            decoration: const InputDecoration(hintText: 'e.g. 25 MT'),
+            onChanged: (v) => widget.onChanged(d.copyWith(guaranteedWeight: v)),
+          ),
+          const SizedBox(height: Space.s5),
+          _Label('Notes', optional: true),
+          TextField(
+            controller: widget.notes,
+            maxLines: 3,
+            maxLength: TripDraft.notesLimit,
+            decoration: const InputDecoration(
+              hintText: 'Anything the driver or the office should know',
+            ),
+            onChanged: (v) => widget.onChanged(d.copyWith(notes: v)),
+          ),
+        ],
+      ],
     );
   }
 }

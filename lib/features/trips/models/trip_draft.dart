@@ -199,6 +199,10 @@ class TripDraft {
     this.freight = Money.zero,
     this.lr = '',
     this.fmNo = '',
+    this.ewayBillNumber = '',
+    this.ewbValidityDate,
+    this.guaranteedWeight = '',
+    this.notes = '',
   });
 
   final String origin;
@@ -235,6 +239,31 @@ class TripDraft {
   final String lr;
   final String fmNo;
 
+  // ── Optional. None of these gate a booking. ───────────────────────────
+
+  /// Twelve digits. The server stores a trimmed String and validates
+  /// nothing, so the length rule is the app's — and it is the web's too,
+  /// which trims input to twelve digits as it is typed.
+  final String ewayBillNumber;
+
+  final DateTime? ewbValidityDate;
+
+  /// Free text on the model, not a number: a fleet writes "25 MT" as readily
+  /// as "25", and rejecting the first would be the app inventing a rule the
+  /// server does not have.
+  final String guaranteedWeight;
+
+  /// Capped at 2000 by the model.
+  final String notes;
+
+  static const notesLimit = 2000;
+  static const ewbDigits = 12;
+
+  /// True when the number is either absent or the full twelve digits.
+  /// A half-typed one is not worth sending.
+  bool get ewbLooksValid =>
+      ewayBillNumber.isEmpty || ewayBillNumber.length == ewbDigits;
+
   /// units × rate, in integer arithmetic throughout.
   ///
   /// `unitsMilli × paise` is thousandths of a paisa; the `+ 500` rounds to
@@ -265,7 +294,10 @@ class TripDraft {
       truckNo != null && (!hired || (supplierId != null && hireCost.paise > 0));
 
   bool get step3Done =>
-      billedAmount.paise > 0 && fmNo.trim().isNotEmpty && lrLooksValid(lr);
+      billedAmount.paise > 0 &&
+      fmNo.trim().isNotEmpty &&
+      lrLooksValid(lr) &&
+      ewbLooksValid;
 
   /// What is still missing on the money step, in the order the form asks for
   /// it — so a disabled button is never a guessing game.
@@ -278,6 +310,7 @@ class TripDraft {
     }
     if (fmNo.trim().isEmpty) return 'Enter the FM number';
     if (!lrLooksValid(lr)) return 'Check the LR number';
+    if (!ewbLooksValid) return 'An E-Way Bill number is 12 digits';
     return null;
   }
 
@@ -306,6 +339,11 @@ class TripDraft {
     Money? freight,
     String? lr,
     String? fmNo,
+    String? ewayBillNumber,
+    DateTime? ewbValidityDate,
+    bool clearEwbDate = false,
+    String? guaranteedWeight,
+    String? notes,
   }) => TripDraft(
     origin: origin ?? this.origin,
     destination: destination ?? this.destination,
@@ -329,6 +367,12 @@ class TripDraft {
     freight: freight ?? this.freight,
     lr: lr ?? this.lr,
     fmNo: fmNo ?? this.fmNo,
+    ewayBillNumber: ewayBillNumber ?? this.ewayBillNumber,
+    ewbValidityDate: clearEwbDate
+        ? null
+        : (ewbValidityDate ?? this.ewbValidityDate),
+    guaranteedWeight: guaranteedWeight ?? this.guaranteedWeight,
+    notes: notes ?? this.notes,
   );
 
   /// The POST body. Money goes over as a plain decimal string in **rupees**,
@@ -352,5 +396,14 @@ class TripDraft {
     'amount': billedAmount.toJson(),
     'fm_no': fmNo.trim(),
     if (lr.trim().isNotEmpty) 'lr': lr.trim().toUpperCase(),
+    // Absent rather than null when unset — the server writes `|| null` for
+    // each of these, so an omitted key and an explicit null land the same,
+    // and a smaller body is one less thing to read in a log.
+    if (ewayBillNumber.isNotEmpty) 'eway_bill_number': ewayBillNumber,
+    if (ewbValidityDate != null)
+      'ewb_validity_date': ewbValidityDate!.toUtc().toIso8601String(),
+    if (guaranteedWeight.trim().isNotEmpty)
+      'guaranteed_weight': guaranteedWeight.trim(),
+    if (notes.trim().isNotEmpty) 'notes': notes.trim(),
   };
 }

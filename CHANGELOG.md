@@ -3,6 +3,33 @@
 Versions are `major.minor.patch+build`. The build number is what Android uses
 to decide an upgrade, so it only ever increases.
 
+## 0.9.8+12 — 6 Sep 2026
+
+**The rest of the web form, folded away.** E-Way Bill number, EWB validity
+date, guaranteed weight and notes now live behind a collapsed "More
+details" on step 3. It says whether anything is inside — "optional" when
+empty, "2 filled in" when not.
+
+Folded by default on purpose. The three-step form exists because the web's
+single long page is the wrong shape for a phone at a loading point, and
+putting an E-Way Bill number between an owner and a booked trip would undo
+that. None of the four gate a booking.
+
+Guaranteed weight stays free text, because the field is a String on the
+model: a fleet writes "25 MT" as readily as "25", and refusing the first
+would be the app inventing a rule the server does not have.
+
+The E-Way Bill number is twelve digits or nothing. The server validates
+none of it, so that rule is the app's — the same one the web applies as you
+type. A half-typed number blocks submission with a reason rather than going
+over as junk.
+
+Unset fields are absent from the body rather than null. The server writes
+`|| null` for each, so an omitted key lands identically and the body stays
+readable in a log.
+
+403 tests to 412.
+
 ## 0.9.7+11 — 6 Sep 2026
 
 **The app refreshes itself.** It had been fetching once per launch and then

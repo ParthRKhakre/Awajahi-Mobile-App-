@@ -154,4 +154,77 @@ void main() {
       expect(json['amount'], '50000.00');
     });
   });
+
+  group('optional details', () {
+    TripDraft base() => const TripDraft().copyWith(
+      origin: 'Nagpur, Maharashtra',
+      destination: 'Raipur, Chhattisgarh',
+      partyId: 'p1',
+      startDate: DateTime.utc(2026, 9, 6),
+      truckNo: 'MH 12 AB 1234',
+      fmNo: 'FM/1',
+      freight: Money.fromRupees(50000),
+    );
+
+    test('none of them gate a booking', () {
+      expect(base().step3Done, isTrue);
+      expect(base().step3Blocker, isNull);
+    });
+
+    test('an unset field is absent from the body, not null', () {
+      // The server writes `|| null` for each, so omitting the key lands the
+      // same and keeps the body readable in a log.
+      final json = base().toJson();
+      for (final k in [
+        'eway_bill_number',
+        'ewb_validity_date',
+        'guaranteed_weight',
+        'notes',
+      ]) {
+        expect(json.containsKey(k), isFalse, reason: k);
+      }
+    });
+
+    test('a whitespace-only note is not a note', () {
+      final json = base().copyWith(notes: '   ').toJson();
+      expect(json.containsKey('notes'), isFalse);
+    });
+
+    test('a full E-Way Bill number is carried', () {
+      final json = base().copyWith(ewayBillNumber: '123456789012').toJson();
+      expect(json['eway_bill_number'], '123456789012');
+    });
+
+    test('a half-typed E-Way Bill number blocks submission', () {
+      final d = base().copyWith(ewayBillNumber: '12345');
+      expect(d.ewbLooksValid, isFalse);
+      expect(d.step3Done, isFalse);
+      expect(d.step3Blocker, 'An E-Way Bill number is 12 digits');
+    });
+
+    test('no E-Way Bill number at all is fine', () {
+      expect(base().ewbLooksValid, isTrue);
+    });
+
+    test('guaranteed weight stays free text, as the model has it', () {
+      // The field is a String server-side. "25 MT" is as valid as "25", and
+      // rejecting it would be a rule the server does not have.
+      final json = base().copyWith(guaranteedWeight: '25 MT').toJson();
+      expect(json['guaranteed_weight'], '25 MT');
+    });
+
+    test('the validity date goes over as an instant', () {
+      final json = base()
+          .copyWith(ewbValidityDate: DateTime.utc(2026, 10, 1))
+          .toJson();
+      expect(json['ewb_validity_date'], '2026-10-01T00:00:00.000Z');
+    });
+
+    test('the validity date can be cleared', () {
+      final d = base()
+          .copyWith(ewbValidityDate: DateTime.utc(2026, 10, 1))
+          .copyWith(clearEwbDate: true);
+      expect(d.ewbValidityDate, isNull);
+    });
+  });
 }
