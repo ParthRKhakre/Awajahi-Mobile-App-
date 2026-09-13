@@ -2,6 +2,8 @@ import 'package:awajahi/core/db/database.dart';
 import 'package:awajahi/core/net/api_client.dart';
 import 'package:awajahi/core/providers.dart';
 import 'package:awajahi/core/theme/app_theme.dart';
+import 'package:awajahi/features/auth/auth_controller.dart';
+import 'package:awajahi/features/auth/session.dart';
 import 'package:awajahi/features/home/home_controller.dart';
 import 'package:awajahi/features/home/screens/home_screen.dart';
 import 'package:awajahi/features/home/widgets/home_bits.dart';
@@ -113,12 +115,20 @@ void main() {
     );
   });
 
-  testWidgets('and the screen actually draws all four', (tester) async {
+  /// Signed out, a permission map is empty and every gated card hides itself —
+  /// correct in the app, useless in a test whose job is to prove the cards
+  /// draw. Same override the preview harness uses.
+  final owner = Permissions.fromJson({
+    '*': ['*'],
+  });
+
+  Future<void> pumpScreen(WidgetTester tester, Permissions perms) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           databaseProvider.overrideWithValue(db),
           apiClientProvider.overrideWithValue(api),
+          permissionsProvider.overrideWithValue(perms),
         ],
         child: MaterialApp(
           theme: buildAppTheme(Brightness.dark),
@@ -128,11 +138,41 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
+  }
+
+  testWidgets('and the screen actually draws all four', (tester) async {
+    await pumpScreen(tester, owner);
 
     expect(find.text('7'), findsOneWidget, reason: 'fleet on trip');
     expect(find.textContaining('9,84,000'), findsWidgets, reason: 'receivables');
     expect(find.text('Owed to you'), findsOneWidget);
     expect(find.text('This month'), findsOneWidget, reason: 'money strip');
+    expect(find.text('Recent activity'), findsOneWidget);
+  });
+
+  testWidgets('a role without the money cannot read it off Home', (
+    tester,
+  ) async {
+    // `dashboard:read` is what puts Home in the bar. It is not a claim on the
+    // company's cash, and the same bundle that fills those two cards is sent
+    // to every role that can open this screen — so the payload cannot be the
+    // gate here any more than it is on a trip.
+    await pumpScreen(
+      tester,
+      Permissions.fromJson({
+        'dashboard': ['read'],
+        'trips': ['read'],
+        'trucks': ['read'],
+      }),
+    );
+
+    expect(find.text('Owed to you'), findsNothing);
+    expect(find.text('This month'), findsNothing, reason: 'money strip');
+    expect(find.textContaining('9,84,000'), findsNothing);
+
+    // The rest of the screen is untouched: gating the money must not leave a
+    // dashboard role staring at a page with nothing on it.
+    expect(find.text('7'), findsOneWidget, reason: 'fleet on trip');
     expect(find.text('Recent activity'), findsOneWidget);
   });
 

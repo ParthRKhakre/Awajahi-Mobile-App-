@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../ui/widgets/states.dart';
+import '../../auth/auth_controller.dart';
+import '../../auth/session.dart';
 import '../models/report.dart';
 import '../money_controller.dart';
 
@@ -19,6 +21,26 @@ class ReportsListScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final t = context.text;
+    // Before the provider is watched, so the request is never made.
+    //
+    // `GET /reports` is filtered server-side, so a role without the resource
+    // would otherwise get an empty catalogue and read it as "this company has
+    // no reports" — a different and wrong claim.
+    if (!ref.watch(accessProvider).canRead(Res.reports)) {
+      return Scaffold(
+        backgroundColor: c.bg,
+        appBar: AppBar(
+          leading: IconButton(
+            tooltip: 'Back',
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => context.pop(),
+          ),
+          title: const Text('Reports'),
+        ),
+        body: const DeniedState(what: 'reports'),
+      );
+    }
+
     final reports = ref.watch(reportsListProvider);
 
     return Scaffold(
@@ -144,6 +166,22 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+
+    if (!ref.watch(accessProvider).canRead(Res.reports)) {
+      return Scaffold(
+        backgroundColor: c.bg,
+        appBar: AppBar(
+          leading: IconButton(
+            tooltip: 'Back',
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => context.pop(),
+          ),
+          title: const Text('Report'),
+        ),
+        body: const DeniedState(what: 'reports'),
+      );
+    }
+
     final async = ref.watch(
       reportProvider((key: widget.reportKey, view: _view)),
     );

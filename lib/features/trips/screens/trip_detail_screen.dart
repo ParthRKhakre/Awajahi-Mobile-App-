@@ -114,8 +114,13 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
             _Header(trip: trip),
             const SizedBox(height: Space.s3 + 2),
             TripTimeline(status: trip.status, trip: trip),
-            const SizedBox(height: Space.s3),
-            _MoneyReceipt(trip: trip),
+            // Gated on the role, not on the figures. An omitted `amount` and
+            // `pnl` decode to a valid zero, so the receipt would otherwise
+            // render a complete, confident ₹0 bill.
+            if (ref.watch(accessProvider).canSeeMoney) ...[
+              const SizedBox(height: Space.s3),
+              _MoneyReceipt(trip: trip),
+            ],
             const SizedBox(height: Space.s4),
             TripTabs(tripId: trip.id),
             const SizedBox(height: Space.s5),

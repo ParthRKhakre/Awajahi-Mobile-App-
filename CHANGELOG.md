@@ -3,6 +3,72 @@
 Versions are `major.minor.patch+build`. The build number is what Android uses
 to decide an upgrade, so it only ever increases.
 
+## 0.9.9+13 — 14 Sep 2026
+
+**Seven roles, not one.** The backend seeds owner, admin, manager,
+operations_manager, accountant, driver and supplier, and the app had been
+written as though everyone were the owner. Two of those seven were being shown
+money that is not theirs.
+
+A supplier is an outside party — we hire its lorry and we pay it — and holds
+`invoices:read` so it can see the bills it raises on us. The gate for "may this
+role see what a trip is worth" was `invoices` alone, so a supplier opening a
+trip was shown the freight we billed our customer and the rolled-up P&L of
+every trip it carried: our margin on that same supplier, in the supplier's own
+app.
+
+The rule is now both sides of the ledger. What a trip is worth is what it
+billed less what it cost, so a role holding one side only is not being shown
+the economics — it is being shown its own paperwork. A driver holds
+`expenses:read` to record diesel; that is not a claim on what the load was
+booked at. Every role that should see money — owner, admin, manager,
+operations_manager, accountant — holds both.
+
+The Money tab was gated on `expenses`, which is why a driver had one at all. It
+opens on the company's cash position, so it takes the same pair.
+
+**A permission map cannot say "outsider".** `can(resource, action)` is
+fleet-wide by construction, and roles are tenant-defined: nothing stops a
+customer writing one that hands a supplier both halves, which on the map reads
+exactly like an accountant. The signal was already on the wire and read by
+nothing — a membership's `linked_entity_id`, which the backend refuses to save
+a driver or supplier without. Gates now read a `SessionAccess`: the map, plus
+whether this session belongs to someone outside the company.
+
+**A hidden tab is not a closed branch.** Every gate up to here hid a control,
+and none of them closed the route behind it. `/money` still resolved for a
+driver who followed a link. Branch routes are redirected to the first tab the
+role can open; the fifteen drill-downs pushed over the shell say so in place
+instead, because a redirect from a link somebody sent you looks like the app
+losing its place.
+
+That same question — is the branch I am standing in still open to me — fixes a
+live bug. `switchTenant` swaps the whole permission map and the switcher pops
+its sheet, so an owner in one company who switched into a company where they
+drive was left standing on a Home they could no longer read, with no tab
+selected.
+
+Contacts is four lists behind one screen and was gated on `parties` alone, so a
+role that could read customers was handed suppliers, drivers and the lorry list
+with it. Each chip now carries its own resource. Logging a challan as paid
+books a truck expense in the same transaction, so it asks `expenses:create`
+rather than anything about challans.
+
+A queued write that dies on a permission now says it is finished rather than
+carrying the server's "your role doesn't allow that", which reads like
+something to retry. A driver queues an expense in a yard with no signal and the
+owner narrows the role before it drains; that is ordinary, not a bug.
+
+**Not fixed by this.** The server still sends every figure. There is no entity
+scoping anywhere in the backend — `req.tenant_scope` is the tenant and nothing
+reads `linked_entity_id` — so a driver or supplier session still receives every
+trip in the company with its freight and P&L, and these gates are the app
+declining to draw them. `GET /money-overview` carries no authorisation at all.
+Until BE-14, BE-15 and BE-20 are live, neither role should be issued to a real
+outside party.
+
+412 tests to 458.
+
 ## 0.9.8+12 — 6 Sep 2026
 
 **The rest of the web form, folded away.** E-Way Bill number, EWB validity

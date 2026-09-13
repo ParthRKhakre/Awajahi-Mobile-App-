@@ -20,7 +20,8 @@ class TabSpec {
     required this.icon,
     required this.activeIcon,
     required this.label,
-    this.resource,
+    this.requires = const {},
+    this.insidersOnly = false,
   });
 
   final String path;
@@ -28,8 +29,27 @@ class TabSpec {
   final IconData activeIcon;
   final String label;
 
-  /// null means always visible.
-  final String? resource;
+  /// Every resource the role must be able to read before this tab appears.
+  /// Empty means always visible.
+  ///
+  /// A set rather than a single resource because Money needs two. It opens on
+  /// the company-wide overview — money in, money out, the spend donut — and
+  /// `expenses:read` alone is held by a driver recording diesel and by a
+  /// dispatcher. Gating on it handed both of them the fleet's cash position.
+  /// The pair is [Permissions.grantsMoney]; the same rule gates trip money.
+  final Set<String> requires;
+
+  /// Hidden from an outside party whatever the map says.
+  ///
+  /// A supplier or driver who picked up both halves of the ledger through a
+  /// custom role still has no business in the company's cash position. With
+  /// [requires] this is exactly [SessionAccess.canSeeMoney], spelled out here
+  /// so the bar and the money widgets cannot answer differently.
+  final bool insidersOnly;
+
+  bool visibleTo(SessionAccess access) =>
+      requires.every(access.canRead) &&
+      (!insidersOnly || !access.isEntityLinked);
 }
 
 /// **Order is load-bearing.** [AppShell] calls `goBranch(i)` with the index
@@ -46,21 +66,22 @@ const kTabs = <TabSpec>[
     icon: Icons.home_outlined,
     activeIcon: Icons.home_rounded,
     label: 'Home',
-    resource: Res.dashboard,
+    requires: {Res.dashboard},
   ),
   TabSpec(
     path: '/trips',
     icon: Icons.route_outlined,
     activeIcon: Icons.route_rounded,
     label: 'Trips',
-    resource: Res.trips,
+    requires: {Res.trips},
   ),
   TabSpec(
     path: '/money',
     icon: Icons.account_balance_wallet_outlined,
     activeIcon: Icons.account_balance_wallet_rounded,
     label: 'Money',
-    resource: Res.expenses,
+    requires: {Res.invoices, Res.expenses},
+    insidersOnly: true,
   ),
   TabSpec(
     path: '/more',
@@ -70,6 +91,48 @@ const kTabs = <TabSpec>[
   ),
 ];
 
+/// The tab whose branch [loc] sits in, or null for a route pushed over the
+/// shell.
+///
+/// The bar hides a tab the role cannot open, which is most of the defence —
+/// but a hidden tab is not a closed branch. `/trips/abc` still resolves for a
+/// role with no `trips`, reached by a deep link, a notification, or a back
+/// stack that outlived a tenant switch.
+///
+/// Home is matched exactly. Every other tab owns its subtree, so `/trips` and
+/// `/trips/abc` answer the same way — which is the point: the detail screen is
+/// no less gated than the list.
+TabSpec? tabFor(String loc) {
+  for (final tab in kTabs) {
+    if (tab.path == '/') {
+      if (loc == '/') return tab;
+    } else if (loc == tab.path || loc.startsWith('${tab.path}/')) {
+      return tab;
+    }
+  }
+  return null;
+}
+
+/// Where a signed-in session lands.
+///
+/// `/` is the Home branch, gated on `dashboard`. A role without it — a driver,
+/// a dispatcher — correctly gets no Home tab and the bar reflows, but the
+/// router still has to send them somewhere they can actually read. Sending
+/// them to `/` put them on a screen full of denied cards with no tab
+/// selected, which looks like the app failing to load rather than a
+/// permission they do not hold.
+///
+/// Returns the first tab in [kTabs] the role can open, so it stays correct
+/// when tabs are added or reordered.
+String landingPath(SessionAccess access) {
+  for (final tab in kTabs) {
+    if (tab.visibleTo(access)) return tab.path;
+  }
+  // Unreachable while More stays ungated, which `shell_tabs_test` pins. Here
+  // so that making it gated is a wrong landing rather than a crash on `.first`.
+  return '/more';
+}
+
 class AppShell extends ConsumerWidget {
   const AppShell({super.key, required this.navigationShell});
 
@@ -78,12 +141,12 @@ class AppShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
-    final perms = ref.watch(permissionsProvider);
+    final access = ref.watch(accessProvider);
 
     final visible = <(int, TabSpec)>[];
     for (var i = 0; i < kTabs.length; i++) {
       final t = kTabs[i];
-      if (t.resource == null || perms.canRead(t.resource!)) {
+      if (t.visibleTo(access)) {
         visible.add((i, t));
       }
     }

@@ -126,11 +126,17 @@ class HomeScreen extends ConsumerWidget {
           // route of their own before — they were reachable only by opening
           // More and reading a list.
           const _QuickActions(),
-          if (d.money != null) ...[
+          // Both cards are the same three figures the Money tab opens on, so
+          // they answer to the same rule. `dashboard:read` is what puts this
+          // screen in the bar; it is not a claim on the company's cash, and a
+          // tenant-defined role can hold one without the other.
+          if (d.money != null && ref.watch(accessProvider).canSeeMoney) ...[
             _MoneyCard(money: d.money!, growthPct: summary?.momGrowthPct),
             const SizedBox(height: Space.s3),
           ],
-          if (d.receivables != null && !d.receivables!.isEmpty) ...[
+          if (d.receivables != null &&
+              !d.receivables!.isEmpty &&
+              ref.watch(accessProvider).canSeeMoney) ...[
             _ReceivablesCard(r: d.receivables!),
             const SizedBox(height: Space.s3),
           ],

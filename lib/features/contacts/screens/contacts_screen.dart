@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../ui/widgets/states.dart';
+import '../../auth/auth_controller.dart';
 import '../contacts_controller.dart';
 import '../models/contact.dart';
 
@@ -24,9 +25,32 @@ class ContactsScreen extends ConsumerStatefulWidget {
 }
 
 class _ContactsScreenState extends ConsumerState<ContactsScreen> {
-  late ContactKind _kind = widget.initial;
+  /// The lists this role may read, in the order the chips show them.
+  ///
+  /// Resolved once. The permission map does not change while a screen is up —
+  /// only a tenant switch changes it, and that rebuilds the route.
+  late final List<ContactKind> _kinds;
+
+  late ContactKind _kind;
+
   String _query = '';
   final _search = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    final access = ref.read(accessProvider);
+    _kinds = [
+      for (final k in ContactKind.values)
+        if (access.canRead(k.resource)) k,
+    ];
+    // Home's Fleet card arrives with `?kind=lorries`, and a link can name any
+    // of the four. Falling back rather than honouring it keeps a role off a
+    // list it cannot read — and off the request for it, which would 403.
+    _kind = _kinds.contains(widget.initial)
+        ? widget.initial
+        : (_kinds.isEmpty ? widget.initial : _kinds.first);
+  }
 
   @override
   void dispose() {
@@ -37,6 +61,25 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+
+    // The router's guard makes this unreachable in the app — it needs one of
+    // the four to let you in. Here so the screen answers for itself rather
+    // than fetching a list it has no business asking for.
+    if (_kinds.isEmpty) {
+      return Scaffold(
+        backgroundColor: c.bg,
+        appBar: AppBar(
+          leading: IconButton(
+            tooltip: 'Back',
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => context.pop(),
+          ),
+          title: const Text('Contacts'),
+        ),
+        body: const DeniedState(what: 'the contact book'),
+      );
+    }
+
     final state = ref.watch(contactsProvider(_kind));
 
     // Filtered here rather than on the server: these lists arrive whole, so
@@ -102,7 +145,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: Space.gutter),
                 children: [
-                  for (final k in ContactKind.values)
+                  for (final k in _kinds)
                     Padding(
                       padding: const EdgeInsets.only(right: Space.s2),
                       child: _Chip(

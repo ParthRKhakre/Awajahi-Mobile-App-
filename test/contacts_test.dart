@@ -1,4 +1,5 @@
 import 'package:awajahi/core/money/money.dart';
+import 'package:awajahi/features/auth/session.dart';
 import 'package:awajahi/features/contacts/models/contact.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -199,6 +200,46 @@ void main() {
       expect(ContactKind.fromKey(null), ContactKind.customers);
       expect(ContactKind.fromKey(''), ContactKind.customers);
       expect(ContactKind.fromKey('trucks'), ContactKind.customers);
+    });
+  });
+
+  /// Phase 6. One screen, four resources — and the screen was gated on
+  /// `parties` alone, so a role that could read customers was handed drivers,
+  /// suppliers and the lorry list with them.
+  group('each list is its own resource', () {
+    test('the four kinds map to the four resources', () {
+      expect(ContactKind.customers.resource, Res.parties);
+      expect(ContactKind.suppliers.resource, Res.suppliers);
+      expect(ContactKind.drivers.resource, Res.drivers);
+      expect(ContactKind.lorries.resource, Res.trucks);
+    });
+
+    test('every kind names a resource the backend knows', () {
+      // Same protection the tab bar has: a typo here is a chip that silently
+      // never appears for anyone, because the permission map has no such key.
+      for (final k in ContactKind.values) {
+        expect(Res.all, contains(k.resource), reason: k.label);
+      }
+    });
+
+    test('no two kinds share a resource', () {
+      // If two did, gating one would gate the other, and the screen would be
+      // back to answering one question for two lists.
+      final resources = ContactKind.values.map((k) => k.resource).toList();
+      expect(resources.toSet(), hasLength(resources.length));
+    });
+
+    test('the endpoint and the resource agree', () {
+      // `/parties` is gated on `parties` server-side, `/trucks` on `trucks`,
+      // and so on. This pins the app asking the same question the server
+      // answers, rather than a resource that merely sounds right.
+      for (final k in ContactKind.values) {
+        expect(
+          k.path,
+          '/${k.resource}',
+          reason: '${k.label} fetches ${k.path} but is gated on ${k.resource}',
+        );
+      }
     });
   });
 }

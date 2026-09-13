@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/tokens.dart';
+import '../../auth/auth_controller.dart';
 import '../models/trip.dart';
 
 /// The status pill. Colour comes from the ramp indexed by the rung, so a
@@ -122,16 +124,20 @@ class FilterChipPill extends StatelessWidget {
 }
 
 /// Board 11's list card.
-class TripCard extends StatelessWidget {
+///
+/// Reads the money gate itself rather than taking it as a parameter, so a new
+/// call site cannot forget to pass it and quietly show a driver the freight.
+class TripCard extends ConsumerWidget {
   const TripCard({super.key, required this.trip, required this.onTap});
 
   final Trip trip;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final t = context.text;
+    final showMoney = ref.watch(accessProvider).canSeeMoney;
 
     return InkWell(
       onTap: onTap,
@@ -200,27 +206,30 @@ class TripCard extends StatelessWidget {
               ],
             ),
 
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 11),
-              child: Divider(height: 1, color: c.border),
-            ),
-
             // Freight and balance answer a different question from the route,
-            // which is why they sit under a hairline.
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _Figure(label: 'Freight', value: trip.freight.format()),
-                const Spacer(),
-                _Figure(
-                  label: 'Balance',
-                  value: trip.pnl.balance.format(),
-                  // Amber whenever it is non-zero: money still out there.
-                  colour: trip.hasBalance ? c.warning : c.textMuted,
-                  alignRight: true,
-                ),
-              ],
-            ),
+            // which is why they sit under a hairline. Both go, and the
+            // hairline with them, for a role that cannot see what the trip is
+            // worth — a rule about the role, not about the figures being zero.
+            if (showMoney) ...[
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 11),
+                child: Divider(height: 1, color: c.border),
+              ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _Figure(label: 'Freight', value: trip.freight.format()),
+                  const Spacer(),
+                  _Figure(
+                    label: 'Balance',
+                    value: trip.pnl.balance.format(),
+                    // Amber whenever it is non-zero: money still out there.
+                    colour: trip.hasBalance ? c.warning : c.textMuted,
+                    alignRight: true,
+                  ),
+                ],
+              ),
+            ],
           ],
         ),
       ),

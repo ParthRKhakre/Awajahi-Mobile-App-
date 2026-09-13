@@ -179,6 +179,38 @@ class EmptyState extends StatelessWidget {
   }
 }
 
+/// A permission the role does not hold, said out loud.
+///
+/// Distinct from [EmptyState] on purpose. "Nothing here" and "this is not
+/// yours to see" are different claims, and showing the first when the second
+/// is true sends an owner hunting for missing data that is really a role
+/// setting. Distinct from [ErrorState] too: nothing failed, and there is
+/// nothing to retry.
+///
+/// Reached by deep link, mostly. A gated control is absent rather than
+/// disabled, so the screen behind it is the one place a role can arrive
+/// somewhere it cannot read.
+class DeniedState extends StatelessWidget {
+  const DeniedState({super.key, required this.what});
+
+  /// What was being opened, lower case: "the money overview", "reports".
+  final String what;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return _Centred(
+      icon: Icons.lock_outline,
+      iconColor: c.textDim,
+      iconBg: c.surface2,
+      title: "You don't have access",
+      body:
+          'Your role does not cover $what. The fleet owner can change that '
+          'from the web app.',
+    );
+  }
+}
+
 class ErrorState extends StatelessWidget {
   const ErrorState({
     super.key,

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/auth/auth_controller.dart';
+import '../features/auth/session.dart';
 import '../features/auth/screens/force_password_screen.dart';
 import '../features/auth/screens/login_screen.dart';
 import '../features/auth/screens/otp_verify_screen.dart';
@@ -32,8 +33,78 @@ import '../features/trips/screens/trip_detail_screen.dart';
 import '../features/trips/screens/trip_list_screen.dart';
 import '../features/shell/app_shell.dart';
 import '../features/shell/phase_stubs.dart';
+import '../ui/widgets/states.dart';
+import 'theme/app_theme.dart';
 
 final _rootKey = GlobalKey<NavigatorState>();
+
+const _splash = '/splash';
+const _login = '/login';
+const _otp = '/otp';
+const _setPassword = '/set-password';
+
+/// Where a signed-in session belongs, or null to leave it where it is.
+///
+/// Public so `route_guard_test` can pin it without standing up a GoRouter.
+///
+/// Two jobs. The first is the one Phase 1 added: the four screens above are
+/// doors, not places, so a session that has finished with them goes to the
+/// first tab its role can open rather than to a hard `'/'`.
+///
+/// The second is what a tenant switch exposed. `switchTenant` swaps the whole
+/// permission map and the switcher simply pops its sheet, so an owner in one
+/// company who switches into a company where they drive was left standing on a
+/// Home they could no longer read, with no tab selected — Phase 1's bug
+/// through a different door. Asking whether the current branch is still open
+/// to this role catches that, and catches a deep link into a hidden tab on the
+/// way past.
+String? signedInRedirect(SessionAccess access, String loc) {
+  if (loc == _splash || loc == _login || loc == _otp || loc == _setPassword) {
+    return landingPath(access);
+  }
+  final tab = tabFor(loc);
+  if (tab != null && !tab.visibleTo(access)) return landingPath(access);
+  return null;
+}
+
+/// A route the tab bar cannot hide.
+///
+/// Every drill-down below is reached from a control that is already gated, and
+/// an absent control is not a closed route. These arrive directly: a deep
+/// link, a notification, a back stack that outlived a tenant switch, or a
+/// `push` from a screen whose permissions changed underneath it.
+///
+/// Shown rather than redirected. A redirect from a link somebody sent you
+/// looks like the app losing its place; [DeniedState] says which of the two
+/// things happened, and Back still works.
+///
+/// [allow] is a predicate rather than a resource list because the actions
+/// differ: opening the document library is a read, and opening the upload
+/// screen is a create.
+class _Guard extends ConsumerWidget {
+  const _Guard({
+    required this.allow,
+    required this.what,
+    required this.child,
+  });
+
+  final bool Function(SessionAccess) allow;
+
+  /// What is being opened, lower case, for the sentence in [DeniedState].
+  final String what;
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (allow(ref.watch(accessProvider))) return child;
+    return Scaffold(
+      backgroundColor: context.colors.bg,
+      appBar: AppBar(),
+      body: DeniedState(what: what),
+    );
+  }
+}
 
 /// The auth state machine owns navigation. No screen calls `go('/login')` on a
 /// 401 — the interceptor moves the state, and this redirect follows.
@@ -50,18 +121,15 @@ final routerProvider = Provider<GoRouter>((ref) {
       final auth = ref.read(authControllerProvider);
       final loc = state.matchedLocation;
 
-      const splash = '/splash';
-      const setPassword = '/set-password';
-      final atAuth = loc == '/login' || loc == '/otp';
+      final atAuth = loc == _login || loc == _otp;
 
       return switch (auth) {
-        AuthRestoring() => loc == splash ? null : splash,
-        AuthSignedOut() => atAuth ? null : '/login',
+        AuthRestoring() => loc == _splash ? null : _splash,
+        AuthSignedOut() => atAuth ? null : _login,
         // Pinned. There is nowhere else to go until the password is changed:
         // every authorise()-gated route 403s while must_change_password is set.
-        AuthMustChangePassword() => loc == setPassword ? null : setPassword,
-        AuthSignedIn() =>
-          (loc == splash || atAuth || loc == setPassword) ? '/' : null,
+        AuthMustChangePassword() => loc == _setPassword ? null : _setPassword,
+        AuthSignedIn() => signedInRedirect(ref.read(accessProvider), loc),
       };
     },
     routes: [
@@ -85,44 +153,80 @@ final routerProvider = Provider<GoRouter>((ref) {
       // full-screen over whatever tab the FAB was tapped from.
       GoRoute(
         path: '/capture/expense',
-        builder: (_, _) => const AddExpenseScreen(),
+        builder: (_, _) => _Guard(
+          allow: (a) => a.can(Res.expenses, Act.create),
+          what: 'recording expenses',
+          child: const AddExpenseScreen(),
+        ),
       ),
       GoRoute(
         path: '/capture/payment',
-        builder: (_, _) => const RecordPaymentScreen(),
+        builder: (_, _) => _Guard(
+          allow: (a) => a.can(Res.partyPayments, Act.create),
+          what: 'recording payments',
+          child: const RecordPaymentScreen(),
+        ),
       ),
 
       // `?kind=lorries` lets Home's Fleet card land on the right list rather
       // than on Customers with a tab to find.
       GoRoute(
         path: '/contacts',
-        builder: (_, state) => ContactsScreen(
-          initial: ContactKind.fromKey(state.uri.queryParameters['kind']),
+        // Four lists behind one screen, each its own resource. Any one of
+        // them is enough to open it; which chips appear is Phase 6.
+        builder: (_, state) => _Guard(
+          allow: (a) =>
+              a.canRead(Res.parties) ||
+              a.canRead(Res.suppliers) ||
+              a.canRead(Res.drivers) ||
+              a.canRead(Res.trucks),
+          what: 'the contact book',
+          child: ContactsScreen(
+            initial: ContactKind.fromKey(state.uri.queryParameters['kind']),
+          ),
         ),
       ),
 
       GoRoute(
         path: '/documents',
-        builder: (_, _) => const DocumentListScreen(),
+        builder: (_, _) => _Guard(
+          allow: (a) => a.canRead(Res.documents),
+          what: 'the document library',
+          child: const DocumentListScreen(),
+        ),
         routes: [
           // Before ':id', or "new" would be read as a document id.
-          GoRoute(path: 'new', builder: (_, _) => const DocumentUploadScreen()),
+          GoRoute(
+            path: 'new',
+            builder: (_, _) => _Guard(
+              allow: (a) => a.can(Res.documents, Act.create),
+              what: 'uploading documents',
+              child: const DocumentUploadScreen(),
+            ),
+          ),
           // Likewise 'folder'. The owner id is a plate more often than not,
           // so it is a path segment of its own rather than part of a key.
           GoRoute(
             path: 'folder/:owner/:ownerId',
-            builder: (_, state) => DocumentFolderScreen(
-              ownerType: DocOwner.values.firstWhere(
-                (o) => o.name == state.pathParameters['owner'],
-                orElse: () => DocOwner.other,
+            builder: (_, state) => _Guard(
+              allow: (a) => a.canRead(Res.documents),
+              what: 'the document library',
+              child: DocumentFolderScreen(
+                ownerType: DocOwner.values.firstWhere(
+                  (o) => o.name == state.pathParameters['owner'],
+                  orElse: () => DocOwner.other,
+                ),
+                ownerId: state.pathParameters['ownerId']!,
               ),
-              ownerId: state.pathParameters['ownerId']!,
             ),
           ),
           GoRoute(
             path: ':id',
-            builder: (_, state) =>
-                DocumentDetailScreen(id: state.pathParameters['id']!),
+            builder: (_, state) => _Guard(
+              allow: (a) => a.canRead(Res.documents),
+              what: 'the document library',
+              child: DocumentDetailScreen(id: state.pathParameters['id']!),
+            ),
           ),
         ],
       ),
@@ -132,22 +236,43 @@ final routerProvider = Provider<GoRouter>((ref) {
       // room to show their own state before you open them.
       GoRoute(
         path: '/compliance',
-        builder: (_, _) => const ComplianceDashboardScreen(),
+        // Compliance is decoded locally from the fleet payload — six expiry
+        // dates per lorry off `GET /trucks` — so `trucks:read` is the honest
+        // gate, the same one Home's tile carries and the same one the backend
+        // enforces on the route underneath.
+        builder: (_, _) => _Guard(
+          allow: (a) => a.canRead(Res.trucks),
+          what: 'compliance',
+          child: const ComplianceDashboardScreen(),
+        ),
         routes: [
           GoRoute(
             path: 'expiring',
-            builder: (_, _) => const ExpiringSoonScreen(),
+            builder: (_, _) => _Guard(
+              allow: (a) => a.canRead(Res.trucks),
+              what: 'compliance',
+              child: const ExpiringSoonScreen(),
+            ),
           ),
           GoRoute(
             path: ':truckNo',
-            builder: (_, state) => LorryComplianceScreen(
-              truckNo: state.pathParameters['truckNo']!,
+            builder: (_, state) => _Guard(
+              allow: (a) => a.canRead(Res.trucks),
+              what: 'compliance',
+              child: LorryComplianceScreen(
+                truckNo: state.pathParameters['truckNo']!,
+              ),
             ),
             routes: [
               GoRoute(
                 path: 'reminders',
-                builder: (_, state) =>
-                    RemindersScreen(truckNo: state.pathParameters['truckNo']!),
+                builder: (_, state) => _Guard(
+                  allow: (a) => a.can(Res.trucks, Act.update),
+                  what: 'compliance reminders',
+                  child: RemindersScreen(
+                    truckNo: state.pathParameters['truckNo']!,
+                  ),
+                ),
               ),
             ],
           ),
@@ -156,13 +281,33 @@ final routerProvider = Provider<GoRouter>((ref) {
 
       GoRoute(
         path: '/challans',
-        builder: (_, _) => const ChallanListScreen(),
+        // Both resources, and not belt-and-braces: the list is built from the
+        // fleet cache (`trucks`) and each lookup is `GET
+        // /compliance/challan/:truckNo` (`compliance`). A role holding one
+        // would get a list it could not fill or lookups it had no lorries for.
+        builder: (_, _) => _Guard(
+          allow: (a) => a.canRead(Res.trucks) && a.canRead(Res.compliance),
+          what: 'challans',
+          child: const ChallanListScreen(),
+        ),
         routes: [
-          GoRoute(path: 'sync', builder: (_, _) => const ChallanSyncScreen()),
+          GoRoute(
+            path: 'sync',
+            builder: (_, _) => _Guard(
+              allow: (a) => a.canRead(Res.trucks) && a.canRead(Res.compliance),
+              what: 'challans',
+              child: const ChallanSyncScreen(),
+            ),
+          ),
           GoRoute(
             path: 'identity/:truckNo',
-            builder: (_, state) =>
-                ChassisEngineScreen(truckNo: state.pathParameters['truckNo']!),
+            builder: (_, state) => _Guard(
+              allow: (a) => a.can(Res.trucks, Act.update),
+              what: 'lorry identity details',
+              child: ChassisEngineScreen(
+                truckNo: state.pathParameters['truckNo']!,
+              ),
+            ),
           ),
         ],
       ),
@@ -180,9 +325,17 @@ final routerProvider = Provider<GoRouter>((ref) {
                 path: '/trips',
                 builder: (_, _) => const TripListScreen(),
                 routes: [
+                  // Inside the Trips branch, so the tab check above only
+                  // asks whether the role may *read* trips. The list already
+                  // hides its create button; this is the same answer for the
+                  // link to the form.
                   GoRoute(
                     path: 'new',
-                    builder: (_, _) => const TripCreateScreen(),
+                    builder: (_, _) => _Guard(
+                      allow: (a) => a.can(Res.trips, Act.create),
+                      what: 'creating trips',
+                      child: const TripCreateScreen(),
+                    ),
                   ),
                   GoRoute(
                     path: ':id',

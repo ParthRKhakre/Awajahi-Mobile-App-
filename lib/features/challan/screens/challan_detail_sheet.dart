@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/time/ist.dart';
+import '../../auth/auth_controller.dart';
+import '../../auth/session.dart';
 import '../models/challan.dart';
 import 'pay_challan_sheet.dart';
 
@@ -175,17 +178,36 @@ class _ChallanDetailSheet extends StatelessWidget {
                   ),
                 ),
 
-              if (unpaid) ...[
-                const SizedBox(height: Space.s2 + 2),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: () => _logAsPaid(context),
-                    icon: const Icon(Icons.receipt_long_outlined, size: 18),
-                    label: const Text('Already paid — log it'),
-                  ),
+              // Logging a challan as paid books a truck expense in the same
+              // transaction (BE-04), so the gate is `expenses:create` and not
+              // anything about challans. A role that may look a fine up is not
+              // thereby a role that may write to the lorry's running costs.
+              //
+              // A Consumer rather than converting the sheet: this is the only
+              // control on it that asks a permission question.
+              if (unpaid)
+                Consumer(
+                  builder: (context, ref, _) {
+                    final access = ref.watch(accessProvider);
+                    if (!access.can(Res.expenses, Act.create)) {
+                      return const SizedBox.shrink();
+                    }
+                    return Padding(
+                      padding: const EdgeInsets.only(top: Space.s2 + 2),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          onPressed: () => _logAsPaid(context),
+                          icon: const Icon(
+                            Icons.receipt_long_outlined,
+                            size: 18,
+                          ),
+                          label: const Text('Already paid — log it'),
+                        ),
+                      ),
+                    );
+                  },
                 ),
-              ],
               const SizedBox(height: Space.s2),
             ],
           ),

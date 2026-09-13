@@ -6,6 +6,8 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/time/ist.dart';
 import '../../../ui/widgets/states.dart';
+import '../../auth/auth_controller.dart';
+import '../../auth/session.dart';
 import '../../capture/models/expense_draft.dart';
 import '../models/money_overview.dart';
 import '../money_controller.dart';
@@ -41,7 +43,14 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
   void initState() {
     super.initState();
     _scroll.addListener(_onScroll);
-    Future.microtask(_reload);
+    // Reachable by deep link without the permission, and a fetch that is
+    // certain to 403 is worse than no fetch: it burns a request and leaves a
+    // failed list where the honest answer is "not yours".
+    if (ref.read(accessProvider).canRead(Res.expenses)) {
+      Future.microtask(_reload);
+    } else {
+      _loading = false;
+    }
   }
 
   @override
@@ -127,6 +136,21 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+
+    if (!ref.watch(accessProvider).canRead(Res.expenses)) {
+      return Scaffold(
+        backgroundColor: c.bg,
+        appBar: AppBar(
+          leading: IconButton(
+            tooltip: 'Back',
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => context.pop(),
+          ),
+          title: const Text('Transactions'),
+        ),
+        body: const DeniedState(what: 'the transaction list'),
+      );
+    }
 
     return Scaffold(
       backgroundColor: c.bg,

@@ -8,6 +8,8 @@ import '../../../core/money/money.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../ui/widgets/states.dart';
+import '../../auth/auth_controller.dart';
+import '../../auth/session.dart';
 import '../models/money_overview.dart';
 import '../money_controller.dart';
 
@@ -19,29 +21,43 @@ class MoneyScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final state = ref.watch(moneyControllerProvider);
+    final access = ref.watch(accessProvider);
 
     return Scaffold(
       backgroundColor: c.bg,
       appBar: AppBar(
         title: const Text('Money'),
         actions: [
-          IconButton(
-            tooltip: 'Reports',
-            icon: const Icon(Icons.assessment_outlined),
-            onPressed: () => context.push('/money/reports'),
-          ),
+          if (access.canRead(Res.reports))
+            IconButton(
+              tooltip: 'Reports',
+              icon: const Icon(Icons.assessment_outlined),
+              onPressed: () => context.push('/money/reports'),
+            ),
         ],
       ),
-      body: RefreshIndicator(
-        color: c.primary,
-        backgroundColor: c.surface2,
-        onRefresh: () => ref.read(moneyControllerProvider.notifier).refresh(),
-        child: _body(context, ref, state),
-      ),
+      // The same rule that decides whether the tab exists, so arriving here by
+      // deep link answers the way the bar does. A role without it has no tab
+      // to tap, which leaves the link and a stale back stack as the two ways
+      // in — and both used to land on the company's cash position.
+      body: !access.canSeeMoney
+          ? const DeniedState(what: 'the money overview')
+          : RefreshIndicator(
+              color: c.primary,
+              backgroundColor: c.surface2,
+              onRefresh: () =>
+                  ref.read(moneyControllerProvider.notifier).refresh(),
+              child: _body(context, ref, state, access),
+            ),
     );
   }
 
-  Widget _body(BuildContext context, WidgetRef ref, MoneyState state) {
+  Widget _body(
+    BuildContext context,
+    WidgetRef ref,
+    MoneyState state,
+    SessionAccess access,
+  ) {
     final c = context.colors;
     const pad = EdgeInsets.fromLTRB(
       Space.gutter,
@@ -94,18 +110,22 @@ class MoneyScreen extends ConsumerWidget {
           ),
         ],
         const SizedBox(height: Space.s3),
-        _Strip(overview: o),
+        _Strip(overview: o, access: access),
         const SizedBox(height: Space.s3),
-        if (o.slices.isNotEmpty) _Donut(overview: o),
+        // Spend by category is expenses, itemised. A role that may not read
+        // them may not read the chart of them either.
+        if (o.slices.isNotEmpty && access.canRead(Res.expenses))
+          _Donut(overview: o),
         const SizedBox(height: Space.s4),
-        SizedBox(
-          width: double.infinity,
-          child: OutlinedButton.icon(
-            onPressed: () => context.push('/money/transactions'),
-            icon: const Icon(Icons.list_alt, size: 18),
-            label: const Text('All transactions'),
+        if (access.canRead(Res.expenses))
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () => context.push('/money/transactions'),
+              icon: const Icon(Icons.list_alt, size: 18),
+              label: const Text('All transactions'),
+            ),
           ),
-        ),
         if (o.isEmpty) ...[
           const SizedBox(height: Space.s6),
           Center(
@@ -178,16 +198,26 @@ class _Periods extends ConsumerWidget {
   }
 }
 
+/// The three figures, each behind the resource that produces it.
+///
+/// `cash_in` is money received from customers, which is `party_payments`;
+/// `money_out` is the expense total. Net is the difference, so it needs both
+/// — a role shown Net without one of its terms is being handed the figure it
+/// was not allowed to read, by subtraction.
 class _Strip extends StatelessWidget {
-  const _Strip({required this.overview});
+  const _Strip({required this.overview, required this.access});
 
   final MoneyOverview overview;
+  final SessionAccess access;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final t = context.text;
     final net = overview.net;
+
+    final showIn = access.canRead(Res.partyPayments);
+    final showOut = access.canRead(Res.expenses);
 
     return Container(
       padding: const EdgeInsets.fromLTRB(
@@ -205,30 +235,33 @@ class _Strip extends StatelessWidget {
         children: [
           Row(
             children: [
-              Expanded(
-                child: _Cell(
-                  value: overview.moneyIn,
-                  label: 'In',
-                  colour: c.success,
+              if (showIn)
+                Expanded(
+                  child: _Cell(
+                    value: overview.moneyIn,
+                    label: 'In',
+                    colour: c.success,
+                  ),
                 ),
-              ),
-              Expanded(
-                child: _Cell(value: overview.moneyOut, label: 'Out'),
-              ),
-              Expanded(
-                child: _Cell(
-                  value: net,
-                  label: 'Net',
-                  colour: net.paise >= 0 ? c.primary : c.danger,
+              if (showOut)
+                Expanded(
+                  child: _Cell(value: overview.moneyOut, label: 'Out'),
                 ),
-              ),
+              if (showIn && showOut)
+                Expanded(
+                  child: _Cell(
+                    value: net,
+                    label: 'Net',
+                    colour: net.paise >= 0 ? c.primary : c.danger,
+                  ),
+                ),
             ],
           ),
           // Board 14 carried this caveat permanently, because the only figure
           // the server offered folded trip freight in alongside the payments
           // that collect it. It now returns the honest one, so this shows only
           // against a server old enough to lack it.
-          if (!overview.exact) ...[
+          if (!overview.exact && showIn && showOut) ...[
             const SizedBox(height: Space.s3),
             Row(
               children: [

@@ -63,6 +63,19 @@ final permissionsProvider = Provider<Permissions>(
   (ref) => ref.watch(sessionProvider)?.permissions ?? Permissions.empty,
 );
 
+/// What every gate reads.
+///
+/// Built on top of [permissionsProvider] rather than straight off the session,
+/// so a harness that overrides the permission map — `main_preview.dart`, and
+/// every widget test written before this type existed — keeps working
+/// unchanged and simply reads as an insider.
+final accessProvider = Provider<SessionAccess>(
+  (ref) => SessionAccess(
+    permissions: ref.watch(permissionsProvider),
+    isEntityLinked: ref.watch(sessionProvider)?.isEntityLinked ?? false,
+  ),
+);
+
 class AuthController extends Notifier<AuthState> {
   @override
   AuthState build() {

@@ -220,6 +220,29 @@ class Outbox {
       return false;
     }
 
+    // The role cannot do this, and no amount of waiting changes that.
+    //
+    // Two ways to get here, and the row cannot tell them apart: the UI failed
+    // to hide a control (`ApiError.isPermissionBug` — a bug in this app), or
+    // the role changed between enqueue and send. The second is ordinary on a
+    // phone: a driver queues an expense in a yard with no signal and the
+    // owner narrows the role before it drains.
+    //
+    // The generic branch below would also park this row, with the server's
+    // message — "Your role doesn't allow that." True, and it reads like
+    // something to try again later. This one says the row is finished.
+    if (e.isPermissionBug) {
+      await _db.markStatus(
+        entry.id,
+        OutboxStatus.failed,
+        lastError:
+            "Your role doesn't allow this any more. It was not sent, and "
+            'it will not be retried.',
+        bumpAttempts: true,
+      );
+      return true;
+    }
+
     final status = e.status ?? 0;
     final permanent = status >= 400 && status < 500 && status != 429;
     final attempts = entry.attempts + 1;

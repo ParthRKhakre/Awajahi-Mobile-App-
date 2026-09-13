@@ -96,8 +96,99 @@ class Permissions {
 
   bool canRead(String resource) => can(resource, Act.read);
 
+  /// The permission-map half of the money rule.
+  ///
+  /// **Not the gate.** Gate on [SessionAccess.canSeeMoney], which also knows
+  /// whether the session belongs to someone outside the company. This getter
+  /// answers only what the role was granted, and there is deliberately no
+  /// `canSeeMoney` on this class so the two can never be confused at a call
+  /// site.
+  ///
+  /// `trips:read` is not the rule either. An operations role needs the trip —
+  /// route, lorry, dates, status — without the rate it moved at, and a driver
+  /// needs it least of all.
+  ///
+  /// **Both sides of the ledger, and that is the point.** What a trip is worth
+  /// is what it billed less what it cost, so a role holding one side only is
+  /// not being shown the economics — it is being shown its own paperwork.
+  /// `invoices` alone was the rule until the role matrix arrived; two rows in
+  /// it break that reading:
+  ///
+  /// - `supplier` is an outside party and holds `invoices:read` to see the
+  ///   bills it raises on us. On `invoices` alone it was shown the P&L of the
+  ///   trips it carries — our margin on that same supplier.
+  /// - `driver` and `dispatcher` hold `expenses:read` to record diesel and
+  ///   toll, and must never see what the load was booked at.
+  ///
+  /// Every role that should see money — owner, admin, manager,
+  /// operations_manager, accountant — holds both.
+  bool get grantsMoney => canRead(Res.invoices) && canRead(Res.expenses);
+
   Map<String, List<String>> toJson() =>
       _map.map((k, v) => MapEntry(k, v.toList()));
+}
+
+/// What the app gates on: the permission map, plus the one thing a permission
+/// map cannot express.
+///
+/// `can(resource, action)` is fleet-wide by construction — `trips:read` is true
+/// or false for the whole company, with no way to say *own* and no way to say
+/// *outsider*. Two of the seven roles are outside parties, and both of them
+/// hold a resource an insider holds for an entirely different reason.
+///
+/// The signal is [TenantMembership.linkedEntityId], which the backend
+/// guarantees: `models/User.js` refuses to save a `driver` or `supplier`
+/// membership without one. So an entity-linked session *is* an outside party,
+/// and no permission map has to carry that fact.
+///
+/// This is what stops a tenant writing a custom role that grants a supplier
+/// both halves of the ledger and walking straight back through the rule.
+class SessionAccess {
+  const SessionAccess({
+    required this.permissions,
+    required this.isEntityLinked,
+  });
+
+  /// Signed out, and the floor for any harness that has no session: no grants,
+  /// and not an outsider either, so a permissions override alone still reads
+  /// the way it did before this type existed.
+  static const none = SessionAccess(
+    permissions: Permissions.empty,
+    isEntityLinked: false,
+  );
+
+  final Permissions permissions;
+
+  /// Whether the active membership is tied to one driver or supplier record.
+  ///
+  /// Named for what the wire says rather than for what it means today. If a
+  /// tenant ever links an insider to a branch or a depot, this stays true to
+  /// the data and the gates that care get to decide for themselves.
+  final bool isEntityLinked;
+
+  bool get isSuperuser => permissions.isSuperuser;
+
+  bool can(String resource, String action) =>
+      permissions.can(resource, action);
+
+  bool canRead(String resource) => permissions.canRead(resource);
+
+  /// Whether this session may see what the fleet earns — the freight on a
+  /// trip, the rolled-up P&L, the charges ledger that itemises them, and the
+  /// company-wide figures behind the Money tab.
+  ///
+  /// Both halves of [Permissions.grantsMoney], and not an outside party.
+  ///
+  /// **Gate the widget on this, never on the value being zero.** The server
+  /// omits `amount` and `pnl` for a role that cannot see them;
+  /// `Money.from(null)` returns zero and `TripPnl.fromJson` of a missing map
+  /// returns `TripPnl.zero`, so an omitted figure decodes to a perfectly
+  /// valid `₹0` — which tells a driver his trip is worth nothing rather than
+  /// telling him it is none of his business.
+  ///
+  /// Still not a boundary. BE-14 and BE-15 are: until they land the figures
+  /// are in the response body and this only declines to draw them.
+  bool get canSeeMoney => permissions.grantsMoney && !isEntityLinked;
 }
 
 class TenantMembership {
@@ -184,6 +275,29 @@ class SessionUser {
   final bool isPremium;
 
   bool get hasMultipleTenants => memberships.length > 1;
+
+  /// The membership whose role and entity link are in force.
+  ///
+  /// Matched on [activeTenantId], which is the owner id of the tenant being
+  /// worked in. Null for a session the server sent no memberships for, where
+  /// `activeTenantId` has fallen back to [userId].
+  TenantMembership? get activeMembership {
+    for (final m in memberships) {
+      if (m.ownerId == activeTenantId) return m;
+    }
+    return null;
+  }
+
+  /// The driver or supplier record this session is tied to, if any.
+  ///
+  /// `switch-tenant` does not return it, but it does not have to: the
+  /// membership list is unchanged by a switch and `activeTenantId` moves, so
+  /// the lookup above finds the new one.
+  String? get linkedEntityId => activeMembership?.linkedEntityId;
+
+  /// Whether this session belongs to someone outside the company. See
+  /// [SessionAccess.isEntityLinked].
+  bool get isEntityLinked => linkedEntityId?.isNotEmpty ?? false;
 
   factory SessionUser.fromJson(Map<dynamic, dynamic> j) {
     final id = j['user_id']?.toString() ?? '';

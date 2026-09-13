@@ -1,4 +1,5 @@
 import '../../../core/money/money.dart';
+import '../../auth/session.dart';
 
 /// Phase 7 — Contacts & Fleet. Board 21.
 
@@ -22,16 +23,45 @@ enum BalanceMeaning {
 }
 
 enum ContactKind {
-  customers('customers', 'Customers', '/parties', BalanceMeaning.owedToUs),
-  suppliers('suppliers', 'Suppliers', '/suppliers', BalanceMeaning.owedByUs),
-  drivers('drivers', 'Drivers', '/drivers', BalanceMeaning.owedByUs),
-  lorries('lorries', 'Lorries', '/trucks', BalanceMeaning.none);
+  customers(
+    'customers',
+    'Customers',
+    '/parties',
+    Res.parties,
+    BalanceMeaning.owedToUs,
+  ),
+  suppliers(
+    'suppliers',
+    'Suppliers',
+    '/suppliers',
+    Res.suppliers,
+    BalanceMeaning.owedByUs,
+  ),
+  drivers(
+    'drivers',
+    'Drivers',
+    '/drivers',
+    Res.drivers,
+    BalanceMeaning.owedByUs,
+  ),
+  lorries('lorries', 'Lorries', '/trucks', Res.trucks, BalanceMeaning.none);
 
-  const ContactKind(this.key, this.label, this.path, this.balanceMeaning);
+  const ContactKind(
+    this.key,
+    this.label,
+    this.path,
+    this.resource,
+    this.balanceMeaning,
+  );
 
   final String key;
   final String label;
   final String path;
+
+  /// The RBAC resource this list is. One screen, four resources — a role that
+  /// may read customers has said nothing about whether it may read drivers,
+  /// and the four endpoints are gated separately on the server.
+  final String resource;
   final BalanceMeaning balanceMeaning;
 
   /// Resolves the `?kind=` deep link Home uses to open straight onto one

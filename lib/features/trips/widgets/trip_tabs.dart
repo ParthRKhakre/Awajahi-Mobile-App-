@@ -6,6 +6,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/time/ist.dart';
 import '../../../ui/widgets/states.dart';
+import '../../auth/auth_controller.dart';
 import '../../documents/document_controller.dart';
 import '../../documents/models/document.dart';
 import '../models/trip_ledger.dart';
@@ -22,11 +23,26 @@ class TripTabs extends ConsumerStatefulWidget {
 }
 
 class _TripTabsState extends ConsumerState<TripTabs> {
-  TripTab _tab = TripTab.charges;
+  /// Charges itemises the freight, so it is dropped for a role that cannot see
+  /// what the trip is worth — leaving it would have shown a driver the rate
+  /// broken down line by line under a card with no total on it.
+  ///
+  /// The other three are not filtered here: each ledger is gated on its own
+  /// resource server-side, and the 403 becomes a tab that says so. A tab that
+  /// is silently absent and one that is permanently empty make different
+  /// claims, and "you cannot see this" is the true one.
+  late final List<TripTab> _tabs;
+  late TripTab _tab;
 
   @override
   void initState() {
     super.initState();
+    final showMoney = ref.read(accessProvider).canSeeMoney;
+    _tabs = [
+      for (final tab in TripTab.values)
+        if (showMoney || tab != TripTab.charges) tab,
+    ];
+    _tab = _tabs.first;
     Future.microtask(
       () => ref.read(tripLedgersProvider(widget.tripId).notifier).ensure(_tab),
     );
@@ -45,7 +61,7 @@ class _TripTabsState extends ConsumerState<TripTabs> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _Segments(selected: _tab, onSelect: _select),
+        _Segments(tabs: _tabs, selected: _tab, onSelect: _select),
         const SizedBox(height: Space.s3),
         Container(
           width: double.infinity,
@@ -65,7 +81,14 @@ class _TripTabsState extends ConsumerState<TripTabs> {
 }
 
 class _Segments extends StatelessWidget {
-  const _Segments({required this.selected, required this.onSelect});
+  const _Segments({
+    required this.tabs,
+    required this.selected,
+    required this.onSelect,
+  });
+
+  /// Which tabs this role gets. Not `TripTab.values` — see `_TripTabsState`.
+  final List<TripTab> tabs;
 
   final TripTab selected;
   final ValueChanged<TripTab> onSelect;
@@ -84,7 +107,7 @@ class _Segments extends StatelessWidget {
       ),
       child: Row(
         children: [
-          for (final tab in TripTab.values)
+          for (final tab in tabs)
             Expanded(
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
