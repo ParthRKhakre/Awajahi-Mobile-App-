@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/outbox/outbox.dart';
 import '../../core/providers.dart';
@@ -124,6 +125,8 @@ class PhaseStub extends ConsumerWidget {
           ),
           if (showDiagnostics) ...[
             const SizedBox(height: Space.s3),
+            const _TeamTile(),
+            const SizedBox(height: Space.s3),
             const _PermissionsCard(),
             const SizedBox(height: Space.s3),
             const _AccountActions(),
@@ -182,6 +185,55 @@ class _QueueCard extends ConsumerWidget {
               orElse: () => const SizedBox.shrink(),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The way into Phase 10, and the only navigation on this screen.
+///
+/// Absent without `users:read`, which is the same answer `/team` gives to a
+/// deep link — the difference being that a hidden row is not a closed route,
+/// which is why the route carries its own guard as well.
+class _TeamTile extends ConsumerWidget {
+  const _TeamTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(accessProvider).canRead(Res.users)) {
+      return const SizedBox.shrink();
+    }
+
+    final c = context.colors;
+    final t = context.text;
+
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => context.push('/team'),
+        child: Padding(
+          padding: const EdgeInsets.all(Space.s4),
+          child: Row(
+            children: [
+              Icon(Icons.group_outlined, size: 20, color: c.primary),
+              const SizedBox(width: Space.s3),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Team', style: t.bodyStrong.copyWith(color: c.text)),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Who has access, and as what',
+                      style: t.caption.copyWith(color: c.textMuted),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right, size: 20, color: c.textDim),
+            ],
+          ),
         ),
       ),
     );

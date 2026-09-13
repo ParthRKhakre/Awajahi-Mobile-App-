@@ -3,6 +3,39 @@
 Versions are `major.minor.patch+build`. The build number is what Android uses
 to decide an upgrade, so it only ever increases.
 
+## 0.9.10+14 — 14 Sep 2026
+
+**Who is in this company.** More grew a Team list: everyone with access to
+this tenant, the role each holds, and whether they have actually accepted the
+invitation yet. Read from `GET /api/users`, gated on `users:read`, which
+manager and operations_manager hold along with owner and admin.
+
+Outside parties sort last and are counted separately — "14 with access · 2
+from outside the company". A supplier or a driver with a login is a different
+kind of row from a colleague, and burying them in the middle of the staff list
+is how one gets left behind after a job ends. The test is the membership's
+`linked_entity_id`, which is the backend's own definition: it refuses to save
+either membership without one.
+
+An invited member says so. They have no name on their user record until they
+accept, so the row falls back to the number they were invited on rather than
+rendering an empty line — and an owner who has just invited somebody and sees
+them listed would otherwise assume they can log in.
+
+Role ids are spaced and capitalised, never renamed: `operations_manager`
+becomes "Operations manager" and nothing becomes "Ops". The name here has to
+match what whoever assigned it saw on the web.
+
+That list endpoint sends the role under `role`, while `/auth/me` sends
+`role_name` for the same concept — `listTenantMembers` projects it on the way
+past. Both keys are read, or every row lands under "No role".
+
+Read-only for now. Inviting, changing a role and revoking access all exist on
+the backend and on the web; this screen answers the question those actions are
+usually taken to answer.
+
+458 tests to 467.
+
 ## 0.9.9+13 — 14 Sep 2026
 
 **Seven roles, not one.** The backend seeds owner, admin, manager,

@@ -32,6 +32,7 @@ import '../features/trips/screens/trip_create_screen.dart';
 import '../features/trips/screens/trip_detail_screen.dart';
 import '../features/trips/screens/trip_list_screen.dart';
 import '../features/shell/app_shell.dart';
+import '../features/team/screens/team_screen.dart';
 import '../features/shell/phase_stubs.dart';
 import '../ui/widgets/states.dart';
 import 'theme/app_theme.dart';
@@ -165,6 +166,17 @@ final routerProvider = Provider<GoRouter>((ref) {
           allow: (a) => a.can(Res.partyPayments, Act.create),
           what: 'recording payments',
           child: const RecordPaymentScreen(),
+        ),
+      ),
+
+      // Phase 10. Pushed over the shell like the other drill-downs — it is
+      // reached from More, and the bar stops at four.
+      GoRoute(
+        path: '/team',
+        builder: (_, _) => _Guard(
+          allow: (a) => a.canRead(Res.users),
+          what: 'the team list',
+          child: const TeamScreen(),
         ),
       ),
 
@@ -379,9 +391,9 @@ final routerProvider = Provider<GoRouter>((ref) {
                   title: 'More',
                   phase: 'Everything so far',
                   delivers:
-                      'Profile, company and team settings are still to come. '
-                      'Challans, Compliance, Documents and Contacts now live '
-                      'on the Home screen.',
+                      'Profile and company settings are still to come. '
+                      'Challans, Compliance, Documents and Contacts live on '
+                      'the Home screen.',
                   showDiagnostics: true,
                 ),
               ),
