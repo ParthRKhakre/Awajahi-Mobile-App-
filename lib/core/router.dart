@@ -32,6 +32,7 @@ import '../features/trips/screens/trip_create_screen.dart';
 import '../features/trips/screens/trip_detail_screen.dart';
 import '../features/trips/screens/trip_list_screen.dart';
 import '../features/shell/app_shell.dart';
+import '../features/team/screens/invite_member_screen.dart';
 import '../features/team/screens/team_screen.dart';
 import '../features/shell/phase_stubs.dart';
 import '../ui/widgets/states.dart';
@@ -178,6 +179,20 @@ final routerProvider = Provider<GoRouter>((ref) {
           what: 'the team list',
           child: const TeamScreen(),
         ),
+        routes: [
+          // Both, not either: `users:create` adds the person and `roles:read`
+          // names the role they are added as. The form cannot be filled in
+          // without the second.
+          GoRoute(
+            path: 'invite',
+            builder: (_, _) => _Guard(
+              allow: (a) =>
+                  a.can(Res.users, Act.create) && a.canRead(Res.roles),
+              what: 'inviting people',
+              child: const InviteMemberScreen(),
+            ),
+          ),
+        ],
       ),
 
       // `?kind=lorries` lets Home's Fleet card land on the right list rather

@@ -7,14 +7,17 @@ import '../../../core/theme/tokens.dart';
 import '../../../core/time/ist.dart';
 import '../../../ui/widgets/states.dart';
 import '../../auth/auth_controller.dart';
+import '../../auth/session.dart';
 import '../models/team_member.dart';
+import '../team_actions.dart';
 import '../team_controller.dart';
 
 /// Phase 10 — who can get into this company's data, and as what.
 ///
-/// Read-only. Inviting, changing a role and revoking access all exist on the
-/// backend and on the web; this screen answers the question those actions are
-/// usually taken to answer, which is "who is in here".
+/// Every control on it is gated separately, because the grants are separate:
+/// the seeded manager holds `users` read, create and update but **not**
+/// delete, so it can invite somebody and change their role and cannot take
+/// their access away.
 class TeamScreen extends ConsumerWidget {
   const TeamScreen({super.key});
 
@@ -22,7 +25,14 @@ class TeamScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final state = ref.watch(teamProvider);
+    final access = ref.watch(accessProvider);
     final meId = ref.watch(sessionProvider)?.userId;
+
+    // Inviting needs both: `users:create` to add the person, and `roles:read`
+    // to name the role they are added as. The seeded manager and operations
+    // manager hold both; an accountant holds neither.
+    final canInvite =
+        access.can(Res.users, Act.create) && access.canRead(Res.roles);
 
     return Scaffold(
       backgroundColor: c.bg,
@@ -33,6 +43,14 @@ class TeamScreen extends ConsumerWidget {
           onPressed: () => context.pop(),
         ),
         title: const Text('Team'),
+        actions: [
+          if (canInvite)
+            IconButton(
+              tooltip: 'Invite someone',
+              icon: const Icon(Icons.person_add_alt_1_outlined),
+              onPressed: () => context.push('/team/invite'),
+            ),
+        ],
       ),
       body: RefreshIndicator(
         color: c.primary,
@@ -94,8 +112,8 @@ class TeamScreen extends ConsumerWidget {
               icon: Icons.group_outlined,
               title: 'Nobody else yet',
               body:
-                  'Invite people from the web app and they will appear here '
-                  'with the role you gave them.',
+                  'Invite somebody and they will appear here with the role '
+                  'you gave them.',
             ),
           ),
         ],
@@ -129,13 +147,17 @@ class TeamScreen extends ConsumerWidget {
         _Summary(total: rows.length, outsiders: outsiders),
         const SizedBox(height: Space.s3),
         for (final m in rows) ...[
-          _MemberRow(member: m, isMe: m.userId == meId),
+          _MemberRow(
+            member: m,
+            isMe: m.userId == meId,
+            onTap: () => showMemberActions(context, ref, m),
+          ),
           const SizedBox(height: Space.s2),
         ],
         const SizedBox(height: Space.s3),
         Text(
-          'Roles are set on the web. What each one can see and do is decided '
-          'by its permissions, not by its name.',
+          'What a role can see and do is decided by its permissions, not by '
+          'its name. Roles themselves are written on the web.',
           style: context.text.caption.copyWith(color: context.colors.textDim),
         ),
       ],
@@ -163,10 +185,15 @@ class _Summary extends StatelessWidget {
 }
 
 class _MemberRow extends StatelessWidget {
-  const _MemberRow({required this.member, required this.isMe});
+  const _MemberRow({
+    required this.member,
+    required this.isMe,
+    required this.onTap,
+  });
 
   final TeamMember member;
   final bool isMe;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -177,14 +204,17 @@ class _MemberRow extends StatelessWidget {
         ? member.phone!.trim()
         : (member.email?.trim() ?? '');
 
-    return Container(
-      padding: const EdgeInsets.all(Space.s3 + 2),
-      decoration: BoxDecoration(
-        color: c.card,
-        borderRadius: Radii.cardBorder,
-        border: Border.all(color: c.border),
-      ),
-      child: Row(
+    return InkWell(
+      onTap: onTap,
+      borderRadius: Radii.cardBorder,
+      child: Container(
+        padding: const EdgeInsets.all(Space.s3 + 2),
+        decoration: BoxDecoration(
+          color: c.card,
+          borderRadius: Radii.cardBorder,
+          border: Border.all(color: c.border),
+        ),
+        child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
@@ -250,6 +280,7 @@ class _MemberRow extends StatelessWidget {
             ],
           ),
         ],
+        ),
       ),
     );
   }

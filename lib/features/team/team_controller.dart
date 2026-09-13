@@ -5,12 +5,12 @@ import '../../core/net/api_client.dart';
 import '../../core/providers.dart';
 import '../../core/refresh.dart';
 import '../auth/auth_controller.dart';
+import 'models/role_option.dart';
 import 'models/team_member.dart';
 
-/// Phase 10, read half — who is in this company and what role they hold.
+/// Phase 10 — who is in this company, what role they hold, and changing it.
 ///
-/// Writes (invite, change role, revoke) are not here yet. They exist on the
-/// backend and are reachable on the web.
+/// Reads cache and work offline. The three writes do not: see [invite].
 class TeamRepository {
   TeamRepository(this._api, this._db, this._tenantId);
 
@@ -35,7 +35,71 @@ class TeamRepository {
     await _db.writeCache(cacheKey, _tenantId, data);
     return TeamMember.decode(data);
   }
+
+  /// `GET /api/roles`, gated on `roles:read`. Not cached: it is read when a
+  /// picker opens, and a role assigned from a stale list is a 400 from the
+  /// server rather than a wrong screen.
+  Future<List<RoleOption>> roles() async {
+    final res = await _api.get<Map<dynamic, dynamic>>('/roles');
+    return RoleOption.decode(res['data']);
+  }
+
+  /// `POST /api/users/invite`, gated on `users:create`.
+  ///
+  /// Sent directly rather than through the outbox. Every other queued write in
+  /// this app is something the person in front of you already did — the fuel
+  /// was bought, the payment was taken — so recording it later is honest. An
+  /// invitation is not: it is a thing that happens when it reaches the server,
+  /// and queuing it would tell an owner somebody has access when nobody has
+  /// been emailed.
+  Future<void> invite({
+    required String phone,
+    required String email,
+    required String roleName,
+    String? name,
+    String? linkedEntityId,
+  }) async {
+    await _api.post<dynamic>(
+      '/users/invite',
+      body: {
+        'phone': phone.trim(),
+        'email': email.trim(),
+        'role_name': roleName,
+        if (name != null && name.trim().isNotEmpty) 'name': name.trim(),
+        if (linkedEntityId != null && linkedEntityId.isNotEmpty)
+          'linked_entity_id': linkedEntityId,
+      },
+    );
+    await _db.evictCache(cacheKey, _tenantId);
+  }
+
+  /// `PATCH /api/users/:id/role`, gated on `users:update`.
+  Future<void> changeRole(String userId, String roleName) async {
+    await _api.patch<dynamic>(
+      '/users/${Uri.encodeComponent(userId)}/role',
+      body: {'role_name': roleName},
+    );
+    await _db.evictCache(cacheKey, _tenantId);
+  }
+
+  /// `DELETE /api/users/:id/access`, gated on `users:delete`.
+  ///
+  /// The membership is marked `revoked`, not deleted, so the person keeps any
+  /// other tenant they belong to and the row stays visible here as "No
+  /// access".
+  Future<void> revoke(String userId) async {
+    await _api.delete<dynamic>(
+      '/users/${Uri.encodeComponent(userId)}/access',
+    );
+    await _db.evictCache(cacheKey, _tenantId);
+  }
 }
+
+/// Read when a picker opens rather than watched by the screen, so a company
+/// that never invites anybody never asks for it.
+final rolesProvider = FutureProvider.autoDispose<List<RoleOption>>((ref) {
+  return ref.watch(teamRepositoryProvider).roles();
+});
 
 final teamRepositoryProvider = Provider<TeamRepository>((ref) {
   return TeamRepository(

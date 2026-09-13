@@ -3,6 +3,53 @@
 Versions are `major.minor.patch+build`. The build number is what Android uses
 to decide an upgrade, so it only ever increases.
 
+## 0.9.12+16 — 14 Sep 2026
+
+**Inviting, and taking access away.** The Team screen can now add somebody,
+change what role they hold, and revoke their access — `POST /users/invite`,
+`PATCH /users/:id/role` and `DELETE /users/:id/access`.
+
+Each control is gated on its own grant, because the grants are separate. The
+seeded manager and operations_manager hold `users` read, create and update and
+**not** delete: they can invite a person and change their role, and cannot take
+their access away. Inviting also needs `roles:read`, since the form cannot name
+a role without reading the list.
+
+`GET /roles` does not answer a list. It answers `{ system, custom }` — the
+seeded roles plus any this tenant wrote for itself, with the system version
+filtered out where a tenant has overridden one. Reading it as a list gives an
+empty picker, which looks like a company with no roles rather than a decode
+that missed.
+
+The server's rules are mirrored in the form so a mistake is caught before the
+round trip: phone and email are both required — the temporary password is
+emailed, so that field is not optional contact detail — and `owner` is left out
+of both pickers rather than offered and refused.
+
+Choosing Driver or Supplier asks which record the person *is*, from the
+contacts the app already holds. That is not a nicety: `models/User.js` refuses
+to save either membership without a `linked_entity_id`, and it throws after the
+invitation row has been written, so leaving it out produces a half-made
+invitation and an opaque error.
+
+Nobody can change their own role or revoke their own access from here. The
+server allows it, and an owner who does it locks themselves out of their own
+company.
+
+These three writes go straight to the server rather than through the outbox.
+Every other queued write in this app is something that already happened — the
+fuel was bought, the payment was taken — so recording it late is honest. An
+invitation is not: it happens when it reaches the server, and queuing it would
+tell an owner somebody has access when nobody has been emailed.
+
+**Correcting 0.9.10+14.** That entry said the list shows whether somebody has
+accepted their invitation. It cannot. `inviteUser` writes the membership as
+`active` immediately, so an unaccepted invite is indistinguishable from a
+member in that payload. The status the list does report is a revoked one, which
+shows as "No access".
+
+470 tests to 478.
+
 ## 0.9.11+15 — 14 Sep 2026
 
 **The weight comes back.** The create form has sent `guaranteed_weight` since

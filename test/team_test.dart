@@ -1,3 +1,5 @@
+import 'package:awajahi/features/auth/session.dart';
+import 'package:awajahi/features/team/models/role_option.dart';
 import 'package:awajahi/features/team/models/team_member.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -71,9 +73,15 @@ void main() {
   });
 
   group('what the row says', () {
-    test('an invited member falls back to their contact details', () {
+    test('a member with no name falls back to their contact details', () {
       // They have no name on the user record until they accept, and an empty
       // line in the list is worse than the number that was invited.
+      //
+      // The `invited` status itself is defensive rather than observed: this
+      // backend writes the membership as `active` the moment the invitation
+      // is sent, so an unaccepted invite is indistinguishable from a member
+      // in this payload. Kept because the branch costs nothing and a server
+      // that starts reporting it should not need an app change.
       final m = TeamMember.fromJson(row(name: '', status: 'invited'));
       expect(m.displayName, '9876543210');
       expect(m.isPending, isTrue);
@@ -121,6 +129,105 @@ void main() {
       // Reading null as inactive would show a whole company as "No access".
       expect(TeamMember.fromJson(row(status: null)).isActive, isTrue);
       expect(TeamMember.fromJson(row(status: null)).isPending, isFalse);
+    });
+  });
+
+  /// `GET /api/roles` does not answer a list. It answers
+  /// `{ system: [...], custom: [...] }`, and reading it as a list yields an
+  /// empty picker — which looks like a company with no roles rather than a
+  /// decode that missed.
+  group('roles', () {
+    Map<String, Object?> role(
+      String id, {
+      String? name,
+      bool system = true,
+      Object? count = 0,
+      Map<String, Object?>? perms,
+    }) => {
+      'role_id': id,
+      'name': name ?? id,
+      'description': 'does things',
+      'is_system': system,
+      'assigned_count': count,
+      'permissions': perms ?? {'trips': ['read']},
+    };
+
+    test('reads the system and custom arrays as one list', () {
+      final rows = RoleOption.decode({
+        'system': [role('manager'), role('driver')],
+        'custom': [role('yard_clerk', system: false)],
+      });
+      expect(rows.map((r) => r.roleId), containsAll(['manager', 'driver']));
+      expect(rows, hasLength(3));
+    });
+
+    test('a custom role sorts above the seeded ones', () {
+      // A tenant that wrote its own role did so because the seeded ones did
+      // not fit; it should not be below all seven.
+      final rows = RoleOption.decode({
+        'system': [role('accountant'), role('manager')],
+        'custom': [role('yard_clerk', name: 'Yard clerk', system: false)],
+      });
+      expect(rows.first.roleId, 'yard_clerk');
+      expect(rows.first.isSystem, isFalse);
+    });
+
+    test('a bare list still decodes', () {
+      // Defensive on purpose: the failure mode of guessing wrong here is a
+      // silent empty picker, not an error.
+      expect(RoleOption.decode([role('manager')]), hasLength(1));
+      expect(RoleOption.decode(null), isEmpty);
+      expect(RoleOption.decode('roles'), isEmpty);
+    });
+
+    test('a row with no role_id is dropped', () {
+      expect(RoleOption.decode({'system': [{'name': 'nameless'}]}), isEmpty);
+    });
+
+    test('owner is never assignable', () {
+      // The server rejects it with INVALID_ROLE, so it is filtered out of
+      // both pickers rather than offered and refused.
+      expect(RoleOption.decode({'system': [role('owner')]}).single.isOwner,
+          isTrue);
+      expect(RoleOption.decode({'system': [role('manager')]}).single.isOwner,
+          isFalse);
+    });
+
+    test('driver and supplier need a linked record', () {
+      // models/User.js throws on the membership, and it throws *after* the
+      // invitation row is written — so the form has to ask.
+      final rows = RoleOption.decode({
+        'system': [role('driver'), role('supplier'), role('accountant')],
+      });
+      final byId = {for (final r in rows) r.roleId: r};
+      expect(byId['driver']!.needsEntityLink, isTrue);
+      expect(byId['supplier']!.needsEntityLink, isTrue);
+      expect(byId['accountant']!.needsEntityLink, isFalse);
+    });
+
+    test('assigned_count survives whatever shape the count arrives in', () {
+      expect(RoleOption.decode({'system': [role('a', count: 3)]}).single
+          .assignedCount, 3);
+      expect(RoleOption.decode({'system': [role('b', count: '4')]}).single
+          .assignedCount, 4);
+      expect(RoleOption.decode({'system': [role('c', count: null)]}).single
+          .assignedCount, 0);
+    });
+
+    test('permissions come through as a usable map', () {
+      // Same shape as the session's, so a role can be inspected with the same
+      // type the gates read.
+      final r = RoleOption.decode({
+        'system': [
+          role('accountant', perms: {
+            'invoices': ['read', 'export'],
+            'expenses': ['read'],
+          }),
+        ],
+      }).single;
+      expect(r.permissions.canRead(Res.invoices), isTrue);
+      expect(r.permissions.can(Res.invoices, Act.export), isTrue);
+      expect(r.permissions.canRead(Res.trips), isFalse);
     });
   });
 }
