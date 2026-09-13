@@ -168,6 +168,7 @@ class Trip {
     this.startDate,
     this.endDate,
     this.ownershipMode,
+    this.guaranteedWeight,
     this.invoiced = false,
     this.milestones = const [],
   });
@@ -206,6 +207,18 @@ class Trip {
 
   /// 'self' or 'supplier'. A hired lorry is worth showing on the card.
   final String? ownershipMode;
+
+  /// What the load was booked at, as free text.
+  ///
+  /// A String on the server too, not a number: a fleet writes "25 MT" as
+  /// readily as "25", and the create form deliberately does not impose a rule
+  /// the server does not have.
+  ///
+  /// It was write-only in this app until 0.9.10 — the create form sent it and
+  /// nothing read it back, so a trip booked on a phone showed its weight
+  /// nowhere. The field was always on the wire: `listTripsEnriched` ends in
+  /// `$addFields` with no `$project`, so the whole document is returned.
+  final String? guaranteedWeight;
 
   final bool invoiced;
 
@@ -304,6 +317,9 @@ class Trip {
       ownershipMode: _str(j['ownership_mode']).isEmpty
           ? null
           : _str(j['ownership_mode']),
+      guaranteedWeight: _str(j['guaranteed_weight']).isEmpty
+          ? null
+          : _str(j['guaranteed_weight']),
       invoiced: j['invoice'] == true,
       milestones: TripMilestone.decode(j['milestone_dates']),
     );

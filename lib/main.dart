@@ -38,7 +38,7 @@ Future<void> main() async {
   // Kept in step with pubspec.yaml by hand. If these drift, every report
   // from the field is stamped with the wrong build, which is worse than no
   // version at all — it sends you looking at the wrong code.
-  CrashReporter.appVersion = '0.9.10+14';
+  CrashReporter.appVersion = '0.9.11+15';
   final crashes = CrashReporter(db, api);
   crashes.install();
   unawaited(crashes.drain());

@@ -3,6 +3,24 @@
 Versions are `major.minor.patch+build`. The build number is what Android uses
 to decide an upgrade, so it only ever increases.
 
+## 0.9.11+15 — 14 Sep 2026
+
+**The weight comes back.** The create form has sent `guaranteed_weight` since
+0.9.8 and nothing ever read it, so a trip booked on a phone showed its weight
+nowhere. It now sits on the trip's Details card, between the dates and the
+lorry.
+
+The field was on the wire the whole time. `listTripsEnriched` ends in an
+`$addFields` stage with no `$project`, so the trip document is returned whole
+— which also means the original backend ticket for this, asking the server to
+start sending it, had nothing to do.
+
+Shown as the fleet typed it. It is a String on the server too: "25 MT" and
+"25" are both ordinary, and parsing either into a number would have the app
+inventing a unit nobody entered.
+
+467 tests to 470.
+
 ## 0.9.10+14 — 14 Sep 2026
 
 **Who is in this company.** More grew a Team list: everyone with access to

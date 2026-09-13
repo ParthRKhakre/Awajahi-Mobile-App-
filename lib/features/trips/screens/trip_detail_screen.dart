@@ -554,6 +554,11 @@ class _Details extends StatelessWidget {
       if (trip.supplier != null) ('Supplier', trip.supplier!.name),
       if (trip.startDate != null) ('Started', longDate(trip.startDate!)),
       if (trip.endDate != null) ('Ended', longDate(trip.endDate!)),
+      // Free text, shown as the fleet wrote it. "25 MT" and "25" are both
+      // ordinary, and inventing a unit for the second would be the app making
+      // a claim about the load that nobody entered.
+      if (trip.guaranteedWeight != null)
+        ('Weight', trip.guaranteedWeight!),
       ('Lorry', trip.isHired ? 'Hired' : 'Own'),
       if (trip.invoiced) ('Invoice', 'Generated'),
     ];

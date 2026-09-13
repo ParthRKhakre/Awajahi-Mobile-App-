@@ -21,6 +21,7 @@ Map<String, dynamic> tripJson({
   Object? lr,
   Object? start,
   Object? ownership,
+  Object? weight,
   bool invoice = false,
 }) =>
     {
@@ -43,6 +44,7 @@ Map<String, dynamic> tripJson({
       'lr': lr,
       'start_date': start,
       'ownership_mode': ownership,
+      'guaranteed_weight': weight,
       'invoice': invoice,
     };
 
@@ -256,6 +258,34 @@ void main() {
       expect(TripFilter.completed.rung, TripStatus.podReceived);
       expect(TripFilter.active.rung, isNull);
       expect(TripFilter.all.rung, isNull);
+    });
+  });
+
+  /// 0.9.10. The create form has always sent `guaranteed_weight` and nothing
+  /// read it back, so a trip booked on a phone showed its weight nowhere. The
+  /// field was on the wire the whole time — `listTripsEnriched` ends in
+  /// `$addFields` with no `$project`, so the document is returned whole.
+  group('guaranteed weight', () {
+    test('is read back off the trip', () {
+      expect(Trip.fromJson(tripJson(weight: '25 MT')).guaranteedWeight, '25 MT');
+    });
+
+    test('stays the text the fleet typed', () {
+      // A String on the server too. "25 MT" and "25" are both ordinary, and
+      // parsing either into a number would have the app inventing a unit
+      // nobody entered.
+      expect(Trip.fromJson(tripJson(weight: '25')).guaranteedWeight, '25');
+      expect(
+        Trip.fromJson(tripJson(weight: '18.5 tonnes')).guaranteedWeight,
+        '18.5 tonnes',
+      );
+    });
+
+    test('absent and empty both read as no weight', () {
+      // An older server omits it; the create form sends the key only when it
+      // is filled in. Neither should put an empty row on the details card.
+      expect(Trip.fromJson(tripJson()).guaranteedWeight, isNull);
+      expect(Trip.fromJson(tripJson(weight: '')).guaranteedWeight, isNull);
     });
   });
 }
