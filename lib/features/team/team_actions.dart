@@ -12,11 +12,14 @@ import 'team_controller.dart';
 
 /// What can be done to one member, from the row.
 ///
-/// Opens only when the role can do at least one of the two things on it —
-/// there is no sheet of disabled buttons. Gated per action because
-/// `users:update` and `users:delete` are separate grants: the seeded manager
-/// and operations_manager hold read, create and update, and **not** delete, so
-/// they can change somebody's role but not take their access away.
+/// Gated per action, because `users:update` and `users:delete` are separate
+/// grants: the seeded manager and operations_manager hold read, create and
+/// update, and **not** delete, so they can change somebody's role but cannot
+/// take their access away.
+///
+/// A role that can do neither still gets the sheet, and it says so. A row that
+/// does nothing when tapped reads as a broken row; "your role can see who is
+/// on the team but not change it" reads as the answer it is.
 Future<void> showMemberActions(
   BuildContext context,
   WidgetRef ref,
@@ -91,14 +94,22 @@ class _MemberSheet extends ConsumerWidget {
                 style: t.body.copyWith(color: c.textMuted),
               ),
 
+            // The context to hand on is the navigator's, not this sheet's.
+            //
+            // Both of these close the sheet and then open something else, and
+            // this widget goes away with it — looking an ancestor up off a
+            // dead context throws. Same reason `challan_detail_sheet` captures
+            // `navigator.context` before it pops.
             if (canChange)
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: Icon(Icons.badge_outlined, color: c.primary),
                 title: const Text('Change role'),
-                onTap: () async {
-                  Navigator.of(context).pop();
-                  await _changeRole(context, ref, member);
+                onTap: () {
+                  final navigator = Navigator.of(context);
+                  final root = navigator.context;
+                  navigator.pop();
+                  _changeRole(root, ref, member);
                 },
               ),
 
@@ -110,9 +121,11 @@ class _MemberSheet extends ConsumerWidget {
                   'Remove access',
                   style: TextStyle(color: c.danger),
                 ),
-                onTap: () async {
-                  Navigator.of(context).pop();
-                  await _confirmRevoke(context, ref, member);
+                onTap: () {
+                  final navigator = Navigator.of(context);
+                  final root = navigator.context;
+                  navigator.pop();
+                  _confirmRevoke(root, ref, member);
                 },
               ),
 
