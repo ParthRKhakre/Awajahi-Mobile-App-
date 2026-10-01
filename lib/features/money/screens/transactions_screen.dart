@@ -488,6 +488,7 @@ class _Row extends StatelessWidget {
                     if (tx.date != null) shortDate(tx.date!),
                     if (tx.attachedTo != null) tx.attachedTo!,
                     if (tx.mode != null) tx.mode!,
+                    if (tx.bankAccount != null) tx.bankAccount!.label,
                   ].join('  ·  '),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,

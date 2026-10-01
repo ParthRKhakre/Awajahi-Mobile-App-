@@ -176,6 +176,41 @@ void main() {
       expect(Transaction.fromJson(tx()..['txn_no'] = '  ').txnNo, isNull);
     });
 
+    test('the bank account reads as bank and last four', () {
+      final t = Transaction.fromJson(tx()
+        ..['bank_account'] = {
+          'bank_account_id': 'ba1',
+          'bank_name': 'HDFC',
+          'account_number_masked': '••••••••1234',
+          'ifsc_code': 'HDFC0000123',
+          'is_active': true,
+        });
+      expect(t.bankAccount!.label, 'HDFC ••1234');
+      expect(t.bankAccount!.ifsc, 'HDFC0000123');
+    });
+
+    test('a bank account missing parts still says something sensible', () {
+      BankAccountSummary? b(Map<String, dynamic> m) =>
+          BankAccountSummary.fromJson({'bank_account_id': 'ba1', ...m});
+      expect(b({'account_number_masked': '••••5678'})!.label, 'A/c ••5678');
+      expect(b({'bank_name': 'SBI'})!.label, 'SBI');
+      expect(b({})!.label, 'Bank account');
+      // A short number is fully masked server-side — no digits to show.
+      expect(b({'bank_name': 'SBI', 'account_number_masked': '•••'})!.label,
+          'SBI');
+    });
+
+    test('no bank account — cash, unlinked or withheld — is null', () {
+      expect(Transaction.fromJson(tx()).bankAccount, isNull);
+      expect(
+          Transaction.fromJson(tx()..['bank_account'] = null).bankAccount,
+          isNull);
+      expect(
+          Transaction.fromJson(tx()..['bank_account'] = {'bank_name': 'X'})
+              .bankAccount,
+          isNull);
+    });
+
     test('the page envelope carries total and drops id-less rows', () {
       final p = TransactionPage.fromJson({
         'data': [tx(), tx(id: null)..remove('expense_id'), 'junk'],

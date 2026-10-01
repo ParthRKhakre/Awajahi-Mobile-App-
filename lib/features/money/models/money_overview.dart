@@ -152,6 +152,56 @@ enum TxDirection {
   final String label;
 }
 
+/// The bank account a transaction moved through, as `GET /api/expenses`
+/// attaches it. The server already masks the account number and withholds the
+/// whole thing from roles that may not see bank details, so null means "cash,
+/// not linked, or not yours to see" — the row reads the same in all three.
+class BankAccountSummary {
+  const BankAccountSummary({
+    required this.id,
+    this.bankName,
+    this.holderName,
+    this.accountNumberMasked,
+    this.ifsc,
+    this.active = true,
+  });
+
+  final String id;
+  final String? bankName;
+  final String? holderName;
+
+  /// `••••••••1234` — the raw number never reaches the app.
+  final String? accountNumberMasked;
+  final String? ifsc;
+  final bool active;
+
+  /// What fits on a row: "HDFC ••1234". The full run of dots says nothing the
+  /// last four don't, so it is shortened to two.
+  String get label {
+    final masked = accountNumberMasked;
+    final digits = masked?.replaceAll('•', '') ?? '';
+    final tail = digits.isEmpty ? null : '••$digits';
+    return [
+      bankName ?? (tail == null ? 'Bank account' : 'A/c'),
+      if (tail != null) tail,
+    ].join(' ');
+  }
+
+  static BankAccountSummary? fromJson(Object? j) {
+    if (j is! Map) return null;
+    final id = Transaction._str(j['bank_account_id']);
+    if (id == null) return null;
+    return BankAccountSummary(
+      id: id,
+      bankName: Transaction._str(j['bank_name']),
+      holderName: Transaction._str(j['account_holder_name']),
+      accountNumberMasked: Transaction._str(j['account_number_masked']),
+      ifsc: Transaction._str(j['ifsc_code']),
+      active: j['is_active'] != false,
+    );
+  }
+}
+
 /// One row of `GET /api/expenses`.
 class Transaction {
   const Transaction({
@@ -163,6 +213,7 @@ class Transaction {
     this.date,
     this.attachedTo,
     this.mode,
+    this.bankAccount,
     this.hasReceipt = false,
     this.voided = false,
   });
@@ -187,6 +238,7 @@ class Transaction {
   final String? attachedTo;
 
   final String? mode;
+  final BankAccountSummary? bankAccount;
   final bool hasReceipt;
   final bool voided;
 
@@ -225,6 +277,7 @@ class Transaction {
       mode: _str(j['payment_mode']) == null
           ? null
           : _title(_str(j['payment_mode'])!),
+      bankAccount: BankAccountSummary.fromJson(j['bank_account']),
       hasReceipt:
           _str(j['receipt_url']) != null ||
           (j['attachments'] is List && (j['attachments'] as List).isNotEmpty),
