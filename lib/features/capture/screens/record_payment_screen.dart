@@ -7,6 +7,8 @@ import '../../../core/money/money.dart';
 import '../../../core/providers.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/tokens.dart';
+import '../../auth/auth_controller.dart';
+import '../../auth/session.dart';
 import '../../contacts/contacts_controller.dart';
 import '../../contacts/models/contact.dart';
 import '../../trips/models/trip.dart';
@@ -20,7 +22,9 @@ import '../models/expense_draft.dart';
 /// offered against what is actually outstanding on it. Customers also pay
 /// lump sums that cover no one trip — an advance, a round figure against
 /// several — and those are recorded on account against the customer
-/// (`POST /payments` with no trip) to be applied later.
+/// (`POST /payments` with no trip) to be applied later. And sometimes the
+/// customer hands the money to the driver at unloading, which is income from
+/// them and an advance to him in one go (`POST /expenses/party-to-driver`).
 class RecordPaymentScreen extends ConsumerStatefulWidget {
   const RecordPaymentScreen({super.key});
 
@@ -29,10 +33,14 @@ class RecordPaymentScreen extends ConsumerStatefulWidget {
       _RecordPaymentScreenState();
 }
 
+/// Who the money is booked against.
+enum _Target { trip, onAccount, driver }
+
 class _RecordPaymentScreenState extends ConsumerState<RecordPaymentScreen> {
-  bool _onAccount = false;
+  _Target _target = _Target.trip;
   Trip? _trip;
   Contact? _party;
+  Contact? _driver;
   Money _amount = Money.zero;
   PaymentMode _mode = PaymentMode.cash;
   bool _saving = false;
@@ -47,7 +55,18 @@ class _RecordPaymentScreenState extends ConsumerState<RecordPaymentScreen> {
     super.dispose();
   }
 
-  bool get _hasTarget => _onAccount ? _party != null : _trip != null;
+  bool get _hasTarget => switch (_target) {
+    _Target.trip => _trip != null,
+    _Target.onAccount => _party != null,
+    _Target.driver => _party != null && _driver != null,
+  };
+
+  String get _missing => switch (_target) {
+    _Target.trip => 'Choose a trip',
+    _Target.onAccount => 'Choose a customer',
+    _Target.driver =>
+      _party == null ? 'Choose a customer' : 'Choose the driver',
+  };
   bool get _canSave => _hasTarget && _amount.paise > 0;
 
   Future<void> _save() async {
@@ -56,19 +75,27 @@ class _RecordPaymentScreenState extends ConsumerState<RecordPaymentScreen> {
 
     final online = ref.read(isOnlineProvider);
     final messenger = ScaffoldMessenger.of(context);
-    final err = await ref
-        .read(captureControllerProvider)
-        .recordPayment(
-          tripId: _onAccount ? null : _trip!.id,
-          partyId: _onAccount ? _party!.id : null,
-          // Both endpoints take a plain number in rupees.
-          amountRupees: _amount.paise / 100,
-          mode: _mode,
-          refNo: _ref.text,
-          label: _onAccount
-              ? 'Payment ${_amount.format()} · ${_party!.name} (on account)'
-              : 'Payment ${_amount.format()} · ${_trip!.number}',
-        );
+    final capture = ref.read(captureControllerProvider);
+    final onAccount = _target == _Target.onAccount;
+    // Every endpoint here takes a plain number in rupees.
+    final rupees = _amount.paise / 100;
+    final err = _target == _Target.driver
+        ? await capture.recordPartyToDriver(
+            partyId: _party!.id,
+            driverId: _driver!.id,
+            amountRupees: rupees,
+            mode: _mode,
+          )
+        : await capture.recordPayment(
+            tripId: onAccount ? null : _trip!.id,
+            partyId: onAccount ? _party!.id : null,
+            amountRupees: rupees,
+            mode: _mode,
+            refNo: _ref.text,
+            label: onAccount
+                ? 'Payment ${_amount.format()} · ${_party!.name} (on account)'
+                : 'Payment ${_amount.format()} · ${_trip!.number}',
+          );
 
     if (!mounted) return;
     if (err != null) {
@@ -81,7 +108,11 @@ class _RecordPaymentScreenState extends ConsumerState<RecordPaymentScreen> {
     messenger.showSnackBar(
       SnackBar(
         content: Text(
-          online
+          _target == _Target.driver
+              // Sent directly, never queued — so it is on the server now.
+              ? 'Recorded ${_amount.format()} as an advance to '
+                    '${_driver!.name}.'
+              : online
               ? 'Recorded ${_amount.format()}.'
               : "Saved. It'll send when you have signal.",
         ),
@@ -94,8 +125,12 @@ class _RecordPaymentScreenState extends ConsumerState<RecordPaymentScreen> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final t = context.text;
-    final outstanding = _onAccount ? null : _trip?.pnl.balance;
-    final owes = _onAccount ? _party?.balance : null;
+    final outstanding = _target == _Target.trip ? _trip?.pnl.balance : null;
+    final owes = _target == _Target.trip ? null : _party?.balance;
+    // The pair books a driver advance, which is an expense.
+    final canToDriver = ref
+        .watch(accessProvider)
+        .can(Res.expenses, Act.create);
 
     return Scaffold(
       backgroundColor: c.bg,
@@ -136,21 +171,40 @@ class _RecordPaymentScreenState extends ConsumerState<RecordPaymentScreen> {
           Divider(height: Space.s5, color: c.border),
 
           _TargetSwitch(
-            onAccount: _onAccount,
-            onChanged: (v) => setState(() => _onAccount = v),
+            target: _target,
+            showDriver: canToDriver,
+            onChanged: (v) => setState(() => _target = v),
           ),
           const SizedBox(height: Space.s4),
 
-          if (_onAccount) ...[
+          if (_target != _Target.trip) ...[
             Text(
               'From which customer?',
               style: t.label.copyWith(color: c.textMuted),
             ),
             const SizedBox(height: 9),
-            _PartyField(
-              party: _party,
+            _ContactField(
+              contact: _party,
+              hint: 'Choose a customer',
+              kind: ContactKind.customers,
+              sheetTitle: 'Which customer?',
               onPicked: (p) => setState(() => _party = p),
             ),
+            if (_target == _Target.driver) ...[
+              const SizedBox(height: Space.s4),
+              Text(
+                'Which driver took it?',
+                style: t.label.copyWith(color: c.textMuted),
+              ),
+              const SizedBox(height: 9),
+              _ContactField(
+                contact: _driver,
+                hint: 'Choose the driver',
+                kind: ContactKind.drivers,
+                sheetTitle: 'Which driver?',
+                onPicked: (d) => setState(() => _driver = d),
+              ),
+            ],
             const SizedBox(height: 7),
             Row(
               children: [
@@ -158,9 +212,14 @@ class _RecordPaymentScreenState extends ConsumerState<RecordPaymentScreen> {
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    owes != null && owes.paise > 0
-                        ? '${owes.format()} outstanding · applied to their trips later'
-                        : 'Held against the customer, applied to their trips later',
+                    _target == _Target.driver
+                        ? 'Booked as income from the customer and an '
+                              'advance to the driver. Needs signal.'
+                        : owes != null && owes.paise > 0
+                        ? '${owes.format()} outstanding · applied to their '
+                              'trips later'
+                        : 'Held against the customer, applied to their '
+                              'trips later',
                     style: t.caption.copyWith(color: c.textDim).tnum,
                   ),
                 ),
@@ -245,21 +304,23 @@ class _RecordPaymentScreenState extends ConsumerState<RecordPaymentScreen> {
             ],
           ),
 
-          const SizedBox(height: Space.s5),
-          Row(
-            children: [
-              Text('Reference', style: t.label.copyWith(color: c.textMuted)),
-              const SizedBox(width: 6),
-              Text('optional', style: t.caption.copyWith(color: c.textDim)),
-            ],
-          ),
-          const SizedBox(height: 9),
-          TextField(
-            controller: _ref,
-            decoration: const InputDecoration(
-              hintText: 'UTR, cheque number, anything',
+          if (_target != _Target.driver) ...[
+            const SizedBox(height: Space.s5),
+            Row(
+              children: [
+                Text('Reference', style: t.label.copyWith(color: c.textMuted)),
+                const SizedBox(width: 6),
+                Text('optional', style: t.caption.copyWith(color: c.textDim)),
+              ],
             ),
-          ),
+            const SizedBox(height: 9),
+            TextField(
+              controller: _ref,
+              decoration: const InputDecoration(
+                hintText: 'UTR, cheque number, anything',
+              ),
+            ),
+          ],
         ],
       ),
       bottomNavigationBar: SafeArea(
@@ -279,9 +340,7 @@ class _RecordPaymentScreenState extends ConsumerState<RecordPaymentScreen> {
             children: [
               if (!_canSave) ...[
                 Text(
-                  !_hasTarget
-                      ? (_onAccount ? 'Choose a customer' : 'Choose a trip')
-                      : 'Enter an amount',
+                  !_hasTarget ? _missing : 'Enter an amount',
                   style: t.caption.copyWith(color: c.textDim),
                 ),
                 const SizedBox(height: 8),
@@ -482,21 +541,26 @@ class _TripSheet extends ConsumerWidget {
   }
 }
 
-/// Trip or on account. Two options, both always visible — a dropdown would
-/// hide that on-account exists at all.
+/// Trip, on account, or to a driver. All visible at once — a dropdown would
+/// hide that the other two exist at all.
 class _TargetSwitch extends StatelessWidget {
-  const _TargetSwitch({required this.onAccount, required this.onChanged});
+  const _TargetSwitch({
+    required this.target,
+    required this.showDriver,
+    required this.onChanged,
+  });
 
-  final bool onAccount;
-  final ValueChanged<bool> onChanged;
+  final _Target target;
+  final bool showDriver;
+  final ValueChanged<_Target> onChanged;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final t = context.text;
 
-    Widget option(String label, bool value) {
-      final on = onAccount == value;
+    Widget option(String label, _Target value) {
+      final on = target == value;
       return Expanded(
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -513,6 +577,8 @@ class _TargetSwitch extends StatelessWidget {
             ),
             child: Text(
               label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: t.label.copyWith(
                 color: on ? c.primary : c.textMuted,
                 fontWeight: on ? FontWeight.w600 : FontWeight.w500,
@@ -525,18 +591,31 @@ class _TargetSwitch extends StatelessWidget {
 
     return Row(
       children: [
-        option('Against a trip', false),
+        option('For a trip', _Target.trip),
         const SizedBox(width: Space.s2),
-        option('On account', true),
+        option('On account', _Target.onAccount),
+        if (showDriver) ...[
+          const SizedBox(width: Space.s2),
+          option('To a driver', _Target.driver),
+        ],
       ],
     );
   }
 }
 
-class _PartyField extends StatelessWidget {
-  const _PartyField({required this.party, required this.onPicked});
+class _ContactField extends StatelessWidget {
+  const _ContactField({
+    required this.contact,
+    required this.hint,
+    required this.kind,
+    required this.sheetTitle,
+    required this.onPicked,
+  });
 
-  final Contact? party;
+  final Contact? contact;
+  final String hint;
+  final ContactKind kind;
+  final String sheetTitle;
   final ValueChanged<Contact> onPicked;
 
   @override
@@ -551,7 +630,7 @@ class _PartyField extends StatelessWidget {
           context: context,
           isScrollControlled: true,
           backgroundColor: Colors.transparent,
-          builder: (_) => const _PartySheet(),
+          builder: (_) => _ContactSheet(kind: kind, title: sheetTitle),
         );
         if (picked != null) onPicked(picked);
       },
@@ -567,11 +646,11 @@ class _PartyField extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                party?.name ?? 'Choose a customer',
+                contact?.name ?? hint,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: t.body.copyWith(
-                  color: party == null ? c.textDim : c.text,
+                  color: contact == null ? c.textDim : c.text,
                 ),
               ),
             ),
@@ -583,18 +662,25 @@ class _PartyField extends StatelessWidget {
   }
 }
 
-/// Reads the same cached customer list the Contacts tab keeps, so it works
-/// with no signal — the same reason the trip sheet reads the trip list.
-class _PartySheet extends ConsumerWidget {
-  const _PartySheet();
+/// Reads the same cached lists the Contacts tab keeps, so it works with no
+/// signal — the same reason the trip sheet reads the trip list.
+class _ContactSheet extends ConsumerWidget {
+  const _ContactSheet({required this.kind, required this.title});
+
+  final ContactKind kind;
+  final String title;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final t = context.text;
-    final state = ref.watch(contactsProvider(ContactKind.customers));
-    // Already biggest balance first, which is who pays on account.
-    final parties = state.rows;
+    final state = ref.watch(contactsProvider(kind));
+    // Already biggest balance first. A driver no longer active is left out:
+    // nobody hands an ex-driver the freight.
+    final parties = [
+      for (final r in state.rows)
+        if (!r.inactive) r,
+    ];
 
     return Container(
       height: MediaQuery.sizeOf(context).height * 0.65,
@@ -612,7 +698,7 @@ class _PartySheet extends ConsumerWidget {
         children: [
           Row(
             children: [
-              Text('Which customer?', style: t.titleM),
+              Text(title, style: t.titleM),
               const Spacer(),
               IconButton(
                 tooltip: 'Close',
@@ -629,8 +715,8 @@ class _PartySheet extends ConsumerWidget {
                         ? const CircularProgressIndicator()
                         : Text(
                             state.failed
-                                ? "Couldn't load customers."
-                                : 'No customers yet.',
+                                ? "Couldn't load ${kind.label.toLowerCase()}."
+                                : 'No ${kind.label.toLowerCase()} yet.',
                             style: t.body.copyWith(color: c.textMuted),
                           ),
                   )

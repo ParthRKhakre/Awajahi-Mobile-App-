@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/error/api_error.dart';
+import '../../core/net/api_client.dart';
 import '../../core/outbox/outbox.dart';
+import '../../core/providers.dart';
 import '../auth/auth_controller.dart';
 import '../trips/models/trip.dart';
 import '../trips/trip_controller.dart';
@@ -14,10 +16,11 @@ import 'models/expense_draft.dart';
 /// stop, which is exactly where there is no signal, and the write has to be
 /// durable before the screen says it saved.
 class CaptureController {
-  const CaptureController(this._outbox, this._tenantId);
+  const CaptureController(this._outbox, this._tenantId, this._api);
 
   final Outbox _outbox;
   final String _tenantId;
+  final ApiClient _api;
 
   /// F5-02 — queue an expense.
   ///
@@ -106,12 +109,121 @@ class CaptureController {
     if (refNo != null && refNo.trim().isNotEmpty) 'ref_no': refNo.trim(),
     if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
   };
+
+  /// Customer paid the driver directly: `POST /expenses/party-to-driver`
+  /// books the income from the customer and the advance to the driver as one
+  /// pair, linked by a `PTD-` split group.
+  Future<ApiError?> recordPartyToDriver({
+    required String partyId,
+    required String driverId,
+    required num amountRupees,
+    required PaymentMode mode,
+    DateTime? date,
+  }) => _sendNow(
+    '/expenses/party-to-driver',
+    partyToDriverBody(
+      partyId: partyId,
+      driverId: driverId,
+      amountRupees: amountRupees,
+      mode: mode,
+      date: date ?? DateTime.now(),
+    ),
+  );
+
+  /// Money moved between two of the company's own accounts:
+  /// `POST /expenses/contra` books it out of one and into the other as a pair
+  /// linked by a `CONTRA-` split group.
+  Future<ApiError?> recordContra({
+    required String fromAccountId,
+    required String toAccountId,
+    required num amountRupees,
+    required PaymentMode mode,
+    DateTime? date,
+    String? notes,
+  }) => _sendNow(
+    '/expenses/contra',
+    contraBody(
+      fromAccountId: fromAccountId,
+      toAccountId: toAccountId,
+      amountRupees: amountRupees,
+      mode: mode,
+      date: date ?? DateTime.now(),
+      notes: notes,
+    ),
+  );
+
+  /// Sent once, now, and never queued.
+  ///
+  /// Neither pair endpoint is behind the idempotency middleware, so a replay
+  /// is not recognised: the outbox retrying after a timeout that the server
+  /// had in fact committed would book the pair twice. Without signal these
+  /// simply fail and say so.
+  ///
+  /// A timeout is the one ambiguous outcome — the request may have landed —
+  /// so it gets its own message rather than an invitation to tap again.
+  Future<ApiError?> _sendNow(String path, Map<String, dynamic> body) async {
+    try {
+      await _api.post<dynamic>(path, body: body);
+      return null;
+    } on ApiError catch (e) {
+      if (e.code == ApiErrorCode.timeout) {
+        return ApiError(
+          code: e.code,
+          message:
+              'No reply from the server. It may have saved — check '
+              'Transactions before trying again.',
+          path: e.path,
+        );
+      }
+      if (e.code == ApiErrorCode.offline) {
+        return ApiError(
+          code: e.code,
+          message: 'No signal. Nothing was saved — try again when online.',
+          path: e.path,
+        );
+      }
+      return e;
+    }
+  }
+
+  static Map<String, dynamic> partyToDriverBody({
+    required String partyId,
+    required String driverId,
+    required num amountRupees,
+    required PaymentMode mode,
+    required DateTime date,
+  }) => {
+    'amount': amountRupees,
+    'date': date.toUtc().toIso8601String(),
+    'party_id': partyId,
+    'driver_id': driverId,
+    'payment_mode': mode.wire,
+  };
+
+  static Map<String, dynamic> contraBody({
+    required String fromAccountId,
+    required String toAccountId,
+    required num amountRupees,
+    required PaymentMode mode,
+    required DateTime date,
+    String? notes,
+  }) => {
+    'amount': amountRupees,
+    'date': date.toUtc().toIso8601String(),
+    'from_account_id': fromAccountId,
+    'to_account_id': toAccountId,
+    'payment_mode': mode.wire,
+    // Left out when blank: the server writes "Contra to HDFC (...1234)"
+    // itself, which says more than an empty note.
+    if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
+  };
 }
 
 final captureControllerProvider = Provider<CaptureController>((ref) {
   return CaptureController(
     ref.watch(outboxProvider),
     ref.watch(tenantIdProvider),
+    ref.watch(apiClientProvider),
   );
 });
 

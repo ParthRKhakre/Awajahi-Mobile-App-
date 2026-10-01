@@ -173,6 +173,25 @@ class SessionAccess {
 
   bool canRead(String resource) => permissions.canRead(resource);
 
+  /// Whether this role may see the company's bank accounts — names, numbers,
+  /// which one money moved through. Mirrors the backend's canViewBankDetails
+  /// (lib/bankAccountSummary.js): whoever manages the accounts, or picks one
+  /// when recording a payment. A driver files expenses and is not on that
+  /// list.
+  ///
+  /// The app has to apply this itself for one call: GET /bank-accounts has no
+  /// authorise() and answers any member, full account numbers included.
+  ///
+  /// Stricter than the server in one way: an outside party never qualifies.
+  /// A supplier's role can carry supplier_payments:read to see what it was
+  /// paid, and that is no reason to show it the company's accounts.
+  bool get canSeeBankDetails =>
+      !isEntityLinked &&
+      (isSuperuser ||
+          canRead(Res.companySettings) ||
+          canRead(Res.partyPayments) ||
+          canRead(Res.supplierPayments));
+
   /// Whether this session may see what the fleet earns — the freight on a
   /// trip, the rolled-up P&L, the charges ledger that itemises them, and the
   /// company-wide figures behind the Money tab.

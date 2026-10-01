@@ -45,19 +45,16 @@ class _TransactionSheetState extends ConsumerState<_TransactionSheet> {
 
   Future<void> _delete() async {
     final tx = widget.tx;
-    final split = tx.kind == TxKind.splitLine;
+    final group = tx.splitGroup;
 
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: ctx.colors.surface3,
-        title: Text(
-          split ? 'Delete the whole split?' : 'Delete this entry?',
-        ),
+        title: Text(group?.confirmTitle ?? 'Delete this entry?'),
         content: Text(
-          split
-              ? 'This line is part of a split payment. Every line in the '
-                    'split will be deleted together, and balances '
+          group != null
+              ? '${group.confirmLead} will be deleted together, and balances '
                     'recalculated. This cannot be undone.'
               : '${tx.title} ${tx.amount.format()} will be deleted from all '
                     'records and balances recalculated. This cannot be '
@@ -92,7 +89,13 @@ class _TransactionSheetState extends ConsumerState<_TransactionSheet> {
     }
     HapticFeedback.mediumImpact();
     messenger.showSnackBar(
-      SnackBar(content: Text(split ? 'Split deleted.' : 'Deleted.')),
+      SnackBar(
+        content: Text(switch (group) {
+          null => 'Deleted.',
+          SplitGroup.split => 'Split deleted.',
+          _ => 'Both deleted.',
+        }),
+      ),
     );
     navigator.pop(true);
   }
@@ -121,7 +124,7 @@ class _TransactionSheetState extends ConsumerState<_TransactionSheet> {
       ],
       if (tx.refNo != null) ('Reference', tx.refNo!),
       if (tx.notes != null) ('Notes', tx.notes!),
-      if (tx.kind == TxKind.splitLine) ('Split', 'One line of a split payment'),
+      if (tx.splitGroup case final g?) ('Linked', g.describe),
     ];
 
     return Container(
@@ -230,11 +233,7 @@ class _TransactionSheetState extends ConsumerState<_TransactionSheet> {
                           ),
                         )
                       : const Icon(Icons.delete_outline, size: 18),
-                  label: Text(
-                    tx.kind == TxKind.splitLine
-                        ? 'Delete whole split'
-                        : 'Delete',
-                  ),
+                  label: Text(tx.splitGroup?.button ?? 'Delete'),
                 ),
               ),
             ],

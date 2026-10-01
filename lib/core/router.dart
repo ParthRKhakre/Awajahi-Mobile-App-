@@ -22,6 +22,7 @@ import '../features/compliance/screens/lorry_compliance_screen.dart';
 import '../features/compliance/screens/reminders_screen.dart';
 import '../features/capture/screens/add_expense_screen.dart';
 import '../features/capture/screens/record_payment_screen.dart';
+import '../features/capture/screens/transfer_screen.dart';
 import '../features/contacts/models/contact.dart';
 import '../features/contacts/screens/contacts_screen.dart';
 import '../features/home/screens/home_screen.dart';
@@ -167,6 +168,16 @@ final routerProvider = Provider<GoRouter>((ref) {
           allow: (a) => a.can(Res.partyPayments, Act.create),
           what: 'recording payments',
           child: const RecordPaymentScreen(),
+        ),
+      ),
+      GoRoute(
+        path: '/capture/transfer',
+        builder: (_, _) => _Guard(
+          // Both legs are expenses, and the screen lists the company's bank
+          // accounts — which the server hands to anyone who asks.
+          allow: (a) => a.can(Res.expenses, Act.create) && a.canSeeBankDetails,
+          what: 'moving money between accounts',
+          child: const TransferScreen(),
         ),
       ),
 

@@ -78,6 +78,23 @@ class MoneyRepository {
     );
   }
 
+  /// `GET /bank-accounts`, active ones only, numbers masked on arrival.
+  ///
+  /// Deliberately not cached. The endpoint returns full account numbers and
+  /// balances, and none of that should be sitting in the app's database —
+  /// callers gate on SessionAccess.canSeeBankDetails before asking, because
+  /// the server does not.
+  Future<List<BankAccountSummary>> bankAccounts() async {
+    final res = await _api.get<Map<dynamic, dynamic>>('/bank-accounts');
+    final data = res['data'];
+    return [
+      if (data is List)
+        for (final row in data)
+          if (BankAccountSummary.fromAccount(row) case final a? when a.active)
+            a,
+    ];
+  }
+
   /// Deletes the row outright, the way the web now does in place of voiding.
   /// The server soft-deletes the document and its ledger entries and
   /// recomputes any driver balance it touched; to everyone using the app it

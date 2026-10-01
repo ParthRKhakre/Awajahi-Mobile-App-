@@ -187,6 +187,29 @@ class BankAccountSummary {
     ].join(' ');
   }
 
+  /// From a full BankAccount document — what `GET /bank-accounts` sends.
+  /// The number is masked here, on arrival, the same way the server masks it
+  /// on a transaction: anything four digits or shorter is masked whole, since
+  /// shown in full it IS the number.
+  static BankAccountSummary? fromAccount(Object? j) {
+    if (j is! Map) return null;
+    final id = Transaction._str(j['bank_account_id']);
+    if (id == null) return null;
+    final raw = Transaction._str(j['account_number']);
+    return BankAccountSummary(
+      id: id,
+      bankName: Transaction._str(j['bank_name']),
+      holderName: Transaction._str(j['account_holder_name']),
+      accountNumberMasked: raw == null ? null : maskAccountNumber(raw),
+      ifsc: Transaction._str(j['ifsc_code']),
+      active: j['is_active'] != false,
+    );
+  }
+
+  static String maskAccountNumber(String raw) => raw.length <= 4
+      ? '•' * raw.length
+      : '${'•' * (raw.length - 4)}${raw.substring(raw.length - 4)}';
+
   static BankAccountSummary? fromJson(Object? j) {
     if (j is! Map) return null;
     final id = Transaction._str(j['bank_account_id']);
@@ -215,6 +238,40 @@ enum TxKind {
   /// A PartyPayment folded into the In list. `expense_id` carries the
   /// `PAY-…` id here, so `DELETE /expenses/:id` would 404 on it.
   payment,
+}
+
+/// The kinds of linked group a row can belong to, each worded for a person.
+enum SplitGroup {
+  split(
+    'One line of a split payment',
+    'Delete the whole split?',
+    'This line is part of a split payment. Every line in the split',
+    'Delete whole split',
+  ),
+  transfer(
+    'One side of a transfer between your accounts',
+    'Delete the transfer?',
+    'This is one side of a transfer between your accounts. Both the money '
+        'out and the money in',
+    'Delete transfer',
+  ),
+  partyToDriver(
+    'Customer paid the driver directly',
+    'Delete both entries?',
+    'The customer paid the driver directly, which was booked as income and '
+        'a driver advance. Both',
+    'Delete both entries',
+  );
+
+  const SplitGroup(this.describe, this.confirmTitle, this.confirmLead,
+      this.button);
+
+  final String describe;
+  final String confirmTitle;
+
+  /// Completed by "will be deleted together, and balances recalculated."
+  final String confirmLead;
+  final String button;
 }
 
 /// One row of `GET /api/expenses`.
@@ -267,6 +324,17 @@ class Transaction {
   final String? splitGroupId;
   final String? refNo;
   final String? notes;
+
+  /// What the group a [TxKind.splitLine] belongs to actually is. The server
+  /// links three different things through split_group_id and tells them
+  /// apart only by the id's prefix.
+  SplitGroup? get splitGroup {
+    final g = splitGroupId;
+    if (g == null) return null;
+    if (g.startsWith('CONTRA-')) return SplitGroup.transfer;
+    if (g.startsWith('PTD-')) return SplitGroup.partyToDriver;
+    return SplitGroup.split;
+  }
 
   /// The one request that removes this row — and for a split line, every
   /// other line in its group with it.

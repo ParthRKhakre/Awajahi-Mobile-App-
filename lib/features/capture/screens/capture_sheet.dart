@@ -28,6 +28,7 @@ class CaptureSheet extends ConsumerWidget {
     final c = context.colors;
     final t = context.text;
     final perms = ref.watch(permissionsProvider);
+    final access = ref.watch(accessProvider);
 
     final actions = <_Action>[
       if (perms.can(Res.expenses, Act.create))
@@ -45,6 +46,14 @@ class CaptureSheet extends ConsumerWidget {
           body: 'Money received from a customer',
           route: '/capture/payment',
           colour: c.success,
+        ),
+      if (perms.can(Res.expenses, Act.create) && access.canSeeBankDetails)
+        _Action(
+          icon: Icons.swap_horiz,
+          title: 'Move money',
+          body: 'Between your own bank accounts',
+          route: '/capture/transfer',
+          colour: c.info,
         ),
       if (perms.can(Res.documents, Act.create))
         _Action(
