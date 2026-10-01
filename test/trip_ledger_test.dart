@@ -123,6 +123,27 @@ void main() {
         isFalse,
       );
     });
+    test('txn_no carries through on expenses and payments', () {
+      expect(
+        TripExpenses.decode([
+          {'expense_id': 'e1', 'amount': '1', 'txn_no': 'txn-00012'},
+        ]).single.txnNo,
+        'txn-00012',
+      );
+      expect(
+        TripPayments.decode([
+          {'payment_id': 'p1', 'amount': 1, 'txn_no': 'txn-00013'},
+        ]).single.txnNo,
+        'txn-00013',
+      );
+      // Rows from before the backfill carry null.
+      expect(
+        TripExpenses.decode([
+          {'expense_id': 'e1', 'amount': '1', 'txn_no': null},
+        ]).single.txnNo,
+        isNull,
+      );
+    });
   });
 
   group('ledger totals', () {

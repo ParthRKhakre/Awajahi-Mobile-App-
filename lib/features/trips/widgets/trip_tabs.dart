@@ -251,6 +251,13 @@ class _Row extends StatelessWidget {
                       const SizedBox(width: 6),
                       Icon(Icons.attach_file, size: 13, color: c.textDim),
                     ],
+                    if (entry.txnNo != null) ...[
+                      const SizedBox(width: 6),
+                      Text(
+                        entry.txnNo!,
+                        style: t.caption.copyWith(color: c.textDim).tnum,
+                      ),
+                    ],
                   ],
                 ),
                 const SizedBox(height: 2),

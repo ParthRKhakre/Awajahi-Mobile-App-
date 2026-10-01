@@ -159,6 +159,7 @@ class Transaction {
     required this.title,
     required this.amount,
     required this.incoming,
+    this.txnNo,
     this.date,
     this.attachedTo,
     this.mode,
@@ -173,6 +174,11 @@ class Transaction {
   /// Drives the sign, the arrow direction and the colour. Money out is never
   /// red — spending diesel is not an error.
   final bool incoming;
+
+  /// The short ref the web app shows — `txn-00012`. Expenses and payments
+  /// share one sequence, so it is what people quote to each other. Null on
+  /// rows that predate it until the backfill migration has run.
+  final String? txnNo;
 
   final DateTime? date;
 
@@ -213,6 +219,7 @@ class Transaction {
       title: _title(sub ?? cat ?? 'Transaction'),
       amount: Money.from(j['amount']),
       incoming: _str(j['transaction_type'])?.toLowerCase() == 'credit',
+      txnNo: _str(j['txn_no']),
       date: DateTime.tryParse(j['date']?.toString() ?? ''),
       attachedTo: attached,
       mode: _str(j['payment_mode']) == null

@@ -168,6 +168,14 @@ void main() {
       expect(Transaction.fromJson(tx()).hasReceipt, isFalse);
     });
 
+    test('txn_no is read when present and null when not', () {
+      expect(Transaction.fromJson(tx()..['txn_no'] = 'txn-00012').txnNo,
+          'txn-00012');
+      // Rows from before the backfill migration, or a blank string.
+      expect(Transaction.fromJson(tx()).txnNo, isNull);
+      expect(Transaction.fromJson(tx()..['txn_no'] = '  ').txnNo, isNull);
+    });
+
     test('the page envelope carries total and drops id-less rows', () {
       final p = TransactionPage.fromJson({
         'data': [tx(), tx(id: null)..remove('expense_id'), 'junk'],

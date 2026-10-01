@@ -15,6 +15,7 @@ class LedgerEntry {
     required this.id,
     required this.title,
     required this.amount,
+    this.txnNo,
     this.date,
     this.note,
     this.tag,
@@ -29,6 +30,10 @@ class LedgerEntry {
   final String title;
 
   final Money amount;
+
+  /// `txn-00012` on payments and expenses; charges have no such ref.
+  final String? txnNo;
+
   final DateTime? date;
   final String? note;
 
@@ -91,6 +96,7 @@ class TripPayments {
           id: id,
           title: method == null ? 'Payment' : _titleCase(method),
           amount: Money.from(row['amount']),
+          txnNo: _str(row['txn_no']),
           date: _date(row['date']),
           note: _str(row['notes']),
           tag: ref == null ? null : 'Ref $ref',
@@ -125,6 +131,7 @@ class TripExpenses {
           title: _titleCase(sub ?? cat ?? 'Expense'),
           // Decimal128 arrives as a String here and nowhere else on this screen.
           amount: Money.from(row['amount']),
+          txnNo: _str(row['txn_no']),
           date: _date(row['date']),
           note: _str(row['notes']),
           tag: (sub != null && cat != null) ? _titleCase(cat) : null,

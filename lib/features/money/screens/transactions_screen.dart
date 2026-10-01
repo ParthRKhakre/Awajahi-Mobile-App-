@@ -469,6 +469,15 @@ class _Row extends StatelessWidget {
                         style: t.caption.copyWith(color: c.danger),
                       ),
                     ],
+                    // Outside the Flexible so a long title truncates first —
+                    // the ref is what people read out over the phone.
+                    if (tx.txnNo != null) ...[
+                      const SizedBox(width: 6),
+                      Text(
+                        tx.txnNo!,
+                        style: t.caption.copyWith(color: c.textDim).tnum,
+                      ),
+                    ],
                   ],
                 ),
                 const SizedBox(height: 2),
