@@ -42,9 +42,15 @@ class CaptureController {
     }
   }
 
-  /// F5-05 — record money received from a customer against a trip.
+  /// F5-05 — record money received from a customer.
+  ///
+  /// With a trip it settles that trip's balance via `POST /trips/:id/payments`,
+  /// which derives the customer from the trip. Without one it is an on-account
+  /// receipt — `POST /payments` with the customer and an explicit null trip —
+  /// that sits against the customer's balance until it is applied.
   Future<ApiError?> recordPayment({
-    required String tripId,
+    String? tripId,
+    String? partyId,
     required num amountRupees,
     required PaymentMode mode,
     DateTime? date,
@@ -52,18 +58,26 @@ class CaptureController {
     String? notes,
     String? label,
   }) async {
+    assert(
+      tripId != null || partyId != null,
+      'A payment needs a trip or a customer',
+    );
     try {
       await _outbox.enqueue(
         tenantId: _tenantId,
         method: 'POST',
-        path: '/trips/${Uri.encodeComponent(tripId)}/payments',
-        body: {
-          'amount': amountRupees,
-          'payment_type': mode.wire,
-          'date': (date ?? DateTime.now()).toUtc().toIso8601String(),
-          if (refNo != null && refNo.trim().isNotEmpty) 'ref_no': refNo.trim(),
-          if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
-        },
+        path: tripId != null
+            ? '/trips/${Uri.encodeComponent(tripId)}/payments'
+            : '/payments',
+        body: paymentBody(
+          tripId: tripId,
+          partyId: partyId,
+          amountRupees: amountRupees,
+          mode: mode,
+          date: date ?? DateTime.now(),
+          refNo: refNo,
+          notes: notes,
+        ),
         label: label,
       );
       return null;
@@ -71,6 +85,27 @@ class CaptureController {
       return e;
     }
   }
+
+  /// The body for either endpoint. Separate so the on-account shape — party
+  /// present, trip an explicit null rather than absent — can be tested.
+  static Map<String, dynamic> paymentBody({
+    String? tripId,
+    String? partyId,
+    required num amountRupees,
+    required PaymentMode mode,
+    required DateTime date,
+    String? refNo,
+    String? notes,
+  }) => {
+    'amount': amountRupees,
+    'payment_type': mode.wire,
+    'date': date.toUtc().toIso8601String(),
+    // The trip endpoint takes the customer from the trip. /payments needs
+    // it named, and treats a null trip_id as on-account.
+    if (tripId == null) ...{'party_id': partyId, 'trip_id': null},
+    if (refNo != null && refNo.trim().isNotEmpty) 'ref_no': refNo.trim(),
+    if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
+  };
 }
 
 final captureControllerProvider = Provider<CaptureController>((ref) {

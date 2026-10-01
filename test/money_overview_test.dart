@@ -211,6 +211,14 @@ void main() {
           isNull);
     });
 
+    test('an on-account receipt is flagged', () {
+      expect(
+          Transaction.fromJson(tx(type: 'credit')..['is_on_account'] = true)
+              .onAccount,
+          isTrue);
+      expect(Transaction.fromJson(tx()).onAccount, isFalse);
+    });
+
     test('the page envelope carries total and drops id-less rows', () {
       final p = TransactionPage.fromJson({
         'data': [tx(), tx(id: null)..remove('expense_id'), 'junk'],

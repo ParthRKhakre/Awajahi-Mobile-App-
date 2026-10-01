@@ -214,6 +214,7 @@ class Transaction {
     this.attachedTo,
     this.mode,
     this.bankAccount,
+    this.onAccount = false,
     this.hasReceipt = false,
     this.voided = false,
   });
@@ -239,6 +240,9 @@ class Transaction {
 
   final String? mode;
   final BankAccountSummary? bankAccount;
+
+  /// Money received from a customer against no trip, waiting to be applied.
+  final bool onAccount;
   final bool hasReceipt;
   final bool voided;
 
@@ -278,6 +282,7 @@ class Transaction {
           ? null
           : _title(_str(j['payment_mode'])!),
       bankAccount: BankAccountSummary.fromJson(j['bank_account']),
+      onAccount: j['is_on_account'] == true,
       hasReceipt:
           _str(j['receipt_url']) != null ||
           (j['attachments'] is List && (j['attachments'] as List).isNotEmpty),
