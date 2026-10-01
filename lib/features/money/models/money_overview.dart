@@ -202,6 +202,21 @@ class BankAccountSummary {
   }
 }
 
+/// What a row of `GET /api/expenses` actually is. The In list merges two
+/// collections, and each kind is removed through a different endpoint.
+enum TxKind {
+  /// An Expense document, debit or credit.
+  expense,
+
+  /// One line of a split payment. Lines are not removable alone — the server
+  /// deletes the whole group, and the confirm has to say so.
+  splitLine,
+
+  /// A PartyPayment folded into the In list. `expense_id` carries the
+  /// `PAY-…` id here, so `DELETE /expenses/:id` would 404 on it.
+  payment,
+}
+
 /// One row of `GET /api/expenses`.
 class Transaction {
   const Transaction({
@@ -215,6 +230,10 @@ class Transaction {
     this.mode,
     this.bankAccount,
     this.onAccount = false,
+    this.kind = TxKind.expense,
+    this.splitGroupId,
+    this.refNo,
+    this.notes,
     this.hasReceipt = false,
     this.voided = false,
   });
@@ -243,6 +262,20 @@ class Transaction {
 
   /// Money received from a customer against no trip, waiting to be applied.
   final bool onAccount;
+
+  final TxKind kind;
+  final String? splitGroupId;
+  final String? refNo;
+  final String? notes;
+
+  /// The one request that removes this row — and for a split line, every
+  /// other line in its group with it.
+  String get deletePath => switch (kind) {
+    TxKind.payment => '/payments/${Uri.encodeComponent(id)}',
+    TxKind.splitLine =>
+      '/expenses/split/${Uri.encodeComponent(splitGroupId!)}',
+    TxKind.expense => '/expenses/${Uri.encodeComponent(id)}',
+  };
   final bool hasReceipt;
   final bool voided;
 
@@ -270,8 +303,21 @@ class Transaction {
         _str(j['party_name']) ??
         _str(j['driver_name']);
 
+    final paymentId = _str(j['payment_id']);
+    final splitGroupId = _str(j['split_group_id']);
+
     return Transaction(
-      id: _str(j['expense_id']) ?? _str(j['_id']) ?? '',
+      // payment_id first: enrichPayments copies it into expense_id, but a
+      // payment row is a payment and is addressed by it.
+      id: paymentId ?? _str(j['expense_id']) ?? _str(j['_id']) ?? '',
+      kind: paymentId != null
+          ? TxKind.payment
+          : splitGroupId != null
+          ? TxKind.splitLine
+          : TxKind.expense,
+      splitGroupId: splitGroupId,
+      refNo: _str(j['ref_no']) ?? _str(j['transaction_ref']),
+      notes: _str(j['notes']),
       title: _title(sub ?? cat ?? 'Transaction'),
       amount: Money.from(j['amount']),
       incoming: _str(j['transaction_type'])?.toLowerCase() == 'credit',

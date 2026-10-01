@@ -219,6 +219,48 @@ void main() {
       expect(Transaction.fromJson(tx()).onAccount, isFalse);
     });
 
+    test('a plain expense is deleted by its expense_id', () {
+      final t = Transaction.fromJson(tx(id: 'EXP-1'));
+      expect(t.kind, TxKind.expense);
+      expect(t.deletePath, '/expenses/EXP-1');
+    });
+
+    test('a payment in the In list is deleted as a payment, not an expense',
+        () {
+      // enrichPayments copies payment_id into expense_id. Deleting through
+      // /expenses with it would 404.
+      final t = Transaction.fromJson(tx(id: 'PAY-abc', type: 'credit')
+        ..['payment_id'] = 'PAY-abc');
+      expect(t.kind, TxKind.payment);
+      expect(t.id, 'PAY-abc');
+      expect(t.deletePath, '/payments/PAY-abc');
+    });
+
+    test('a split line deletes its whole group', () {
+      final t = Transaction.fromJson(tx(id: 'EXP-2')
+        ..['split_group_id'] = 'SPL-9');
+      expect(t.kind, TxKind.splitLine);
+      expect(t.splitGroupId, 'SPL-9');
+      expect(t.deletePath, '/expenses/split/SPL-9');
+    });
+
+    test('ids are encoded into the path', () {
+      expect(Transaction.fromJson(tx(id: 'a/b')).deletePath,
+          '/expenses/a%2Fb');
+    });
+
+    test('reference and notes are read for the detail sheet', () {
+      final t = Transaction.fromJson(tx()
+        ..['ref_no'] = 'UTR123'
+        ..['notes'] = 'Paid at Nagpur');
+      expect(t.refNo, 'UTR123');
+      expect(t.notes, 'Paid at Nagpur');
+      // Statement imports carry it as transaction_ref instead.
+      expect(
+          Transaction.fromJson(tx()..['transaction_ref'] = 'IMPS9').refNo,
+          'IMPS9');
+    });
+
     test('the page envelope carries total and drops id-less rows', () {
       final p = TransactionPage.fromJson({
         'data': [tx(), tx(id: null)..remove('expense_id'), 'junk'],

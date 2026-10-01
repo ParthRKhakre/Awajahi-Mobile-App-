@@ -78,6 +78,26 @@ class MoneyRepository {
     );
   }
 
+  /// Deletes the row outright, the way the web now does in place of voiding.
+  /// The server soft-deletes the document and its ledger entries and
+  /// recomputes any driver balance it touched; to everyone using the app it
+  /// is gone.
+  ///
+  /// Sent directly rather than queued. A queued delete would leave the row on
+  /// screen claiming to exist until the outbox drained, and "deleted" should
+  /// only be said once it is true.
+  ///
+  /// A 404 is treated as done: it means a previous attempt already landed —
+  /// a timeout after the server committed — or someone removed it on the web.
+  Future<void> deleteTransaction(Transaction tx) async {
+    try {
+      await _api.delete<dynamic>(tx.deletePath);
+    } on ApiError catch (e) {
+      if (e.status == 404) return;
+      rethrow;
+    }
+  }
+
   /// `GET /reports` — what this tenant can run.
   Future<List<ReportMeta>> reports() async {
     final res = await _api.get<Map<dynamic, dynamic>>('/reports');

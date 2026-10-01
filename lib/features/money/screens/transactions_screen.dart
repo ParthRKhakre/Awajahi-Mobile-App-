@@ -11,6 +11,7 @@ import '../../auth/session.dart';
 import '../../capture/models/expense_draft.dart';
 import '../models/money_overview.dart';
 import '../money_controller.dart';
+import 'transaction_sheet.dart';
 
 /// Board 15 — F6-02.
 ///
@@ -131,6 +132,22 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
         _total = _rows.length;
       });
     }
+  }
+
+  Future<void> _open(Transaction tx) async {
+    if (!await showTransactionSheet(context, tx) || !mounted) return;
+    // Drop it locally rather than refetching: the list stays where it was
+    // scrolled, and the server has already said it is gone. A split takes
+    // its sibling lines with it.
+    setState(() {
+      final before = _rows.length;
+      _rows.removeWhere(
+        (r) =>
+            r.id == tx.id ||
+            (tx.splitGroupId != null && r.splitGroupId == tx.splitGroupId),
+      );
+      _total -= before - _rows.length;
+    });
   }
 
   @override
@@ -269,7 +286,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
             ),
           );
         }
-        return _Row(tx: _rows[i]);
+        return _Row(tx: _rows[i], onTap: () => _open(_rows[i]));
       },
     );
   }
@@ -406,9 +423,10 @@ class _Filters extends StatelessWidget {
 }
 
 class _Row extends StatelessWidget {
-  const _Row({required this.tx});
+  const _Row({required this.tx, required this.onTap});
 
   final Transaction tx;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -419,94 +437,97 @@ class _Row extends StatelessWidget {
     // Red is reserved for a voided entry.
     final colour = tx.voided ? c.danger : (tx.incoming ? c.success : c.text);
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: Space.s3 + 1),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: c.tint(tx.incoming ? c.success : c.textMuted),
-              borderRadius: BorderRadius.circular(10),
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: Space.s3 + 1),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: c.tint(tx.incoming ? c.success : c.textMuted),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(
+                // The arrow's direction, not just its colour.
+                tx.incoming ? Icons.south_west : Icons.north_east,
+                size: 16,
+                color: tx.incoming ? c.success : c.textMuted,
+              ),
             ),
-            child: Icon(
-              // The arrow's direction, not just its colour.
-              tx.incoming ? Icons.south_west : Icons.north_east,
-              size: 16,
-              color: tx.incoming ? c.success : c.textMuted,
-            ),
-          ),
-          const SizedBox(width: Space.s3),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        tx.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: t.body.copyWith(
-                          color: c.text,
-                          decoration: tx.voided
-                              ? TextDecoration.lineThrough
-                              : null,
+            const SizedBox(width: Space.s3),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          tx.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: t.body.copyWith(
+                            color: c.text,
+                            decoration: tx.voided
+                                ? TextDecoration.lineThrough
+                                : null,
+                          ),
                         ),
                       ),
-                    ),
-                    if (tx.hasReceipt) ...[
-                      const SizedBox(width: 6),
-                      Icon(Icons.attach_file, size: 13, color: c.textDim),
+                      if (tx.hasReceipt) ...[
+                        const SizedBox(width: 6),
+                        Icon(Icons.attach_file, size: 13, color: c.textDim),
+                      ],
+                      if (tx.voided) ...[
+                        const SizedBox(width: 6),
+                        Text(
+                          'Voided',
+                          style: t.caption.copyWith(color: c.danger),
+                        ),
+                      ],
+                      // Outside the Flexible so a long title truncates first —
+                      // the ref is what people read out over the phone.
+                      if (tx.txnNo != null) ...[
+                        const SizedBox(width: 6),
+                        Text(
+                          tx.txnNo!,
+                          style: t.caption.copyWith(color: c.textDim).tnum,
+                        ),
+                      ],
                     ],
-                    if (tx.voided) ...[
-                      const SizedBox(width: 6),
-                      Text(
-                        'Voided',
-                        style: t.caption.copyWith(color: c.danger),
-                      ),
-                    ],
-                    // Outside the Flexible so a long title truncates first —
-                    // the ref is what people read out over the phone.
-                    if (tx.txnNo != null) ...[
-                      const SizedBox(width: 6),
-                      Text(
-                        tx.txnNo!,
-                        style: t.caption.copyWith(color: c.textDim).tnum,
-                      ),
-                    ],
-                  ],
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  // Always says what the money is attached to: "₹14,200
-                  // diesel" three weeks later is useless without it.
-                  [
-                    if (tx.date != null) shortDate(tx.date!),
-                    if (tx.attachedTo != null) tx.attachedTo!,
-                    if (tx.onAccount) 'On account',
-                    if (tx.mode != null) tx.mode!,
-                    if (tx.bankAccount != null) tx.bankAccount!.label,
-                  ].join('  ·  '),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: t.caption.copyWith(color: c.textDim),
-                ),
-              ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    // Always says what the money is attached to: "₹14,200
+                    // diesel" three weeks later is useless without it.
+                    [
+                      if (tx.date != null) shortDate(tx.date!),
+                      if (tx.attachedTo != null) tx.attachedTo!,
+                      if (tx.onAccount) 'On account',
+                      if (tx.mode != null) tx.mode!,
+                      if (tx.bankAccount != null) tx.bankAccount!.label,
+                    ].join('  ·  '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: t.caption.copyWith(color: c.textDim),
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(width: Space.s3),
-          Text(
-            // The sign, as well as the arrow and the colour.
-            tx.incoming
-                ? tx.amount.format(signed: true)
-                : '−${tx.amount.format()}',
-            style: t.body.copyWith(color: colour).tnum,
-          ),
-        ],
+            const SizedBox(width: Space.s3),
+            Text(
+              // The sign, as well as the arrow and the colour.
+              tx.incoming
+                  ? tx.amount.format(signed: true)
+                  : '−${tx.amount.format()}',
+              style: t.body.copyWith(color: colour).tnum,
+            ),
+          ],
+        ),
       ),
     );
   }
