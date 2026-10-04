@@ -339,6 +339,12 @@ class Transaction {
   /// The one request that removes this row — and for a split line, every
   /// other line in its group with it.
   String get deletePath => switch (kind) {
+    // A line of a payment split across trips is a PartyPayment carrying a
+    // `SPLIT-PAY-` group. The sheet already promises the whole split goes,
+    // and without the flag DELETE /payments/:id removes this one line and
+    // leaves the rest claiming a total that no longer adds up.
+    TxKind.payment when splitGroupId != null =>
+      '/payments/${Uri.encodeComponent(id)}?deleteAllSplits=true',
     TxKind.payment => '/payments/${Uri.encodeComponent(id)}',
     TxKind.splitLine =>
       '/expenses/split/${Uri.encodeComponent(splitGroupId!)}',

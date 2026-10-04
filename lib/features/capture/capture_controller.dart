@@ -89,6 +89,32 @@ class CaptureController {
     }
   }
 
+  /// One payment spread across several of the customer's trips:
+  /// `POST /payments/split`, one PartyPayment per trip under a `SPLIT-PAY-`
+  /// group. [body] comes from `splitPaymentBody`, already checked by
+  /// `splitProblem`.
+  ///
+  /// Queued like a single payment. The route has the idempotency middleware,
+  /// so a retry after a timeout the server had committed replays the stored
+  /// answer instead of booking the lines again.
+  Future<ApiError?> recordSplitPayment(
+    Map<String, dynamic> body, {
+    String? label,
+  }) async {
+    try {
+      await _outbox.enqueue(
+        tenantId: _tenantId,
+        method: 'POST',
+        path: '/payments/split',
+        body: body,
+        label: label,
+      );
+      return null;
+    } on ApiError catch (e) {
+      return e;
+    }
+  }
+
   /// The body for either endpoint. Separate so the on-account shape — party
   /// present, trip an explicit null rather than absent — can be tested.
   static Map<String, dynamic> paymentBody({

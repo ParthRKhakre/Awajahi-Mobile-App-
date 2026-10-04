@@ -236,6 +236,17 @@ void main() {
       expect(t.deletePath, '/payments/PAY-abc');
     });
 
+    test('a line of a payment split across trips deletes every line', () {
+      // `enrichPayments` spreads the whole PartyPayment, so the group rides
+      // along. The sheet says "Delete whole split"; the request has to agree.
+      final t = Transaction.fromJson(tx(id: 'PAY-abc', type: 'credit')
+        ..['payment_id'] = 'PAY-abc'
+        ..['split_group_id'] = 'SPLIT-PAY-xyz');
+      expect(t.kind, TxKind.payment);
+      expect(t.splitGroup, SplitGroup.split);
+      expect(t.deletePath, '/payments/PAY-abc?deleteAllSplits=true');
+    });
+
     test('a split line deletes its whole group', () {
       final t = Transaction.fromJson(tx(id: 'EXP-2')
         ..['split_group_id'] = 'SPL-9');
