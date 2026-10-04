@@ -3,6 +3,219 @@
 Versions are `major.minor.patch+build`. The build number is what Android uses
 to decide an upgrade, so it only ever increases.
 
+## 0.9.16+20 — 28 Sep 2026
+
+**Munshi, on the phone.** More grew a thread you can ask about the books, and a
+camera button that turns a photograph of a bill into a filled-in expense.
+`GET /munshi/counts`, `POST /munshi/ask` and `POST /munshi/upload`.
+
+**Munshi proposes and records nothing.** `askMunshi` and `uploadReceipt` both
+end at `res.json({ type, text, action })` — no expense exists until this app
+posts one. So every proposal arrives as a card with an explicit button, and
+that button queues `POST /expenses` through the outbox: the same route, the
+same idempotency key and the same pending row as an expense typed into the
+capture sheet. Munshi is a way of filling the form, not a second way of writing
+to the books.
+
+**A proposal can be one the server would refuse.** The expense schema refines
+that a trip expense names a trip, a lorry expense a lorry and a driver advance
+a driver. Munshi's enrichment tries — resolving a plate to a `truck_id`,
+adopting the only active trip — and can legitimately come up empty: a diesel
+bill for a lorry with nothing running has nothing to attach to. The card checks
+before it offers, and says what is missing, rather than queueing a write that
+is a guaranteed 400 an hour later in the pending list.
+
+**The receipt is already on S3 by the time you see the card.** `uploadReceipt`
+stores the bytes before it answers and returns the key, so confirming passes
+`attachments` straight through instead of handing the outbox a local file —
+which would upload a second copy and orphan the first.
+
+**The date is the field to check.** `sanitizeExpenseDate` repairs a misread
+year where it can and silently falls back to **today** where it cannot, so a
+bill from three months ago can arrive dated this morning with nothing to show
+for it. The card says so above the button.
+
+**BE-21.** `munshiRoutes.js` mounts `authenticate` and no `authorise`, and
+`askMunshi` builds its prompt from the whole tenant — every truck, driver,
+party and supplier, this month's category totals, the last twenty-five
+transactions, and for each active trip the freight it was booked at, the hire
+cost, the expenses so far and the net profit. That is the set of figures 0.9.9
+spent a release keeping from outside parties, and a supplier with a login could
+ask what we made on its own loads. `canUseMunshi` is `SessionAccess.canSeeMoney`
+— both halves of the ledger and not entity linked — and it is the only gate
+that exists until the route gets one of its own.
+
+Two smaller truths said on screen rather than discovered: each question is
+answered on its own, because the endpoint keeps no history and re-reads the
+company data every time; and a bank statement returns
+`intent: 'import_bank_statement'`, which the phone cannot action — the importers
+are desktop flows — so it is reported rather than rendered as a card that does
+nothing. Photos are compressed before upload: the route caps at 15 MB but the
+vision model behind it rejects a base64 payload over roughly 4 MB, and base64
+inflates by a third.
+
+536 tests to 558.
+
+## 0.9.15+19 — 28 Sep 2026
+
+**The running account at the shop.** More grew Shop khata: every shop the
+company holds an account with, what each one comes to, the ledger behind it and
+the two kinds of line that move it. `/api/shop-khata` throughout, gated on
+`shop_khata`, which was already in the resource list with nothing reading it.
+
+**Positive means you owe.** `recalcShopCachedBalance` is `total_credit -
+total_payment`, so a positive balance is debt — the opposite of `Party.balance`,
+where positive means the customer owes us, and the same as
+`Driver.current_balance`. Three conventions across four screens is exactly how
+an owner ends up chasing money they actually owe, so the figure is shown
+unsigned and the label carries the direction, the same reading Contacts settled
+on. Paying more than was taken is allowed by the arithmetic and reads as "Owes
+you" rather than as a minus sign.
+
+**The server has no field for the kind of a line.** It infers one from which of
+`credit` and `payment` is above zero, and `ShopKhataAccountSchema.pre('validate')`
+**throws a raw `Error`** — not a validation error — unless exactly one of them
+is. So there is no message the server could show for a zero or a both-set line,
+and the form is what guarantees the rule: a segmented control that can only
+produce one of the two, and an amount check before anything is queued.
+
+**These writes carry their own idempotency key.** This route group mounts no
+idempotency middleware either, so the header the outbox sends is read by
+nobody — but `ShopKhataAccount` has an `idempotency_key` field under a unique
+sparse index, and `postTransaction` spreads `...req.body` into the document. A
+key placed in the body is therefore stored and Mongo refuses the duplicate. A
+replayed ledger line is impossible rather than merely unlikely, which is the
+right trade for money; the cost is that a replay after a lost response fails
+loudly although the first attempt landed, and for a ledger that is the safe
+direction.
+
+**Naming a lorry on a payment is not a note — it is a second record.**
+`postTransaction` calls `createShopExpense` fire-and-forget when a payment
+carries `lorry_number`: if a truck with that plate exists, an `Expense` is
+written against it with the original credit's reason as its sub-category. It
+does not roll back and it is not reported. The form says so where the field is,
+and the ledger row says it again, because an owner who does not know will find a
+truck expense they never typed and assume something is double counting. The
+wording hedges deliberately — the mirror only fires when the plate matches, and
+the app cannot see whether it did.
+
+**BE-20.** `ShopKhataAccount.payment_mode` declares `enum: ENUMS.PAYMENT_TYPE`,
+and there is no `PAYMENT_TYPE` key in `_common.js` — only `PAYMENT_MODE`.
+Mongoose reads `enum: undefined` as no validator, so the field accepts any
+string. `PartyPayment.payment_type` has the same declaration and is
+`required: true`. The app offers exactly the four values `PAYMENT_MODE_MAP`
+knows, since everything else is silently mapped to `cash` on the mirrored
+expense.
+
+Ledger pages fifty at a time, newest first, and a refresh always reloads page
+one — a refresh happens because a line was posted, and the new line is on page
+one by definition. Adding a shop is the one write here that needs a connection:
+the entry behind it has to attach to a `shop_id` that exists.
+
+514 tests to 536.
+
+## 0.9.14+18 — 28 Sep 2026
+
+**A lorry's papers, without handing over the phone.** The compliance screen for
+one lorry grew a share control: `POST /api/compliance/share` mints a link that
+opens the web app's public page, and the app passes it on through the share
+sheet or the clipboard. The case is a roadside check — an officer wants to see
+the permit and the insurance, and nobody wants to give up their phone.
+
+**The screen is slow about it on purpose.** One control publishes company data
+to anyone who gets the URL, so what travels is spelled out before the button
+rather than after. The two variants are very far apart: `basic` is three
+hand-picked fields — plate, driver name, driver phone — while `full` answers
+`{ truck, driver }` as two whole `.lean()` documents with no projection. That
+second one carries every expiry date and its API/MANUAL source, blacklist
+status and reasons, and on the driver the licence number, address, alternate
+phone and the running balance with the company. Aadhaar is the one thing it
+does not carry, because `aadhar_encrypted` is `select: false` on the schema.
+Basic is the default, the exposure text lives on the enum so it cannot drift
+from the value that produces it, and the warning says the three things that are
+not obvious: no login, 24 hours, and no way to cancel it early.
+
+**Outside parties cannot mint one.** `compliance.share.routes.js` mounts the
+endpoint behind `authenticate` and **nothing else** — no `authorise` — so the
+app is the only gate that exists. `canShareCompliance` is `compliance:read` and
+not entity linked, the second half being the one that matters: without it a
+supplier with a login would have a one-tap way to publish a customer's lorry
+papers, balances included, on a URL that needs no password. Same rule the 0.9.9
+money gates are built on, for the same reason.
+
+**Three server findings, raised rather than worked around.** The app cannot fix
+any of them from here:
+
+- **BE-17** — the mint endpoint never checks that `vehicle_id` belongs to the
+  caller's tenant, and `GET /:token` reads `Truck.findOne({ truck_id })` with no
+  tenant filter either. Any signed-in user can mint a public link to any lorry
+  in the database, including another company's.
+- **BE-18** — the `full` variant returns the whole driver document. A public
+  page should not carry `current_balance`, `license_no` or a home address; the
+  read wants a projection.
+- **BE-19** — `SHARE_SECRET` falls back to the literal
+  `'compliance-share-secret'` when the env var is unset. Where that fallback is
+  live, tokens can be forged for any `vehicle_id` with no account at all.
+
+`TruckCompliance` now carries `truck_id`. Every other compliance call addresses
+a lorry by its plate, because `PUT /api/trucks/:truckNo` does; this is the one
+endpoint that wants `vehicle_id`, and a cache old enough to predate the field
+gets told to refresh rather than posting a null.
+
+The driver picker moved to `ui/widgets/driver_picker.dart`, shared with the
+handover form rather than owned by it.
+
+501 tests to 514.
+
+## 0.9.13+17 — 28 Sep 2026
+
+**What is on the lorry.** More grew an Inventory screen: the register of
+self-owned lorries, the check taken standing at one, and the handover when it
+changes driver. `GET /inventory/vehicles`, `/dashboard`, `/audits`,
+`/handovers` and `/audits/prefill/:truck_id`, all gated on `inventory`, which
+was already in the resource list and had nothing reading it.
+
+**The count and the condition have to agree.** The server's roll-up reads
+`condition` and never looks at a quantity — `computeCompliance` counts how many
+items carry each condition and stops there. So an item recorded as four
+expected, one found, condition Good produces a shortage of three *and a green
+lorry*: a completed check that files the fleet as fine while recording the
+opposite. Lowering a count now moves the line to Missing on its own, a
+judgement made by hand survives a recount, and a short line left on Good stops
+the save with the lines named. A draft is exempt — a count somebody walked away
+from halfway should be savable as it stands.
+
+**The checks queue.** This is the first feature whose whole point is being used
+with no signal, so checks, handovers and signatures all go through the outbox.
+One thing is unlike the rest of the app: `/api/inventory/*` mounts no
+idempotency middleware, so the `X-Idempotency-Key` every queued write carries
+is read by nobody there. A dead zone is still safe — the outbox returns a row
+to pending without retrying when nothing reached the server — but a request
+that landed and lost its response replays and writes a second check. Queued
+anyway: losing a count taken in a yard is worse than a duplicate that is
+visible on the list and removable. **BE-16** is the ticket to mount the
+middleware that already exists.
+
+**The handover has two signatures, and the screen names both.** `acknowledge`
+branches on `role === 'outgoing'` and treats *everything else* as the incoming
+driver, so an omitted role is not a validation error — it signs for the driver
+taking the lorry and closes the record. There is no neutral "sign" button here
+for that reason.
+
+**Two figures reported as the server means them.** The vehicle register is
+self-owned lorries only, because `listVehicles` filters `ownership: 'Self'` and
+every dashboard KPI is scoped the same way — said on the screen rather than
+left to look like data loss. And `compliance_pct` divides compliant lorries by
+the *whole* fleet, so ten lorries with two audited and both green reads 20%;
+the headline is the coverage it actually describes, and the percentage appears
+only once half the fleet has been checked.
+
+Checklists are read, not written. A twenty-item checklist typed on a phone in a
+yard is a worse version of a job already done at a desk, so the app assigns one
+to a lorry and leaves the authoring on the web.
+
+478 tests to 501.
+
 ## 0.9.12+16 — 14 Sep 2026
 
 **Inviting, and taking access away.** The Team screen can now add somebody,

@@ -7,6 +7,7 @@ import '../../../core/theme/tokens.dart';
 import '../../../core/time/ist.dart';
 import '../../challan/challan_controller.dart';
 import '../compliance_controller.dart';
+import '../compliance_share_controller.dart';
 import '../models/compliance.dart';
 import '../widgets/compliance_bits.dart';
 
@@ -40,6 +41,17 @@ class LorryComplianceScreen extends ConsumerWidget {
         ),
         title: Text(truckNo, style: t.plate.copyWith(fontSize: 16)),
         actions: [
+          // Absent rather than disabled for a role that may not publish — and
+          // absent for an outside party whatever their grants say. See
+          // `canShareCompliance`.
+          if (ref.watch(canShareComplianceProvider))
+            IconButton(
+              tooltip: 'Share these papers',
+              icon: const Icon(Icons.ios_share),
+              onPressed: () => context.push(
+                '/compliance/${Uri.encodeComponent(truckNo)}/share',
+              ),
+            ),
           IconButton(
             tooltip: 'Reminders',
             icon: const Icon(Icons.notifications_none),

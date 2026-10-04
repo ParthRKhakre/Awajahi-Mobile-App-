@@ -11,7 +11,9 @@ import '../features/auth/screens/splash_screen.dart';
 import '../features/challan/screens/challan_list_screen.dart';
 import '../features/challan/screens/challan_sync_screen.dart';
 import '../features/challan/screens/chassis_engine_screen.dart';
+import '../features/compliance/compliance_share_controller.dart';
 import '../features/compliance/screens/compliance_dashboard_screen.dart';
+import '../features/compliance/screens/share_compliance_screen.dart';
 import '../features/documents/models/document.dart';
 import '../features/documents/screens/document_detail_screen.dart';
 import '../features/documents/screens/document_folder_screen.dart';
@@ -28,7 +30,18 @@ import '../features/capture/screens/transfer_screen.dart';
 import '../features/contacts/models/contact.dart';
 import '../features/contacts/screens/contacts_screen.dart';
 import '../features/home/screens/home_screen.dart';
+import '../features/inventory/screens/audit_detail_screen.dart';
+import '../features/inventory/screens/audit_form_screen.dart';
+import '../features/inventory/screens/handover_detail_screen.dart';
+import '../features/inventory/screens/handover_form_screen.dart';
+import '../features/inventory/screens/inventory_screen.dart';
+import '../features/khata/screens/add_entry_screen.dart';
+import '../features/khata/screens/add_shop_screen.dart';
+import '../features/khata/screens/shop_ledger_screen.dart';
+import '../features/khata/screens/shop_list_screen.dart';
 import '../features/money/screens/money_screen.dart';
+import '../features/munshi/munshi_controller.dart';
+import '../features/munshi/screens/munshi_screen.dart';
 import '../features/money/screens/reports_screen.dart';
 import '../features/money/screens/transactions_screen.dart';
 import '../features/trips/screens/trip_create_screen.dart';
@@ -211,6 +224,121 @@ final routerProvider = Provider<GoRouter>((ref) {
         ],
       ),
 
+      // Phase 11. Reached from More, like Team, and pushed over the shell for
+      // the same reason: the bar stops at four.
+      //
+      // The drill-downs are gated separately from the register because the
+      // grants are. `inventory:read` opens the list and a past check;
+      // `inventory:create` is what starting a new one takes, and a role that
+      // holds read alone reaches the form only by deep link.
+      GoRoute(
+        path: '/inventory',
+        builder: (_, _) => _Guard(
+          allow: (a) => a.canRead(Res.inventory),
+          what: 'the inventory register',
+          child: const InventoryScreen(),
+        ),
+        routes: [
+          GoRoute(
+            path: 'check/:truckId',
+            builder: (_, s) => _Guard(
+              allow: (a) => a.can(Res.inventory, Act.create),
+              what: 'taking inventory checks',
+              child: AuditFormScreen(truckId: s.pathParameters['truckId']!),
+            ),
+          ),
+          GoRoute(
+            path: 'audit/:auditId',
+            builder: (_, s) => _Guard(
+              allow: (a) => a.canRead(Res.inventory),
+              what: 'inventory checks',
+              child: AuditDetailScreen(
+                auditId: s.pathParameters['auditId']!,
+              ),
+            ),
+          ),
+          // Three segments, so it can never be mistaken for the two-segment
+          // detail route below it whatever order they are declared in.
+          GoRoute(
+            path: 'handover/new/:truckId',
+            builder: (_, s) => _Guard(
+              allow: (a) => a.can(Res.inventory, Act.create),
+              what: 'recording handovers',
+              child: HandoverFormScreen(
+                truckId: s.pathParameters['truckId']!,
+              ),
+            ),
+          ),
+          GoRoute(
+            path: 'handover/:handoverId',
+            builder: (_, s) => _Guard(
+              allow: (a) => a.canRead(Res.inventory),
+              what: 'handovers',
+              child: HandoverDetailScreen(
+                handoverId: s.pathParameters['handoverId']!,
+              ),
+            ),
+          ),
+        ],
+      ),
+
+      // Phase 13. `canUseMunshi` is the only gate there is — the route has
+      // `authenticate` and no `authorise`, and its prompt carries per-trip
+      // freight, hire cost and net profit for the whole company.
+      GoRoute(
+        path: '/munshi',
+        builder: (_, _) => _Guard(
+          allow: canUseMunshi,
+          what: 'Munshi',
+          child: const MunshiScreen(),
+        ),
+      ),
+
+      // Phase 12. Reached from More, pushed over the shell like Team and
+      // Inventory.
+      //
+      // `/khata/new` is declared before `/khata/:shopId` so the literal wins:
+      // go_router matches in declaration order, and a `new` shop id is not a
+      // thing but a route that swallowed it would be.
+      GoRoute(
+        path: '/khata',
+        builder: (_, _) => _Guard(
+          allow: (a) => a.canRead(Res.shopKhata),
+          what: 'shop accounts',
+          child: const ShopListScreen(),
+        ),
+        routes: [
+          GoRoute(
+            path: 'new',
+            builder: (_, _) => _Guard(
+              allow: (a) => a.can(Res.shopKhata, Act.create),
+              what: 'adding shops',
+              child: const AddShopScreen(),
+            ),
+          ),
+          GoRoute(
+            path: ':shopId',
+            builder: (_, s) => _Guard(
+              allow: (a) => a.canRead(Res.shopKhata),
+              what: 'shop accounts',
+              child: ShopLedgerScreen(shopId: s.pathParameters['shopId']!),
+            ),
+            routes: [
+              GoRoute(
+                path: 'entry',
+                builder: (_, s) => _Guard(
+                  allow: (a) => a.can(Res.shopKhata, Act.create),
+                  what: 'recording shop entries',
+                  child: AddEntryScreen(
+                    shopId: s.pathParameters['shopId']!,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+
       // `?kind=lorries` lets Home's Fleet card land on the right list rather
       // than on Customers with a tab to find.
       GoRoute(
@@ -321,6 +449,21 @@ final routerProvider = Provider<GoRouter>((ref) {
                   allow: (a) => a.can(Res.trucks, Act.update),
                   what: 'compliance reminders',
                   child: RemindersScreen(
+                    truckNo: state.pathParameters['truckNo']!,
+                  ),
+                ),
+              ),
+              // The one route in the app whose product is a URL that needs no
+              // login. `canShareCompliance` is the whole gate — the server
+              // puts `authenticate` on the mint endpoint and no `authorise`
+              // at all — so it is spelled once, there, and used both by the
+              // control and by this guard.
+              GoRoute(
+                path: 'share',
+                builder: (_, state) => _Guard(
+                  allow: canShareCompliance,
+                  what: 'sharing a lorry papers',
+                  child: ShareComplianceScreen(
                     truckNo: state.pathParameters['truckNo']!,
                   ),
                 ),

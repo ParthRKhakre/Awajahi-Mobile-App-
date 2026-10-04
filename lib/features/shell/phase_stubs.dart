@@ -10,6 +10,7 @@ import '../../core/time/ist.dart';
 import '../../ui/widgets/states.dart';
 import '../auth/auth_controller.dart';
 import '../auth/session.dart';
+import '../munshi/munshi_controller.dart';
 
 /// Phase 0 ships the shell, not the screens. These four stand in for Home,
 /// Trips, Money and More until phases 1–7 fill them.
@@ -127,6 +128,12 @@ class PhaseStub extends ConsumerWidget {
             const SizedBox(height: Space.s3),
             const _TeamTile(),
             const SizedBox(height: Space.s3),
+            const _InventoryTile(),
+            const SizedBox(height: Space.s3),
+            const _KhataTile(),
+            const SizedBox(height: Space.s3),
+            const _MunshiTile(),
+            const SizedBox(height: Space.s3),
             const _PermissionsCard(),
             const SizedBox(height: Space.s3),
             const _AccountActions(),
@@ -226,6 +233,153 @@ class _TeamTile extends ConsumerWidget {
                     const SizedBox(height: 2),
                     Text(
                       'Who has access, and as what',
+                      style: t.caption.copyWith(color: c.textMuted),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right, size: 20, color: c.textDim),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The way into Phase 11.
+///
+/// Same shape and same reasoning as [_TeamTile]: hidden without
+/// `inventory:read`, which is also what `/inventory` answers to a deep link —
+/// a hidden row is not a closed route, so the route carries its own guard too.
+class _InventoryTile extends ConsumerWidget {
+  const _InventoryTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(accessProvider).canRead(Res.inventory)) {
+      return const SizedBox.shrink();
+    }
+
+    final c = context.colors;
+    final t = context.text;
+
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => context.push('/inventory'),
+        child: Padding(
+          padding: const EdgeInsets.all(Space.s4),
+          child: Row(
+            children: [
+              Icon(Icons.inventory_2_outlined, size: 20, color: c.primary),
+              const SizedBox(width: Space.s3),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Inventory',
+                      style: t.bodyStrong.copyWith(color: c.text),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      "What is on each lorry, and who signed for it",
+                      style: t.caption.copyWith(color: c.textMuted),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right, size: 20, color: c.textDim),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The way into Phase 12.
+class _KhataTile extends ConsumerWidget {
+  const _KhataTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(accessProvider).canRead(Res.shopKhata)) {
+      return const SizedBox.shrink();
+    }
+
+    final c = context.colors;
+    final t = context.text;
+
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => context.push('/khata'),
+        child: Padding(
+          padding: const EdgeInsets.all(Space.s4),
+          child: Row(
+            children: [
+              Icon(Icons.storefront_outlined, size: 20, color: c.primary),
+              const SizedBox(width: Space.s3),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Shop khata',
+                      style: t.bodyStrong.copyWith(color: c.text),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'What you owe the pump, the tyre shop, the dhaba',
+                      style: t.caption.copyWith(color: c.textMuted),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right, size: 20, color: c.textDim),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The way into Phase 13.
+///
+/// Gated on [canUseMunshi] rather than on a resource: `/munshi` carries no
+/// `authorise` of its own, and what it will happily discuss includes the
+/// freight and net profit of every running trip.
+class _MunshiTile extends ConsumerWidget {
+  const _MunshiTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(canUseMunshiProvider)) return const SizedBox.shrink();
+
+    final c = context.colors;
+    final t = context.text;
+
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => context.push('/munshi'),
+        child: Padding(
+          padding: const EdgeInsets.all(Space.s4),
+          child: Row(
+            children: [
+              Icon(Icons.auto_awesome_outlined, size: 20, color: c.primary),
+              const SizedBox(width: Space.s3),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Munshi', style: t.bodyStrong.copyWith(color: c.text)),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Ask about your books, or photograph a bill',
                       style: t.caption.copyWith(color: c.textMuted),
                     ),
                   ],

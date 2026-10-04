@@ -60,6 +60,7 @@ class TruckCompliance {
   const TruckCompliance({
     required this.truckNo,
     required this.dates,
+    this.truckId,
     this.model,
     this.ownership,
     this.blacklisted = false,
@@ -81,6 +82,15 @@ class TruckCompliance {
   });
 
   final String truckNo;
+
+  /// The `truck_id` the share endpoint wants.
+  ///
+  /// Every other compliance screen addresses a lorry by its plate, because
+  /// `PUT /api/trucks/:truckNo` does. `POST /api/compliance/share` is the one
+  /// that takes `vehicle_id`, so the id is carried alongside rather than
+  /// looked up again. Null against a payload that predates it, which is why
+  /// the share control checks before it offers.
+  final String? truckId;
 
   /// Always all six, in enum order, whether recorded or not. A missing
   /// document is a row that says "Not on record", never an absent row.
@@ -167,6 +177,7 @@ class TruckCompliance {
 
     return TruckCompliance(
       truckNo: j['truck_no']?.toString() ?? '',
+      truckId: _str(j['truck_id']),
       model: _str(j['model']),
       ownership: _str(j['ownership']),
       dates: ComplianceDoc.values
