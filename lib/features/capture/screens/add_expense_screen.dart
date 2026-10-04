@@ -12,6 +12,7 @@ import '../../../core/money/money.dart';
 import '../../../core/providers.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/tokens.dart';
+import '../../../core/time/ist.dart';
 import '../../compliance/compliance_controller.dart';
 import '../../trips/trip_controller.dart';
 import '../capture_controller.dart';
@@ -24,23 +25,37 @@ import '../models/expense_draft.dart';
 /// a real and prominent option, because forcing a photo to log a ₹300 toll
 /// would make people stop logging ₹300 tolls.
 class AddExpenseScreen extends ConsumerStatefulWidget {
-  const AddExpenseScreen({super.key, this.skipCamera = false});
+  const AddExpenseScreen({super.key, this.skipCamera = false, this.initial});
 
   /// The harness opens straight on the form; the app always starts at the
   /// camera step.
   final bool skipCamera;
+
+  /// A draft read off a bill by Quick Upload, with the bill already attached.
+  /// Opens straight on the form, and pops `true` once it is saved so the
+  /// batch can mark that file done.
+  final ExpenseDraft? initial;
 
   @override
   ConsumerState<AddExpenseScreen> createState() => _AddExpenseScreenState();
 }
 
 class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
-  late bool _onForm = widget.skipCamera;
-  ExpenseDraft _draft = const ExpenseDraft();
+  late bool _onForm = widget.skipCamera || widget.initial != null;
+  late ExpenseDraft _draft = widget.initial ?? const ExpenseDraft();
   bool _saving = false;
 
-  final _amount = TextEditingController();
-  final _notes = TextEditingController();
+  late final _amount = TextEditingController(
+    text: _draft.amount.paise > 0 ? _plain(_draft.amount) : '',
+  );
+  late final _notes = TextEditingController(text: _draft.notes);
+
+  /// "1200" or "1200.50" — what a person would have typed, not the wire's
+  /// "1200.00".
+  static String _plain(Money m) {
+    final s = m.toJson();
+    return s.endsWith('.00') ? s.substring(0, s.length - 3) : s;
+  }
 
   @override
   void dispose() {
@@ -132,7 +147,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
       backgroundColor: Colors.transparent,
       builder: (_) => _SavedSheet(draft: _draft, online: online),
     );
-    if (mounted) context.pop();
+    if (mounted) context.pop(true);
   }
 
   @override
@@ -333,6 +348,32 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
           decoration: const InputDecoration(hintText: 'Anything worth noting'),
           onChanged: (v) => _set(_draft.copyWith(notes: v)),
         ),
+
+        // The form has no date field: an expense is logged as it happens.
+        // A bill read later carries its own date, and a value that is sent
+        // has to be one the person can see and undo.
+        if (_draft.date != null) ...[
+          const SizedBox(height: Space.s4),
+          Row(
+            children: [
+              Icon(Icons.event_outlined, size: 14, color: c.textMuted),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Dated ${shortDate(_draft.date!)}, from the bill',
+                  style: t.caption.copyWith(color: c.textMuted),
+                ),
+              ),
+              GestureDetector(
+                onTap: () => _set(_draft.copyWith(clearDate: true)),
+                child: Text(
+                  'Use today',
+                  style: t.caption.copyWith(color: c.primary),
+                ),
+              ),
+            ],
+          ),
+        ],
       ],
     );
   }
@@ -362,15 +403,19 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
             ],
             Row(
               children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: _draft.canSubmit && !_saving
-                        ? () => _save(another: true)
-                        : null,
-                    child: const Text('Save & add another'),
+                // Not from Quick Upload: "another" means the camera, and the
+                // next bill is already waiting back in the batch.
+                if (widget.initial == null) ...[
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: _draft.canSubmit && !_saving
+                          ? () => _save(another: true)
+                          : null,
+                      child: const Text('Save & add another'),
+                    ),
                   ),
-                ),
-                const SizedBox(width: Space.s3),
+                  const SizedBox(width: Space.s3),
+                ],
                 Expanded(
                   child: FilledButton(
                     onPressed: _draft.canSubmit && !_saving

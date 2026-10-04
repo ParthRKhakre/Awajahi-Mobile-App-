@@ -195,10 +195,10 @@ class ApiClient {
     throw err;
   }
 
-  /// Multipart POST, for the one endpoint that takes a file directly rather
-  /// than through an S3 presign: `POST /api/documents`.
+  /// Multipart POST, for the endpoints that take a file directly rather than
+  /// through an S3 presign: `POST /api/documents` and `/api/quick-upload/*`.
   ///
-  /// The server caps at 5 MB and accepts only JPEG, PNG and PDF
+  /// For `/documents` the server caps at 5 MB and accepts only JPEG, PNG and PDF
   /// (`uploadMiddleware`), so callers compress before getting here — a 413
   /// after a slow upload on 2G is the worst possible way to find out.
   Future<T> postMultipart<T>(
@@ -209,6 +209,7 @@ class ApiClient {
     String? filename,
     String? contentType,
     String? idempotencyKey,
+    Duration? receiveTimeout,
   }) async {
     final form = FormData.fromMap({
       ...fields,
@@ -226,7 +227,12 @@ class ApiClient {
       res = await _dio.post<dynamic>(
         path,
         data: form,
-        options: Options(headers: {'X-Idempotency-Key': ?idempotencyKey}),
+        options: Options(
+          headers: {'X-Idempotency-Key': ?idempotencyKey},
+          // Null keeps the client-wide 25 s. Quick Upload's analyse step runs
+          // the file through an LLM, which routinely takes longer than that.
+          receiveTimeout: receiveTimeout,
+        ),
       );
     } on ApiError {
       rethrow;

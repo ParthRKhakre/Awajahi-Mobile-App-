@@ -63,6 +63,14 @@ class CaptureSheet extends ConsumerWidget {
           route: '/documents/new',
           colour: c.info,
         ),
+      if (perms.can(Res.documents, Act.create))
+        _Action(
+          icon: Icons.auto_awesome_outlined,
+          title: 'Quick upload',
+          body: 'A pile of bilties, PODs and bills at once',
+          route: '/documents/quick',
+          colour: c.info,
+        ),
       if (perms.can(Res.trips, Act.create))
         _Action(
           icon: Icons.route_outlined,

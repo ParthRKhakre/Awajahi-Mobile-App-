@@ -17,9 +17,11 @@ import '../features/documents/screens/document_detail_screen.dart';
 import '../features/documents/screens/document_folder_screen.dart';
 import '../features/documents/screens/document_list_screen.dart';
 import '../features/documents/screens/document_upload_screen.dart';
+import '../features/documents/screens/quick_upload_screen.dart';
 import '../features/compliance/screens/expiring_soon_screen.dart';
 import '../features/compliance/screens/lorry_compliance_screen.dart';
 import '../features/compliance/screens/reminders_screen.dart';
+import '../features/capture/models/expense_draft.dart';
 import '../features/capture/screens/add_expense_screen.dart';
 import '../features/capture/screens/record_payment_screen.dart';
 import '../features/capture/screens/transfer_screen.dart';
@@ -156,10 +158,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       // full-screen over whatever tab the FAB was tapped from.
       GoRoute(
         path: '/capture/expense',
-        builder: (_, _) => _Guard(
+        builder: (_, s) => _Guard(
           allow: (a) => a.can(Res.expenses, Act.create),
           what: 'recording expenses',
-          child: const AddExpenseScreen(),
+          // A bill read by Quick Upload arrives as a ready draft.
+          child: AddExpenseScreen(
+            initial: s.extra is ExpenseDraft ? s.extra! as ExpenseDraft : null,
+          ),
         ),
       ),
       GoRoute(
@@ -240,6 +245,14 @@ final routerProvider = Provider<GoRouter>((ref) {
               allow: (a) => a.can(Res.documents, Act.create),
               what: 'uploading documents',
               child: const DocumentUploadScreen(),
+            ),
+          ),
+          GoRoute(
+            path: 'quick',
+            builder: (_, _) => _Guard(
+              allow: (a) => a.can(Res.documents, Act.create),
+              what: 'uploading documents',
+              child: const QuickUploadScreen(),
             ),
           ),
           // Likewise 'folder'. The owner id is a plate more often than not,
