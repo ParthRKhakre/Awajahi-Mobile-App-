@@ -1,5 +1,3 @@
-import '../../../core/time/ist.dart';
-
 /// Phase 11 — what is on the lorry, and who signed for it.
 ///
 /// Decoded from `/api/inventory/*`, whose four collections are
@@ -17,6 +15,8 @@ import '../../../core/time/ist.dart';
 /// That is why [AuditItem.withActualQty] exists and why the form never lets an
 /// auditor leave a short count sitting on `good`. See [AuditItem.lies].
 library;
+
+import '../../../core/time/ist.dart';
 
 /// What state one item is in. The server's enum, exactly.
 ///
@@ -542,6 +542,10 @@ class HandoverItem {
   /// `missing_items_count` is built by filtering `status === 'missing'`, so a
   /// short line left on `verified` is signed off as complete.
   bool get lies => isShort && status == HandoverItemStatus.verified;
+
+  /// Worth a second look on the detail screen: any status but verified, or a
+  /// short count, even one the driver ticked as verified.
+  bool get isException => status.isException || isShort;
 
   HandoverItem withVerifiedQty(int qty) {
     final next = qty < 0 ? 0 : qty;

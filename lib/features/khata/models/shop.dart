@@ -1,5 +1,3 @@
-import '../../../core/money/money.dart';
-
 /// Phase 12 — the running account at the shop.
 ///
 /// A transporter buys on credit all week — diesel at the pump, a tyre at the
@@ -18,6 +16,8 @@ import '../../../core/money/money.dart';
 /// chasing money they actually owe, so the direction travels with the number
 /// here as it does in Contacts, and the figure itself is always shown unsigned.
 library;
+
+import '../../../core/money/money.dart';
 
 /// Which way one ledger line runs.
 ///

@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import '../../core/error/api_error.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/tokens.dart';
-import '../../ui/widgets/driver_picker.dart';
 import '../auth/auth_controller.dart';
 import '../auth/session.dart';
 import 'inventory_controller.dart';

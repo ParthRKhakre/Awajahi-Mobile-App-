@@ -1,7 +1,3 @@
-import '../../../core/money/money.dart';
-import '../../../core/time/ist.dart';
-import '../../capture/models/expense_draft.dart';
-
 /// Phase 13 — Munshi, the book-keeper you can talk to.
 ///
 /// `/api/munshi` has three endpoints: `counts`, `ask` (a question, answered
@@ -24,6 +20,10 @@ import '../../capture/models/expense_draft.dart';
 /// because it decides by inspecting the value rather than trusting the key,
 /// and munshi's `error` is always prose.
 library;
+
+import '../../../core/money/money.dart';
+import '../../../core/time/ist.dart';
+import '../../capture/models/expense_draft.dart';
 
 /// What Munshi wants to do next.
 enum MunshiIntent {

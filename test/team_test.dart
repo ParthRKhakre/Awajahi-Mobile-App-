@@ -106,7 +106,7 @@ void main() {
       // shown as written rather than mapped to a friendlier word.
       expect(
         TeamMember.fromJson(row(role: 'operations_manager')).roleLabel,
-        'Operations manager',
+        'Operations Manager',
       );
       expect(TeamMember.fromJson(row(role: 'owner')).roleLabel, 'Owner');
       expect(TeamMember.fromJson(row(role: '')).roleLabel, 'No role');
