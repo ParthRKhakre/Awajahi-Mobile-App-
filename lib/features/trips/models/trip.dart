@@ -171,6 +171,7 @@ class Trip {
     this.guaranteedWeight,
     this.invoiced = false,
     this.milestones = const [],
+    this.documentCount,
   });
 
   final String id;
@@ -253,6 +254,14 @@ class Trip {
   /// Oldest first. Empty against a server that predates the field.
   final List<TripMilestone> milestones;
 
+  /// How many papers the server holds for this trip: documents filed against
+  /// it plus freight memos that name it.
+  ///
+  /// Only `GET /trips/:id` sends it — the list does not — so null means "not
+  /// asked yet", not "none". The Docs tab must not print a 0 for a trip it has
+  /// only seen on the list.
+  final int? documentCount;
+
   /// The last time this trip reached [rung], or null if it never did.
   ///
   /// Last rather than first: a status reverted and re-advanced leaves two
@@ -322,7 +331,13 @@ class Trip {
           : _str(j['guaranteed_weight']),
       invoiced: j['invoice'] == true,
       milestones: TripMilestone.decode(j['milestone_dates']),
+      documentCount: _count(j['document_count']),
     );
+  }
+
+  static int? _count(Object? v) {
+    final n = v is num ? v.toInt() : int.tryParse('${v ?? ''}');
+    return (n == null || n < 0) ? null : n;
   }
 }
 

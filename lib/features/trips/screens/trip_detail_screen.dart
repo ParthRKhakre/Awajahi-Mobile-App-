@@ -122,7 +122,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
               _MoneyReceipt(trip: trip),
             ],
             const SizedBox(height: Space.s4),
-            TripTabs(tripId: trip.id),
+            TripTabs(tripId: trip.id, documentCount: trip.documentCount),
             const SizedBox(height: Space.s5),
             _Details(trip: trip),
           ],

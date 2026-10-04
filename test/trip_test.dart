@@ -288,4 +288,40 @@ void main() {
       expect(Trip.fromJson(tripJson(weight: '')).guaranteedWeight, isNull);
     });
   });
+
+  /// `GET /trips/:id` adds `document_count` — trip documents plus freight
+  /// memos naming the trip. The list endpoint does not send it at all.
+  group('document count', () {
+    test('is read off the detail response', () {
+      expect(
+        Trip.fromJson({...tripJson(), 'document_count': 3}).documentCount,
+        3,
+      );
+      expect(
+        Trip.fromJson({...tripJson(), 'document_count': 0}).documentCount,
+        0,
+      );
+    });
+
+    test('absent stays unknown rather than zero', () {
+      // A list row has never been asked. Reading it as 0 would hide the badge
+      // for the right reason by accident and say "no papers" for the wrong one.
+      expect(Trip.fromJson(tripJson()).documentCount, isNull);
+    });
+
+    test('junk is unknown, not a count', () {
+      expect(
+        Trip.fromJson({...tripJson(), 'document_count': 'x'}).documentCount,
+        isNull,
+      );
+      expect(
+        Trip.fromJson({...tripJson(), 'document_count': -1}).documentCount,
+        isNull,
+      );
+      expect(
+        Trip.fromJson({...tripJson(), 'document_count': '4'}).documentCount,
+        4,
+      );
+    });
+  });
 }

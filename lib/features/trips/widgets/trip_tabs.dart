@@ -14,9 +14,12 @@ import '../trip_controller.dart';
 
 /// Board 12's segmented control and the panel under it.
 class TripTabs extends ConsumerStatefulWidget {
-  const TripTabs({super.key, required this.tripId});
+  const TripTabs({super.key, required this.tripId, this.documentCount});
 
   final String tripId;
+
+  /// `document_count` off `GET /trips/:id`, or null until that has answered.
+  final int? documentCount;
 
   @override
   ConsumerState<TripTabs> createState() => _TripTabsState();
@@ -61,7 +64,12 @@ class _TripTabsState extends ConsumerState<TripTabs> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _Segments(tabs: _tabs, selected: _tab, onSelect: _select),
+        _Segments(
+          tabs: _tabs,
+          selected: _tab,
+          onSelect: _select,
+          docCount: widget.documentCount,
+        ),
         const SizedBox(height: Space.s3),
         Container(
           width: double.infinity,
@@ -72,7 +80,10 @@ class _TripTabsState extends ConsumerState<TripTabs> {
           ),
           padding: const EdgeInsets.symmetric(horizontal: Space.s4),
           child: _tab == TripTab.docs
-              ? _DocsPanel(tripId: widget.tripId)
+              ? _DocsPanel(
+                  tripId: widget.tripId,
+                  serverCount: widget.documentCount,
+                )
               : _LedgerPanel(tab: _tab, state: states[_tab]),
         ),
       ],
@@ -85,6 +96,7 @@ class _Segments extends StatelessWidget {
     required this.tabs,
     required this.selected,
     required this.onSelect,
+    this.docCount,
   });
 
   /// Which tabs this role gets. Not `TripTab.values` — see `_TripTabsState`.
@@ -92,6 +104,11 @@ class _Segments extends StatelessWidget {
 
   final TripTab selected;
   final ValueChanged<TripTab> onSelect;
+
+  /// Drawn as a count beside "Docs" so a trip with papers on it says so
+  /// without the tab being opened. Hidden at 0 and while unknown — a "0"
+  /// badge is noise, and a guessed one is a claim.
+  final int? docCount;
 
   @override
   Widget build(BuildContext context) {
@@ -118,19 +135,65 @@ class _Segments extends StatelessWidget {
                     borderRadius: BorderRadius.circular(7),
                   ),
                   alignment: Alignment.center,
-                  child: Text(
-                    tab.label,
-                    style: t.label.copyWith(
-                      color: tab == selected ? c.text : c.textMuted,
-                      fontWeight: tab == selected
-                          ? FontWeight.w600
-                          : FontWeight.w500,
-                    ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          tab.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: t.label.copyWith(
+                            color: tab == selected ? c.text : c.textMuted,
+                            fontWeight: tab == selected
+                                ? FontWeight.w600
+                                : FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                      if (tab == TripTab.docs && (docCount ?? 0) > 0) ...[
+                        const SizedBox(width: 5),
+                        _CountPill(count: docCount!),
+                      ],
+                    ],
                   ),
                 ),
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+class _CountPill extends StatelessWidget {
+  const _CountPill({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = context.text;
+    return Semantics(
+      label: '$count ${count == 1 ? 'paper' : 'papers'}',
+      excludeSemantics: true,
+      child: Container(
+        constraints: const BoxConstraints(minWidth: 18),
+        height: 18,
+        padding: const EdgeInsets.symmetric(horizontal: 5),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: c.surface2,
+          borderRadius: BorderRadius.circular(9),
+          border: Border.all(color: c.border),
+        ),
+        child: Text(
+          count > 99 ? '99+' : '$count',
+          style: t.caption
+              .copyWith(color: c.textMuted, fontWeight: FontWeight.w600)
+              .tnum,
+        ),
       ),
     );
   }
@@ -293,9 +356,14 @@ class _Row extends StatelessWidget {
 /// asking the server again: papers are filed against a trip by `owner_type`
 /// and `owner_id`, so the rows are already in hand and the tab works offline.
 class _DocsPanel extends ConsumerWidget {
-  const _DocsPanel({required this.tripId});
+  const _DocsPanel({required this.tripId, this.serverCount});
 
   final String tripId;
+
+  /// What the server says it holds. Can be more than the library has: it also
+  /// counts freight memos, which this app does not list, and anything filed
+  /// since the library last synced.
+  final int? serverCount;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -316,10 +384,17 @@ class _DocsPanel extends ConsumerWidget {
         .where((d) => d.ownerType == DocOwner.trip && d.ownerId == tripId)
         .toList();
 
+    final unseen = (serverCount ?? 0) - docs.length;
+
     if (docs.isEmpty) {
-      return const _Note(
+      // "No papers" under a badge that says 2 would be the tab contradicting
+      // itself.
+      return _Note(
         icon: Icons.folder_open_outlined,
-        text: 'No papers filed against this trip.',
+        text: unseen > 0
+            ? '${_papers(unseen)} on this trip, none of them here yet — '
+                  'freight memos, or papers added since the last sync.'
+            : 'No papers filed against this trip.',
       );
     }
 
@@ -370,9 +445,22 @@ class _DocsPanel extends ConsumerWidget {
             ),
           ),
         ],
+        if (unseen > 0) ...[
+          Divider(height: 1, color: c.border),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: Space.s3),
+            child: Text(
+              '+ ${_papers(unseen)} not shown here — freight memos, or '
+              'papers added since the last sync.',
+              style: t.caption.copyWith(color: c.textDim),
+            ),
+          ),
+        ],
       ],
     );
   }
+
+  static String _papers(int n) => n == 1 ? '1 paper' : '$n papers';
 }
 
 class _Note extends StatelessWidget {
