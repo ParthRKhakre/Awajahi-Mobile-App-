@@ -3,6 +3,47 @@
 Versions are `major.minor.patch+build`. The build number is what Android uses
 to decide an upgrade, so it only ever increases.
 
+## 0.9.17+21 — 4 Oct 2026
+
+**Catching up with the backend.** Eight changes that bring the app level with
+backend `main` at 44c1bac. Each is its own commit with the detail. In brief:
+
+- **Transaction numbers.** Every transaction and trip-ledger row shows the
+  `txn-00012` reference the web app shows, so people quoting one to each other
+  mean the same row.
+- **Bank account on each transaction**, with the IFSC in the detail sheet.
+  Shown only to a role that can see bank details. Numbers are masked on
+  arrival and the list is never cached.
+- **On-account payments.** Record payment → On account takes money from a
+  customer against no trip, to be applied later (on the web).
+- **Tap a transaction** for a detail sheet, and delete it from there. A line
+  of a pair or split deletes its whole group, and the sheet says which group.
+- **Move money** between the company's own accounts (contra), and **To a
+  driver** on Record payment for a customer who paid the driver at unloading.
+  Both are sent immediately and need signal: the server cannot yet recognise a
+  repeated request, so a queued retry could book them twice.
+- **Document count** on a trip's Docs tab. When the server holds more than the
+  phone shows (freight memos, papers not yet synced), the tab says so.
+- **Quick upload**, on the + sheet. Up to 20 photos or PDFs, read and sorted
+  by the server. Bilties, PODs, e-way bills and challans are filed, optionally
+  against a suggested trip. Bills open Add expense, filled in, with the bill
+  attached. Lists of drivers, lorries or parties are pointed at the web app.
+- **Split a payment** across several of one customer's trips, from Record
+  payment → For a trip → Split across another trip. Shares fill themselves and
+  the save waits until they add up. Deleting any line removes the whole split.
+  Before this fix it removed only that one line.
+
+**Backend issues these depend on, still open in `awajahi_v2`:**
+
+- `/bank-accounts` has no `authorise()`. Any member can list (full numbers and
+  balances), create and edit accounts through the API. The app hides it from
+  roles that should not see it, but the server does not.
+- `/quick-upload/analyze` and `/confirm` have no `authorise()` either.
+- `/expenses/contra` and `/expenses/party-to-driver` lack the idempotency
+  middleware, which is why they cannot be queued offline.
+- `/payments/split` saves its lines without a transaction. A failure partway
+  leaves the earlier lines saved, and a retry cannot succeed.
+
 ## 0.9.16+20 — 28 Sep 2026
 
 **Munshi, on the phone.** More grew a thread you can ask about the books, and a
