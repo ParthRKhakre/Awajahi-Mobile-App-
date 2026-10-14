@@ -44,6 +44,7 @@ import '../features/munshi/munshi_controller.dart';
 import '../features/munshi/screens/munshi_screen.dart';
 import '../features/money/screens/reports_screen.dart';
 import '../features/money/screens/transactions_screen.dart';
+import '../features/trips/screens/bilty_list_screen.dart';
 import '../features/trips/screens/trip_create_screen.dart';
 import '../features/trips/screens/trip_detail_screen.dart';
 import '../features/trips/screens/trip_list_screen.dart';
@@ -530,6 +531,12 @@ final routerProvider = Provider<GoRouter>((ref) {
                       what: 'creating trips',
                       child: const TripCreateScreen(),
                     ),
+                  ),
+                  // Before ':id', or "bilties" is read as a trip id. Inside
+                  // the Trips branch, so trips:read already holds.
+                  GoRoute(
+                    path: 'bilties',
+                    builder: (_, _) => const BiltyListScreen(),
                   ),
                   GoRoute(
                     path: ':id',

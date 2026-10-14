@@ -73,6 +73,11 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
       appBar: AppBar(
         title: const Text('Trips'),
         actions: [
+          IconButton(
+            tooltip: 'Bilties',
+            icon: const Icon(Icons.receipt_long_outlined),
+            onPressed: () => context.push('/trips/bilties'),
+          ),
           if (ref.watch(permissionsProvider).can(Res.trips, Act.create))
             IconButton(
               tooltip: 'New trip',

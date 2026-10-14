@@ -8,6 +8,7 @@ import '../../core/error/api_error.dart';
 import '../../core/net/api_client.dart';
 import '../../core/providers.dart';
 import '../auth/auth_controller.dart';
+import 'models/bilty.dart';
 import 'models/trip.dart';
 import 'models/trip_draft.dart';
 import 'models/trip_ledger.dart';
@@ -147,6 +148,20 @@ class TripRepository {
       'ewb_validity_date': validUntil?.toUtc().toIso8601String(),
     },
     idempotencyKey: idempotencyKey,
+  );
+
+  /// `GET /trips/bilties` — every LR and bilty paper, newest first. One
+  /// unpaginated call: the server builds the whole list in memory.
+  Future<List<Bilty>> bilties() async {
+    final res = await _api.get<Map<dynamic, dynamic>>('/trips/bilties');
+    return Bilty.decodeAll(res['data']);
+  }
+
+  /// `DELETE /trips/bilties/:id`. For a filed paper it deletes the document
+  /// and clears the LR on its trip; for a typed LR it clears the LR. The trip
+  /// itself is never deleted.
+  Future<void> deleteBilty(String biltyId) => _api.delete<dynamic>(
+    '/trips/bilties/${Uri.encodeComponent(biltyId)}',
   );
 
   // ── charges and lorry-hire payments ────────────────────────────────────
