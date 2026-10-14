@@ -3,6 +3,19 @@
 Versions are `major.minor.patch+build`. The build number is what Android uses
 to decide an upgrade, so it only ever increases.
 
+## 0.9.19+23 — 15 Oct 2026
+
+**Fix: editing a lorry's papers wiped the rest of them.** Saving one expiry
+date on Compliance, saving EMI or service reminders, or saving chassis and
+engine for challan sync replaced the lorry's whole compliance record. The
+other expiry dates, the challan history, blacklist status and reminders were
+all reset. This has been true in every build with those screens. Now only the
+field you changed is saved.
+
+What was already wiped cannot be brought back from the phone. Dates from the
+compliance service return on its next refresh; dates and reminders typed by
+hand need to be entered again, and challans re-synced.
+
 ## 0.9.18+22 — 14 Oct 2026
 
 **Level with the web app.** Most of what the web does day to day can now be
