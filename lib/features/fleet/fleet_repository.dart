@@ -76,17 +76,42 @@ class FleetRepository {
   /// `router.route('/:truckNo').put(...)`, not the PATCH the feature pipeline
   /// lists.
   ///
-  /// Merges into `data`, so a partial update cannot blank the fields it does
-  /// not mention.
+  /// Sends the patch as dotted paths (`data.rc_expiry_date`,
+  /// `data.sources.rc_expiry_date`), the way the web's compliance page does.
+  ///
+  /// The route hands the body straight to `findOneAndUpdate`, and Mongoose
+  /// casts `{ data: {...} }` to `$set: { data: <whole subdocument> }` with
+  /// every field not mentioned reset to its default. Sent that way, saving one
+  /// expiry date wiped the lorry's challans, its other five dates, its
+  /// blacklist status and its reminders. Dotted paths set only what is named.
   Future<void> saveTruckData(
     String truckNo,
     Map<String, dynamic> dataPatch,
   ) async {
     await _api.put<dynamic>(
       '/trucks/${Uri.encodeComponent(truckNo)}',
-      body: {'data': dataPatch},
+      body: dottedPaths(dataPatch, prefix: 'data'),
     );
     await evict();
+  }
+
+  /// `{a: 1, b: {c: 2}}` under `data` → `{data.a: 1, data.b.c: 2}`. Nested
+  /// maps are flattened all the way down; lists and nulls are values.
+  static Map<String, dynamic> dottedPaths(
+    Map<String, dynamic> patch, {
+    required String prefix,
+  }) {
+    final out = <String, dynamic>{};
+    void walk(String path, Object? value) {
+      if (value is Map && value.isNotEmpty) {
+        value.forEach((k, v) => walk('$path.$k', v));
+      } else {
+        out[path] = value;
+      }
+    }
+
+    patch.forEach((k, v) => walk('$prefix.$k', v));
+    return out;
   }
 }
 
