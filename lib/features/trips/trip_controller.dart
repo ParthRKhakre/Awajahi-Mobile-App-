@@ -150,17 +150,56 @@ class TripRepository {
 
   /// F4-07 — `PATCH /trips/:id/status`.
   ///
-  /// Strictly forward, exactly one step, and irreversible through this path.
-  /// The server owns that rule; the app sends the rung it believes comes next
-  /// and lets the server refuse if it disagrees.
+  /// Forward one step. The server owns the ladder; the app sends the rung it
+  /// believes comes next and lets the server refuse if it disagrees.
+  ///
+  /// [unloadingException] is only read on the move to Unloaded, where the
+  /// server stores it as `Trip.unloading_exception`. Pass
+  /// [UnloadingException.cleanJson] for a clean unloading.
   Future<void> advance(
     String id,
     TripStatus to, {
     required String idempotencyKey,
+    Map<String, dynamic>? unloadingException,
   }) {
     return _api.patch<dynamic>(
       '/trips/${Uri.encodeComponent(id)}/status',
-      body: {'status': to.wire},
+      body: {
+        'status': to.wire,
+        if (to == TripStatus.unloaded && unloadingException != null)
+          'unloading_exception': unloadingException,
+      },
+      idempotencyKey: idempotencyKey,
+    );
+  }
+
+  /// `PATCH /trips/:id/undo-status` — back one rung.
+  ///
+  /// The server drops the milestone for the rung being left, clears the end
+  /// date or POD date that rung set, and re-marks the lorry and driver as on
+  /// this trip when it lands back on an active rung.
+  Future<void> undo(String id, {required String idempotencyKey}) {
+    return _api.patch<dynamic>(
+      '/trips/${Uri.encodeComponent(id)}/undo-status',
+      body: const <String, dynamic>{},
+      idempotencyKey: idempotencyKey,
+    );
+  }
+
+  /// `PATCH /trips/:id/milestone-date` — when the trip really reached [rung].
+  ///
+  /// For a move recorded late: "unloaded" tapped on Tuesday for a lorry that
+  /// emptied on Sunday. Moving the Unloaded or POD date also moves the trip's
+  /// end date or POD date, which the server derives from it.
+  Future<void> setMilestoneDate(
+    String id,
+    TripStatus rung,
+    DateTime at, {
+    required String idempotencyKey,
+  }) {
+    return _api.patch<dynamic>(
+      '/trips/${Uri.encodeComponent(id)}/milestone-date',
+      body: {'status': rung.wire, 'at': at.toUtc().toIso8601String()},
       idempotencyKey: idempotencyKey,
     );
   }

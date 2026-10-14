@@ -1,8 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../core/error/api_error.dart';
 import '../../../core/money/money.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/tokens.dart';
@@ -10,10 +13,13 @@ import '../../../core/time/ist.dart';
 import '../../../ui/widgets/states.dart';
 import '../../auth/auth_controller.dart';
 import '../../auth/session.dart';
+import '../../documents/document_controller.dart';
+import '../../documents/models/document.dart';
 import '../models/trip.dart';
 import '../trip_controller.dart';
 import '../widgets/trip_bits.dart';
 import '../widgets/trip_tabs.dart';
+import '../widgets/unloading_sheet.dart';
 
 /// Boards 12 and 13 — F4-04, 05, 07.
 class TripDetailScreen extends ConsumerStatefulWidget {
@@ -84,6 +90,8 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
       );
     }
 
+    final canUpdate = ref.watch(permissionsProvider).can(Res.trips, Act.update);
+
     return Scaffold(
       backgroundColor: c.bg,
       appBar: AppBar(
@@ -98,6 +106,22 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
           trip.referenceLabel,
           style: context.text.titleM.copyWith(fontSize: 15).tnum,
         ),
+        actions: [
+          if (canUpdate && trip.status.wire > 0)
+            PopupMenuButton<String>(
+              tooltip: 'More',
+              enabled: !_advancing,
+              onSelected: (v) {
+                if (v == 'undo') _undo(trip);
+              },
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  value: 'undo',
+                  child: Text('Undo "${trip.status.label}"'),
+                ),
+              ],
+            ),
+        ],
       ),
       body: RefreshIndicator(
         color: c.primary,
@@ -113,7 +137,20 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
           children: [
             _Header(trip: trip),
             const SizedBox(height: Space.s3 + 2),
-            TripTimeline(status: trip.status, trip: trip),
+            TripTimeline(
+              status: trip.status,
+              trip: trip,
+              onEditDate: canUpdate && !_advancing
+                  ? (rung) => _editDate(trip, rung)
+                  : null,
+            ),
+            if (trip.unloadingException != null) ...[
+              const SizedBox(height: Space.s3),
+              _ExceptionCard(
+                exception: trip.unloadingException!,
+                showClaim: ref.watch(accessProvider).canSeeMoney,
+              ),
+            ],
             // Gated on the role, not on the figures. An omitted `amount` and
             // `pnl` decode to a valid zero, so the receipt would otherwise
             // render a complete, confident ₹0 bill.
@@ -136,19 +173,31 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
     );
   }
 
-  /// F4-07. Strictly forward, exactly one step, irreversible — so it asks
-  /// first, and names the step it is about to take.
+  /// F4-07. Forward one step — so it asks first, and names the step it is
+  /// about to take. The move to Unloaded asks more: whether anything was
+  /// short or damaged.
   Future<void> _advance(Trip trip) async {
     final next = trip.status.next;
     if (next == null || _advancing) return;
 
     final messenger = ScaffoldMessenger.of(context);
-    final confirmed = await showModalBottomSheet<bool>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _ConfirmAdvance(trip: trip, next: next),
-    );
-    if (confirmed != true || !mounted) return;
+    UnloadingReport? report;
+    if (next == TripStatus.unloaded) {
+      report = await showModalBottomSheet<UnloadingReport>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        builder: (_) => UnloadingSheet(trip: trip),
+      );
+      if (report == null || !mounted) return;
+    } else {
+      final confirmed = await showModalBottomSheet<bool>(
+        context: context,
+        backgroundColor: Colors.transparent,
+        builder: (_) => _ConfirmAdvance(trip: trip, next: next),
+      );
+      if (confirmed != true || !mounted) return;
+    }
 
     setState(() => _advancing = true);
     try {
@@ -160,12 +209,22 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
             // Minted here, before the request. A retry of the same tap must
             // carry the same key or the server treats it as a second move.
             idempotencyKey: const Uuid().v4(),
+            unloadingException: report?.body,
           );
+      if (!mounted) return;
+      final queued = await _filePhotos(trip, report?.photos ?? const []);
       if (!mounted) return;
       await _refresh();
       if (!mounted) return;
+      final photos = queued == 1 ? '1 photo is' : '$queued photos are';
       messenger.showSnackBar(
-        SnackBar(content: Text('Moved to ${next.label}.')),
+        SnackBar(
+          content: Text(
+            queued == 0
+                ? 'Moved to ${next.label}.'
+                : 'Moved to ${next.label}. $photos uploading to Docs.',
+          ),
+        ),
       );
     } catch (e) {
       if (!mounted) return;
@@ -175,6 +234,120 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
             e.toString().contains('Couldn')
                 ? "Couldn't reach the server. The trip has not moved."
                 : "Couldn't move this trip.",
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _advancing = false);
+    }
+  }
+
+  /// Queues the unloading photos as documents on this trip. They go through
+  /// the outbox, so a status change made with one bar of signal does not wait
+  /// on a few megabytes of pictures. Returns how many were queued.
+  Future<int> _filePhotos(Trip trip, List<File> photos) async {
+    var queued = 0;
+    final docs = ref.read(documentControllerProvider.notifier);
+    for (var i = 0; i < photos.length; i++) {
+      final err = await docs.upload(
+        file: photos[i],
+        ownerType: DocOwner.trip,
+        ownerId: trip.id,
+        displayName: 'Unloading photo ${i + 1} - ${trip.referenceLabel}',
+        docType: 'unloading_photo',
+        mimeType: 'image/jpeg',
+      );
+      if (err == null) queued++;
+    }
+    return queued;
+  }
+
+  /// Back one rung, for a status tapped by mistake. The server re-marks the
+  /// lorry and driver as on this trip if it lands back on an active rung.
+  Future<void> _undo(Trip trip) async {
+    if (trip.status.wire == 0 || _advancing) return;
+    final prev = TripStatus.values[trip.status.wire - 1];
+
+    final messenger = ScaffoldMessenger.of(context);
+    final confirmed = await showModalBottomSheet<bool>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _ConfirmAdvance(trip: trip, next: prev, undo: true),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _advancing = true);
+    try {
+      await ref
+          .read(tripRepositoryProvider)
+          .undo(trip.id, idempotencyKey: const Uuid().v4());
+      if (!mounted) return;
+      await _refresh();
+      if (!mounted) return;
+      messenger.showSnackBar(
+        SnackBar(content: Text('Back to ${prev.label}.')),
+      );
+    } on ApiError catch (e) {
+      if (!mounted) return;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            e.isTransport
+                ? "Couldn't reach the server. The trip has not moved."
+                : e.message,
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _advancing = false);
+    }
+  }
+
+  /// Correct when the trip reached [rung]: a move recorded late, or a date
+  /// typed wrong. Date then time, both in the phone's clock.
+  Future<void> _editDate(Trip trip, TripStatus rung) async {
+    final current = trip.milestoneFor(rung)?.at.toLocal() ?? DateTime.now();
+    final now = DateTime.now();
+    final day = await showDatePicker(
+      context: context,
+      initialDate: current.isAfter(now) ? now : current,
+      firstDate: DateTime(now.year - 2),
+      lastDate: now,
+      helpText: 'When was it ${rung.label.toLowerCase()}?',
+    );
+    if (day == null || !mounted) return;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(current),
+    );
+    if (time == null || !mounted) return;
+    final at = DateTime(day.year, day.month, day.day, time.hour, time.minute);
+
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _advancing = true);
+    try {
+      await ref
+          .read(tripRepositoryProvider)
+          .setMilestoneDate(
+            trip.id,
+            rung,
+            at,
+            idempotencyKey: const Uuid().v4(),
+          );
+      if (!mounted) return;
+      await _refresh();
+      if (!mounted) return;
+      messenger.showSnackBar(
+        SnackBar(content: Text('${rung.label} date changed.')),
+      );
+    } on ApiError catch (e) {
+      if (!mounted) return;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            e.isTransport
+                ? "Couldn't reach the server. Nothing changed."
+                : e.message,
           ),
         ),
       );
@@ -250,17 +423,26 @@ class _Header extends StatelessWidget {
 /// The whole status model in one strip: where the trip is, what is behind it,
 /// what is next.
 ///
-/// Read-only on purpose. `PATCH /trips/:id/status` is strictly forward,
-/// exactly one step and irreversible, so tapping a future pip does nothing —
-/// the only way to move is the button at the bottom of the screen.
+/// Moving is never done from here: the button at the bottom of the screen
+/// goes forward, the ⋮ menu goes back. With [onEditDate], tapping a rung the
+/// trip has reached corrects the date it reached it.
 class TripTimeline extends StatelessWidget {
-  const TripTimeline({super.key, required this.status, this.trip});
+  const TripTimeline({
+    super.key,
+    required this.status,
+    this.trip,
+    this.onEditDate,
+  });
 
   final TripStatus status;
 
   /// Optional so the preview harness can draw a bare ladder. With it, each
   /// rung the trip has actually reached carries the day it happened.
   final Trip? trip;
+
+  /// Called with a reached rung when it is tapped. Null for a role that may
+  /// not update trips, and then the strip does not react to touch at all.
+  final ValueChanged<TripStatus>? onEditDate;
 
   @override
   Widget build(BuildContext context) {
@@ -294,7 +476,12 @@ class TripTimeline extends StatelessWidget {
                   ),
                 ),
               ),
-            SizedBox(
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onEditDate != null && trip != null && s.wire <= now
+                  ? () => onEditDate!(s)
+                  : null,
+              child: SizedBox(
               width: 44,
               child: Column(
                 children: [
@@ -338,6 +525,7 @@ class TripTimeline extends StatelessWidget {
                 ],
               ),
             ),
+            ),
           ],
         ],
       ),
@@ -364,6 +552,11 @@ class TripTimeline extends StatelessWidget {
                 style: t.caption.copyWith(color: c.textDim).tnum,
               ),
             ),
+            if (onEditDate != null)
+              Text(
+                'Tap a step to fix its date',
+                style: t.caption.copyWith(color: c.textDim),
+              ),
           ],
         ),
       ],
@@ -559,6 +752,13 @@ class _Details extends StatelessWidget {
       // a claim about the load that nobody entered.
       if (trip.guaranteedWeight != null)
         ('Weight', trip.guaranteedWeight!),
+      // The loading slip's driver, when the fleet's own driver list does not
+      // name one; a hired lorry's driver usually is not in it.
+      if (trip.slipDriverName != null &&
+          trip.slipDriverName != trip.driver?.name)
+        ('Driver on slip', trip.slipDriverName!),
+      if (trip.slipDriverContact != null)
+        ('Driver phone', trip.slipDriverContact!),
       ('Lorry', trip.isHired ? 'Hired' : 'Own'),
       if (trip.invoiced) ('Invoice', 'Generated'),
     ];
@@ -666,10 +866,17 @@ class _AdvanceBar extends ConsumerWidget {
 /// Board 13 — the confirm sheet. The move cannot be undone from here, so it
 /// says which step it is taking and what that leaves behind.
 class _ConfirmAdvance extends StatelessWidget {
-  const _ConfirmAdvance({required this.trip, required this.next});
+  const _ConfirmAdvance({
+    required this.trip,
+    required this.next,
+    this.undo = false,
+  });
 
   final Trip trip;
   final TripStatus next;
+
+  /// Going back a rung rather than forward. Same sheet, different words.
+  final bool undo;
 
   @override
   Widget build(BuildContext context) {
@@ -704,11 +911,17 @@ class _ConfirmAdvance extends StatelessWidget {
               ),
             ),
             const SizedBox(height: Space.s5),
-            Text('Move to ${next.label}?', style: t.titleM),
+            Text(
+              undo ? 'Back to ${next.label}?' : 'Move to ${next.label}?',
+              style: t.titleM,
+            ),
             const SizedBox(height: Space.s2),
             Text(
-              'A trip only moves forward, one step at a time. This cannot be '
-              'undone from the app.',
+              undo
+                  ? 'For a step marked by mistake. The date it was marked '
+                        '${trip.status.label.toLowerCase()} is removed.'
+                  : 'One step at a time. If it was a mistake, undo it from '
+                        'the ⋮ menu at the top.',
               style: t.body.copyWith(color: c.textMuted, height: 1.5),
             ),
             const SizedBox(height: Space.s4),
@@ -725,7 +938,7 @@ class _ConfirmAdvance extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                     child: Icon(
-                      Icons.arrow_forward,
+                      undo ? Icons.undo : Icons.arrow_forward,
                       size: 15,
                       color: c.textDim,
                     ),
@@ -740,7 +953,7 @@ class _ConfirmAdvance extends StatelessWidget {
               child: FilledButton(
                 onPressed: () => Navigator.of(context).pop(true),
                 child: Text(
-                  'Move to ${next.label}',
+                  undo ? 'Back to ${next.label}' : 'Move to ${next.label}',
                   style: t.bodyStrong.copyWith(color: c.onPrimary),
                 ),
               ),
@@ -755,6 +968,78 @@ class _ConfirmAdvance extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// What went wrong at unloading, under the timeline where it explains the
+/// Unloaded rung. Amber, not red: it is a claim to follow up, not an error.
+class _ExceptionCard extends StatelessWidget {
+  const _ExceptionCard({required this.exception, required this.showClaim});
+
+  final UnloadingException exception;
+
+  /// The claim is money, so it follows the same role gate as the receipt.
+  final bool showClaim;
+
+  static String _q(num n) =>
+      n == n.roundToDouble() ? n.toInt().toString() : n.toString();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = context.text;
+    final e = exception;
+    final unit = e.unit;
+
+    final rows = <(String, String)>[
+      if (e.loadedQty != null) ('Loaded', '${_q(e.loadedQty!)} $unit'),
+      if (e.deliveredQty != null) ('Delivered', '${_q(e.deliveredQty!)} $unit'),
+      if (e.shortageQty != null) ('Short', '${_q(e.shortageQty!)} $unit'),
+      if (e.damageQty != null && e.damageQty! > 0)
+        ('Damaged', _q(e.damageQty!)),
+      if (showClaim && e.claim != null) ('Claim', e.claim!.format()),
+    ];
+
+    return Container(
+      padding: const EdgeInsets.all(Space.s4),
+      decoration: BoxDecoration(
+        color: c.warning.withValues(alpha: 0.08),
+        borderRadius: Radii.cardBorder,
+        border: Border.all(color: c.warning.withValues(alpha: 0.4)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.warning_amber_rounded, size: 18, color: c.warning),
+              const SizedBox(width: Space.s2),
+              Text(
+                '${e.type.label} at unloading',
+                style: t.bodyStrong.copyWith(color: c.text),
+              ),
+            ],
+          ),
+          for (final r in rows) ...[
+            const SizedBox(height: 7),
+            Row(
+              children: [
+                Text(r.$1, style: t.label.copyWith(color: c.textMuted)),
+                const Spacer(),
+                Text(r.$2, style: t.label.copyWith(color: c.text).tnum),
+              ],
+            ),
+          ],
+          if (e.remarks != null) ...[
+            const SizedBox(height: Space.s2),
+            Text(
+              e.remarks!,
+              style: t.body.copyWith(color: c.textMuted, height: 1.4),
+            ),
+          ],
+        ],
       ),
     );
   }

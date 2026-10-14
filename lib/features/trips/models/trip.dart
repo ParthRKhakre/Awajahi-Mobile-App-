@@ -150,6 +150,107 @@ class TripPnl {
   }
 }
 
+/// What went wrong at unloading, if anything: `Trip.unloading_exception`.
+///
+/// Written with the move to Unloaded (`PATCH /trips/:id/status` with
+/// `unloading_exception` in the body) and null on every trip unloaded before
+/// the field existed. Quantities are in [unit], which the server defaults to
+/// MT.
+enum ExceptionType {
+  shortage('shortage', 'Shortage'),
+  damage('damage', 'Damage'),
+  both('both', 'Shortage and damage'),
+  other('other', 'Other');
+
+  const ExceptionType(this.wire, this.label);
+
+  final String wire;
+  final String label;
+
+  bool get hasDamage => this == damage || this == both;
+
+  static ExceptionType? from(Object? raw) {
+    for (final t in values) {
+      if (t.wire == raw) return t;
+    }
+    return null;
+  }
+}
+
+class UnloadingException {
+  const UnloadingException({
+    required this.type,
+    this.loadedQty,
+    this.deliveredQty,
+    this.damageQty,
+    this.unit = 'MT',
+    this.remarks,
+    this.claim,
+  });
+
+  final ExceptionType type;
+  final num? loadedQty;
+  final num? deliveredQty;
+  final num? damageQty;
+  final String unit;
+  final String? remarks;
+
+  /// What the customer is claiming, in rupees. Null when none was entered.
+  final Money? claim;
+
+  /// Loaded minus delivered, never negative, rounded to three places as the
+  /// web form does. Null unless both sides are known.
+  num? get shortageQty {
+    final l = loadedQty;
+    final d = deliveredQty;
+    if (l == null || d == null || l <= d) return null;
+    return num.parse((l - d).toStringAsFixed(3));
+  }
+
+  /// The body the server stores verbatim under `unloading_exception`.
+  ///
+  /// `photos` and `documents` go up empty: the app files pictures as trip
+  /// documents through the outbox, so they upload when there is signal
+  /// rather than holding up the status change.
+  Map<String, dynamic> toJson() => {
+    'has_exception': true,
+    'exception_type': type.wire,
+    'loaded_qty': loadedQty,
+    'delivered_qty': deliveredQty,
+    'shortage_qty': shortageQty ?? 0,
+    'damage_qty': type.hasDamage ? damageQty : null,
+    'unit': unit,
+    'receiver_remarks': remarks?.trim() ?? '',
+    'claim_amount': claim == null ? null : claim!.paise / 100,
+    'photos': const <Object>[],
+    'documents': const <Object>[],
+  };
+
+  /// Null for a clean unloading, a missing field, or an unknown type.
+  static UnloadingException? fromJson(Object? j) {
+    if (j is! Map || j['has_exception'] != true) return null;
+    final type = ExceptionType.from(j['exception_type']);
+    if (type == null) return null;
+    num? n(Object? v) => v is num ? v : num.tryParse('${v ?? ''}');
+    final remarks = (j['receiver_remarks'] ?? j['remarks'])?.toString().trim();
+    final claim = n(j['claim_amount']);
+    final unit = j['unit']?.toString().trim();
+    return UnloadingException(
+      type: type,
+      loadedQty: n(j['loaded_qty']),
+      deliveredQty: n(j['delivered_qty']),
+      damageQty: n(j['damage_qty']),
+      unit: (unit == null || unit.isEmpty) ? 'MT' : unit,
+      remarks: (remarks == null || remarks.isEmpty) ? null : remarks,
+      claim: (claim == null || claim <= 0) ? null : Money.from(claim),
+    );
+  }
+
+  /// The clean-unloading body: says so explicitly rather than leaving the
+  /// field null, which the web reads as "not asked".
+  static const Map<String, dynamic> cleanJson = {'has_exception': false};
+}
+
 class Trip {
   const Trip({
     required this.id,
@@ -172,6 +273,10 @@ class Trip {
     this.invoiced = false,
     this.milestones = const [],
     this.documentCount,
+    this.units,
+    this.unloadingException,
+    this.slipDriverName,
+    this.slipDriverContact,
   });
 
   final String id;
@@ -262,6 +367,18 @@ class Trip {
   /// only seen on the list.
   final int? documentCount;
 
+  /// `Trip.units` — the booked quantity the freight was rated on. Seeds the
+  /// loaded quantity on the unloading form, as the web does.
+  final num? units;
+
+  final UnloadingException? unloadingException;
+
+  /// Who drove, as written on the loading slip. A hired lorry's driver is
+  /// often nobody in the fleet's driver list, so this is the only place the
+  /// name and number live.
+  final String? slipDriverName;
+  final String? slipDriverContact;
+
   /// The last time this trip reached [rung], or null if it never did.
   ///
   /// Last rather than first: a status reverted and re-advanced leaves two
@@ -332,7 +449,25 @@ class Trip {
       invoiced: j['invoice'] == true,
       milestones: TripMilestone.decode(j['milestone_dates']),
       documentCount: _count(j['document_count']),
+      units: _positive(j['units']),
+      unloadingException: UnloadingException.fromJson(
+        j['unloading_exception'],
+      ),
+      slipDriverName: _slip(j, 'driver_name'),
+      slipDriverContact: _slip(j, 'driver_contact'),
     );
+  }
+
+  static num? _positive(Object? v) {
+    final n = v is num ? v : num.tryParse('${v ?? ''}');
+    return (n == null || n <= 0) ? null : n;
+  }
+
+  static String? _slip(Map<dynamic, dynamic> j, String key) {
+    final slip = j['loading_slip'];
+    if (slip is! Map) return null;
+    final v = _str(slip[key]);
+    return v.isEmpty ? null : v;
   }
 
   static int? _count(Object? v) {
