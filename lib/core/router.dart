@@ -28,7 +28,10 @@ import '../features/capture/screens/add_expense_screen.dart';
 import '../features/capture/screens/record_payment_screen.dart';
 import '../features/capture/screens/transfer_screen.dart';
 import '../features/contacts/models/contact.dart';
+import '../features/contacts/screens/contact_detail_screen.dart';
+import '../features/contacts/screens/contact_form_screen.dart';
 import '../features/contacts/screens/contacts_screen.dart';
+import '../features/contacts/screens/lorry_detail_screen.dart';
 import '../features/home/screens/home_screen.dart';
 import '../features/inventory/screens/audit_detail_screen.dart';
 import '../features/inventory/screens/audit_form_screen.dart';
@@ -357,6 +360,56 @@ final routerProvider = Provider<GoRouter>((ref) {
             initial: ContactKind.fromKey(state.uri.queryParameters['kind']),
           ),
         ),
+        routes: [
+          // `new/<kind>` before `<kind>/<id>`, or "new" reads as a kind.
+          GoRoute(
+            path: 'new/:kind',
+            builder: (_, s) {
+              final kind = ContactKind.fromKey(s.pathParameters['kind']);
+              return _Guard(
+                allow: (a) => a.can(kind.resource, Act.create),
+                what: 'adding ${kind.label.toLowerCase()}',
+                child: ContactFormScreen(kind: kind),
+              );
+            },
+          ),
+          GoRoute(
+            path: ':kind/:id',
+            builder: (_, s) {
+              final kind = ContactKind.fromKey(s.pathParameters['kind']);
+              final id = s.pathParameters['id']!;
+              return _Guard(
+                allow: (a) => a.canRead(kind.resource),
+                what: kind.label.toLowerCase(),
+                child: kind == ContactKind.lorries
+                    ? LorryDetailScreen(truckNo: id)
+                    : ContactDetailScreen(kind: kind, id: id),
+              );
+            },
+            routes: [
+              // The record rides in `extra` from the screen that opened the
+              // form. A cold deep link has none, so it lands on the record
+              // instead of an empty form that would save blanks over it.
+              GoRoute(
+                path: 'edit',
+                builder: (_, s) {
+                  final kind = ContactKind.fromKey(s.pathParameters['kind']);
+                  final id = s.pathParameters['id']!;
+                  final existing = s.extra is Contact ? s.extra as Contact : null;
+                  return _Guard(
+                    allow: (a) => a.can(kind.resource, Act.update),
+                    what: 'editing ${kind.label.toLowerCase()}',
+                    child: existing == null
+                        ? (kind == ContactKind.lorries
+                              ? LorryDetailScreen(truckNo: id)
+                              : ContactDetailScreen(kind: kind, id: id))
+                        : ContactFormScreen(kind: kind, existing: existing),
+                  );
+                },
+              ),
+            ],
+          ),
+        ],
       ),
 
       GoRoute(

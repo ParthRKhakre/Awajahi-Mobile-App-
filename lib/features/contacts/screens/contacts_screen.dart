@@ -7,6 +7,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../ui/widgets/states.dart';
 import '../../auth/auth_controller.dart';
+import '../../auth/session.dart';
 import '../contacts_controller.dart';
 import '../models/contact.dart';
 
@@ -35,6 +36,9 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
 
   String _query = '';
   final _search = TextEditingController();
+
+  /// Drivers only: where they are right now. Null shows everyone.
+  DriverAvailability? _availability;
 
   @override
   void initState() {
@@ -86,9 +90,12 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
     // a round trip per keystroke would be slower than a scan of a few hundred
     // rows, and it keeps searching working with no signal.
     final q = _query.trim().toLowerCase();
+    final byAvailability = _kind == ContactKind.drivers && _availability != null
+        ? state.rows.where((r) => r.availability == _availability).toList()
+        : state.rows;
     final rows = q.isEmpty
-        ? state.rows
-        : state.rows
+        ? byAvailability
+        : byAvailability
               .where(
                 (r) =>
                     r.name.toLowerCase().contains(q) ||
@@ -96,6 +103,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                     (r.subtitle ?? '').toLowerCase().contains(q),
               )
               .toList();
+    final canAdd = ref.watch(permissionsProvider).can(_kind.resource, Act.create);
 
     return Scaffold(
       backgroundColor: c.bg,
@@ -107,6 +115,13 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
         ),
         title: const Text('Contacts & fleet'),
       ),
+      floatingActionButton: canAdd
+          ? FloatingActionButton.extended(
+              onPressed: () => context.push('/contacts/new/${_kind.key}'),
+              icon: const Icon(Icons.add),
+              label: Text('Add ${_kind.one}'),
+            )
+          : null,
       body: RefreshIndicator(
         color: c.primary,
         backgroundColor: c.surface2,
@@ -154,12 +169,36 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                         // the others may not have loaded yet.
                         count: k == _kind ? state.rows.length : null,
                         selected: k == _kind,
-                        onTap: () => setState(() => _kind = k),
+                        onTap: () => setState(() {
+                          _kind = k;
+                          _availability = null;
+                        }),
                       ),
                     ),
                 ],
               ),
             ),
+            if (_kind == ContactKind.drivers)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  Space.gutter,
+                  Space.s3,
+                  Space.gutter,
+                  0,
+                ),
+                child: Wrap(
+                  spacing: Space.s2,
+                  children: [
+                    for (final a in DriverAvailability.values)
+                      FilterChip(
+                        label: Text(a.label),
+                        selected: _availability == a,
+                        onSelected: (on) =>
+                            setState(() => _availability = on ? a : null),
+                      ),
+                  ],
+                ),
+              ),
             if (state.offline && state.fetchedAt != null)
               Padding(
                 padding: const EdgeInsets.only(top: Space.s3),
@@ -232,7 +271,12 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
       ),
       itemCount: rows.length,
       separatorBuilder: (_, _) => Divider(height: 1, color: c.border),
-      itemBuilder: (context, i) => _Row(contact: rows[i]),
+      itemBuilder: (context, i) => InkWell(
+        onTap: () => context.push(
+          '/contacts/${rows[i].kind.key}/${Uri.encodeComponent(rows[i].routeId)}',
+        ),
+        child: _Row(contact: rows[i]),
+      ),
     );
   }
 }
@@ -336,10 +380,14 @@ class _Row extends StatelessWidget {
                     ],
                   ],
                 ),
-                if (contact.subtitle != null || contact.phone != null) ...[
+                if (contact.subtitle != null ||
+                    contact.phone != null ||
+                    contact.availability != null) ...[
                   const SizedBox(height: 2),
                   Text(
                     [
+                      if (contact.availability != null)
+                        contact.availability!.label,
                       if (contact.subtitle != null) contact.subtitle!,
                       if (contact.phone != null) contact.phone!,
                     ].join('  ·  '),

@@ -83,6 +83,29 @@ enum ContactKind {
   };
 }
 
+/// Where a driver is right now, as the fleet sees it: `Driver
+/// .availability_status`, new on the web. Separate from `status` (active,
+/// inactive, blacklisted), which is about whether they work here at all.
+enum DriverAvailability {
+  onboard('onboard', 'On a lorry'),
+  bench('bench', 'On the bench'),
+  offboard('offboard', 'Off duty');
+
+  const DriverAvailability(this.wire, this.label);
+
+  final String wire;
+  final String label;
+
+  /// Null for a driver saved before the field existed. The server defaults it
+  /// to onboard, but a missing value is not a claim the app should make.
+  static DriverAvailability? from(Object? raw) {
+    for (final a in values) {
+      if (a.wire == raw) return a;
+    }
+    return null;
+  }
+}
+
 class Contact {
   const Contact({
     required this.id,
@@ -93,6 +116,8 @@ class Contact {
     this.balance,
     this.tripCount,
     this.inactive = false,
+    this.availability,
+    this.raw = const {},
   });
 
   final String id;
@@ -111,6 +136,17 @@ class Contact {
 
   final int? tripCount;
   final bool inactive;
+
+  /// Drivers only.
+  final DriverAvailability? availability;
+
+  /// The row exactly as the list sent it. The detail screen opens on this,
+  /// offline included, and the edit form fills from it.
+  final Map<dynamic, dynamic> raw;
+
+  /// What the server's single-record routes take. A lorry is addressed by its
+  /// plate, everything else by its business id.
+  String get routeId => id;
 
   bool get hasBalance => balance != null && balance!.paise != 0;
 
@@ -169,9 +205,13 @@ class Contact {
           id: _str(j['party_id']) ?? _str(j['_id']) ?? '',
           name: _str(j['name']) ?? '',
           kind: kind,
-          phone: _str(j['phone']),
+          // Party stores `contact_number`; nothing on the list route renames
+          // it to `phone`, so reading only `phone` showed no number for any
+          // customer.
+          phone: _str(j['phone']) ?? _str(j['contact_number']),
           balance: Money.from(j['balance']),
           tripCount: trips,
+          raw: j,
           subtitle: trips == null
               ? null
               : '$trips ${trips == 1 ? 'trip' : 'trips'}',
@@ -184,6 +224,7 @@ class Contact {
           kind: kind,
           phone: _str(j['phone']) ?? _str(j['contact_number']),
           balance: Money.from(j['balance']),
+          raw: j,
         );
 
       case ContactKind.drivers:
@@ -197,6 +238,8 @@ class Contact {
           balance: Money.from(j['current_balance']),
           subtitle: _str(j['supplier_id']) == null ? null : 'Market driver',
           inactive: status != null && status != 'active',
+          availability: DriverAvailability.from(j['availability_status']),
+          raw: j,
         );
 
       case ContactKind.lorries:
@@ -211,6 +254,7 @@ class Contact {
             if (_str(j['ownership']) != null) _str(j['ownership'])!,
           ].join('  ·  '),
           inactive: (data is Map ? data['blacklist_status'] : null) == true,
+          raw: j,
         );
     }
   }

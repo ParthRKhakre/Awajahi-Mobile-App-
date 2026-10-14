@@ -7,6 +7,7 @@ import '../../core/refresh.dart';
 import '../auth/auth_controller.dart';
 import '../fleet/fleet_repository.dart';
 import 'models/contact.dart';
+import 'models/telemetry.dart';
 
 /// F7-01 … F7-04.
 class ContactsRepository {
@@ -58,6 +59,97 @@ class ContactsRepository {
     await _db.writeCache(cacheKeyFor(kind), _tenantId, data);
     return Contact.decode(data, kind);
   }
+
+  String _one(ContactKind kind, String id) =>
+      '${kind.path}/${Uri.encodeComponent(id)}';
+
+  /// One record, fresh. Every kind answers `{ data }` here, drivers included.
+  Future<Contact?> fetchOne(ContactKind kind, String id) async {
+    final res = await _api.get<Map<dynamic, dynamic>>(_one(kind, id));
+    final data = res['data'];
+    return data is Map ? Contact.fromJson(data, kind) : null;
+  }
+
+  /// `POST /parties`, `/suppliers`, `/drivers` or `/trucks`. Returns the new
+  /// record, or null if the server answered without one.
+  Future<Contact?> create(ContactKind kind, Map<String, dynamic> body) async {
+    final res = await _api.post<Map<dynamic, dynamic>>(kind.path, body: body);
+    await _forget(kind);
+    final data = res['data'];
+    return data is Map ? Contact.fromJson(data, kind) : null;
+  }
+
+  /// The edit verb is not the same everywhere: drivers take PATCH, the other
+  /// three PUT. All four copy only the keys sent, so [body] carries just what
+  /// the form shows.
+  Future<void> update(
+    ContactKind kind,
+    String id,
+    Map<String, dynamic> body,
+  ) async {
+    if (kind == ContactKind.drivers) {
+      await _api.patch<dynamic>(_one(kind, id), body: body);
+    } else {
+      await _api.put<dynamic>(_one(kind, id), body: body);
+    }
+    await _forget(kind);
+  }
+
+  /// A cached list that predates a write would show the old row on the next
+  /// cold start, so it goes, and the next open refetches.
+  Future<void> _forget(ContactKind kind) => kind == ContactKind.lorries
+      ? _fleet.evict()
+      : _db.evictCache(cacheKeyFor(kind), _tenantId);
+
+  /// Where a driver is: `PATCH /drivers/:id` with just the one field.
+  Future<void> setAvailability(String driverId, DriverAvailability a) =>
+      update(ContactKind.drivers, driverId, {'availability_status': a.wire});
+
+  // ── lorry ───────────────────────────────────────────────────────────────
+
+  String _truck(String truckNo, String path) =>
+      '/trucks/${Uri.encodeComponent(truckNo)}/$path';
+
+  /// `GET /fleet-edge/trucks/:truckNo` — the lorry's last telematics reading
+  /// and its active trip, if it has a FleetEdge device. A lorry without one
+  /// answers with a null `latest`, not an error.
+  Future<Telemetry?> telemetry(String truckNo) async {
+    final res = await _api.get<Map<dynamic, dynamic>>(
+      '/fleet-edge/trucks/${Uri.encodeComponent(truckNo)}',
+    );
+    return Telemetry.fromJson(res['data']);
+  }
+
+  /// `GET /fleet-edge/trucks/:truckNo/daily-stats` for today, server time.
+  Future<DailyStats?> dailyStats(String truckNo) async {
+    final res = await _api.get<Map<dynamic, dynamic>>(
+      '/fleet-edge/trucks/${Uri.encodeComponent(truckNo)}/daily-stats',
+    );
+    return DailyStats.fromJson(res['data']);
+  }
+
+  Future<List<MileageLog>> mileageLogs(String truckNo) async {
+    final res = await _api.get<Map<dynamic, dynamic>>(
+      _truck(truckNo, 'mileage-logs'),
+    );
+    return MileageLog.decodeAll(res['data']);
+  }
+
+  /// A fill-up: odometer and litres. The server works out km per litre from
+  /// the previous log and keeps the lorry's running average.
+  Future<void> addMileageLog(
+    String truckNo, {
+    required num odometer,
+    required num litres,
+    required DateTime date,
+  }) => _api.post<dynamic>(
+    _truck(truckNo, 'mileage-logs'),
+    body: {
+      'odometer_reading': odometer,
+      'litres': litres,
+      'date': date.toUtc().toIso8601String(),
+    },
+  );
 }
 
 final contactsRepositoryProvider = Provider<ContactsRepository>((ref) {
