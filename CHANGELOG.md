@@ -3,6 +3,54 @@
 Versions are `major.minor.patch+build`. The build number is what Android uses
 to decide an upgrade, so it only ever increases.
 
+## 0.9.18+22 — 14 Oct 2026
+
+**Level with the web app.** Most of what the web does day to day can now be
+done from the phone. Each change is its own commit with the detail. In brief:
+
+**Trips**
+- **Shortage or damage at unloading.** Marking a trip Unloaded asks whether
+  anything was short or damaged: loaded and delivered quantity (shortage
+  worked out), damaged count, claim, receiver's remarks and photos. The photos
+  file to the trip's Docs tab when there is signal.
+- **Undo a step** from the ⋮ menu, and **tap a step on the timeline** to fix
+  the date it happened.
+- **Charges**: add, edit and delete. **Hire tab** on a hired lorry's trip, to
+  pay its owner. **Profit card** under the receipt: freight, lorry hire,
+  expenses, profit or loss and margin.
+- **E-way bill card**: the number and the days it has left, amber on the last
+  day and red once expired. Attach the PDF (the number is read off it) or type
+  the number.
+- **Bilty center** (receipt icon on Trips): find any LR by number, customer,
+  lorry or e-way bill.
+- The loading slip's driver name and phone show in Details.
+
+**Contacts and fleet**
+- **Driver list fixed.** It was reading the server's answer wrong and showed no
+  drivers, which also emptied every driver picker.
+- Customers, suppliers and drivers **open** (balance, call, WhatsApp, GSTIN,
+  licence expiry) and can be **added and edited**, lorries too.
+- **Driver availability**: on a lorry, on the bench, off duty.
+- **Lorry screen**: live position, fuel and AdBlue, trip progress, today's km
+  and diesel (fuel lost while standing is flagged), and a fill-up log for km
+  per litre.
+- Customers' phone numbers show. They never did.
+
+**Money**
+- **Invoices**: outstanding and overdue, approve a pro forma, void.
+- **Vendor bills**: photograph a bill and the AI fills the form; record
+  payments against it.
+- **Statement** on each customer, supplier, driver and lorry.
+- **AI inbox**: approve or reject what the AI has read.
+- Move money and To a driver send a repeat-safe key, so a second tap after a
+  timeout cannot book them twice once the backend fix below is live.
+
+**Backend fixes these rely on**, on the `awajahi_v2` branch
+`fix/route-permissions` (not yet merged): role checks on `/bank-accounts`,
+`/quick-upload` and `/ai-queue`; repeat-safe contra and party-to-driver;
+split payments saved all or nothing; vendor bills filed under the company
+rather than the member who added them.
+
 ## 0.9.17+21 — 4 Oct 2026
 
 **Catching up with the backend.** Eight changes that bring the app level with

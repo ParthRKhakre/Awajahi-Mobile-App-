@@ -372,7 +372,7 @@ class _Gauge extends StatelessWidget {
         ),
         const SizedBox(height: 5),
         LinearProgressIndicator(
-          value: p == null ? 0 : p / 100,
+          value: p == null ? 0.0 : p / 100,
           minHeight: 6,
           color: colour,
           backgroundColor: c.surface2,
