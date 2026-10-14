@@ -45,7 +45,12 @@ import '../features/khata/screens/shop_list_screen.dart';
 import '../features/money/screens/money_screen.dart';
 import '../features/munshi/munshi_controller.dart';
 import '../features/munshi/screens/munshi_screen.dart';
+import '../features/money/models/books.dart';
+import '../features/money/screens/ai_inbox_screen.dart';
+import '../features/money/screens/bills_screen.dart';
+import '../features/money/screens/invoices_screen.dart';
 import '../features/money/screens/reports_screen.dart';
+import '../features/money/screens/statement_screen.dart';
 import '../features/money/screens/transactions_screen.dart';
 import '../features/trips/screens/bilty_list_screen.dart';
 import '../features/trips/screens/trip_create_screen.dart';
@@ -412,6 +417,27 @@ final routerProvider = Provider<GoRouter>((ref) {
         ],
       ),
 
+      // `/statement/<party|supplier|driver|truck>/<id>?name=` — gated as the
+      // server gates /ledgers, on reports:read.
+      GoRoute(
+        path: '/statement/:of/:id',
+        builder: (_, s) {
+          final of = StatementOf.values.firstWhere(
+            (o) => o.wire == s.pathParameters['of'],
+            orElse: () => StatementOf.party,
+          );
+          return _Guard(
+            allow: (a) => a.canRead(Res.reports),
+            what: 'statements',
+            child: StatementScreen(
+              of: of,
+              id: s.pathParameters['id']!,
+              name: s.uri.queryParameters['name'] ?? '',
+            ),
+          );
+        },
+      ),
+
       GoRoute(
         path: '/documents',
         builder: (_, _) => _Guard(
@@ -609,6 +635,32 @@ final routerProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: 'transactions',
                     builder: (_, _) => const TransactionsScreen(),
+                  ),
+                  GoRoute(
+                    path: 'invoices',
+                    builder: (_, _) => _Guard(
+                      allow: (a) => a.canRead(Res.invoices),
+                      what: 'invoices',
+                      child: const InvoicesScreen(),
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'bills',
+                    builder: (_, _) => _Guard(
+                      allow: (a) => a.canRead(Res.invoices),
+                      what: 'vendor bills',
+                      child: const BillsScreen(),
+                    ),
+                  ),
+                  // The server checks no permission on /ai-queue. The app
+                  // asks for what approving would do: file an expense.
+                  GoRoute(
+                    path: 'ai-inbox',
+                    builder: (_, _) => _Guard(
+                      allow: (a) => a.can(Res.expenses, Act.create),
+                      what: 'the AI inbox',
+                      child: const AiInboxScreen(),
+                    ),
                   ),
                   GoRoute(
                     path: 'reports',

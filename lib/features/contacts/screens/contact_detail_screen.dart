@@ -206,6 +206,26 @@ class _ContactDetailScreenState extends ConsumerState<ContactDetailScreen> {
                 ],
               ),
             ],
+            if (ref.watch(accessProvider).canRead(Res.reports)) ...[
+              const SizedBox(height: Space.s2),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () => context.push(
+                    Uri(
+                      path: '/statement/${switch (widget.kind) {
+                        ContactKind.customers => 'party',
+                        ContactKind.suppliers => 'supplier',
+                        _ => 'driver',
+                      }}/${widget.id}',
+                      queryParameters: {'name': contact.name},
+                    ).toString(),
+                  ),
+                  icon: const Icon(Icons.menu_book_outlined, size: 18),
+                  label: const Text('Statement'),
+                ),
+              ),
+            ],
             if (widget.kind == ContactKind.drivers) ...[
               const SizedBox(height: Space.s4),
               Text('Right now', style: t.label.copyWith(color: c.textMuted)),

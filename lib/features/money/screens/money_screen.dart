@@ -126,6 +126,40 @@ class MoneyScreen extends ConsumerWidget {
               label: const Text('All transactions'),
             ),
           ),
+        // The books: invoices, vendor bills, and what the AI has read.
+        if (access.canRead(Res.invoices)) ...[
+          const SizedBox(height: Space.s2),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => context.push('/money/invoices'),
+                  icon: const Icon(Icons.request_quote_outlined, size: 18),
+                  label: const Text('Invoices'),
+                ),
+              ),
+              const SizedBox(width: Space.s2),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => context.push('/money/bills'),
+                  icon: const Icon(Icons.receipt_outlined, size: 18),
+                  label: const Text('Vendor bills'),
+                ),
+              ),
+            ],
+          ),
+        ],
+        if (access.can(Res.expenses, Act.create)) ...[
+          const SizedBox(height: Space.s2),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () => context.push('/money/ai-inbox'),
+              icon: const Icon(Icons.auto_awesome_outlined, size: 18),
+              label: const Text('AI inbox'),
+            ),
+          ),
+        ],
         if (o.isEmpty) ...[
           const SizedBox(height: Space.s6),
           Center(

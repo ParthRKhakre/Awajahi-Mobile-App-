@@ -108,6 +108,21 @@ class LorryDetailScreen extends ConsumerWidget {
             _TodayPanel(truckNo: truckNo),
             const SizedBox(height: Space.s3),
             _MileagePanel(truckNo: truckNo, canLog: canEdit),
+            // The ledger keys a lorry by truck_id, not by plate.
+            if (access.canRead(Res.reports) &&
+                row?.raw['truck_id'] != null) ...[
+              const SizedBox(height: Space.s3),
+              OutlinedButton.icon(
+                onPressed: () => context.push(
+                  Uri(
+                    path: '/statement/truck/${row!.raw['truck_id']}',
+                    queryParameters: {'name': truckNo},
+                  ).toString(),
+                ),
+                icon: const Icon(Icons.menu_book_outlined, size: 18),
+                label: const Text('Statement'),
+              ),
+            ],
             if (access.canRead(Res.compliance)) ...[
               const SizedBox(height: Space.s3),
               OutlinedButton.icon(
