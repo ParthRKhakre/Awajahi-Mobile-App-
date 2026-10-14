@@ -149,7 +149,7 @@ class MoneyScreen extends ConsumerWidget {
             ],
           ),
         ],
-        if (access.can(Res.expenses, Act.create)) ...[
+        if (access.can(Res.expenses, Act.update)) ...[
           const SizedBox(height: Space.s2),
           SizedBox(
             width: double.infinity,

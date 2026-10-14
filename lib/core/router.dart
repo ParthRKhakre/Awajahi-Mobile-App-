@@ -652,12 +652,14 @@ final routerProvider = Provider<GoRouter>((ref) {
                       child: const BillsScreen(),
                     ),
                   ),
-                  // The server checks no permission on /ai-queue. The app
-                  // asks for what approving would do: file an expense.
+                  // Deciding an item creates or reverses an expense, so the
+                  // gate is expenses:update, as on the server (awajahi_v2
+                  // fix/route-permissions; before that the server checked
+                  // nothing). A driver can file expenses, not approve them.
                   GoRoute(
                     path: 'ai-inbox',
                     builder: (_, _) => _Guard(
-                      allow: (a) => a.can(Res.expenses, Act.create),
+                      allow: (a) => a.can(Res.expenses, Act.update),
                       what: 'the AI inbox',
                       child: const AiInboxScreen(),
                     ),
