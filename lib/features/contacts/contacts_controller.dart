@@ -43,8 +43,18 @@ class ContactsRepository {
       final trucks = await _fleet.fetch();
       return Contact.decode(trucks, kind);
     }
-    final res = await _api.get<Map<dynamic, dynamic>>(kind.path);
-    final data = res['data'];
+    final res = await _api.get<Map<dynamic, dynamic>>(
+      kind.path,
+      query: kind == ContactKind.drivers ? const {'limit': 1000} : null,
+    );
+    // The mounted GET /drivers (routes/driverRoutes.js → driverService) is
+    // the odd one out: it pages by default, 20 at a time, and answers
+    // `{ drivers, total, page, total_pages }` with no `data` key at all. Read
+    // as `data`, the driver list and every driver picker came up empty. Ask
+    // for the whole list and read whichever key is there.
+    final data = kind == ContactKind.drivers
+        ? (res['drivers'] ?? res['data'])
+        : res['data'];
     await _db.writeCache(cacheKeyFor(kind), _tenantId, data);
     return Contact.decode(data, kind);
   }
