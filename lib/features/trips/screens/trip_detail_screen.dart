@@ -54,6 +54,9 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
         setState(() => _fetched = t);
         ref.read(tripListProvider.notifier).patch(t);
       }
+      // Whatever just changed (a status, a charge, a payment) can move the
+      // profit, and it is cheap to ask again.
+      ref.invalidate(tripProfitProvider(widget.id));
     } catch (_) {
       // Offline or a bad response. The cached row from the list still shows.
     } finally {
@@ -157,9 +160,15 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
             if (ref.watch(accessProvider).canSeeMoney) ...[
               const SizedBox(height: Space.s3),
               _MoneyReceipt(trip: trip),
+              _ProfitCard(tripId: trip.id),
             ],
             const SizedBox(height: Space.s4),
-            TripTabs(tripId: trip.id, documentCount: trip.documentCount),
+            TripTabs(
+              tripId: trip.id,
+              documentCount: trip.documentCount,
+              hired: trip.isHired,
+              onChanged: _refresh,
+            ),
             const SizedBox(height: Space.s5),
             _Details(trip: trip),
           ],
@@ -1040,6 +1049,131 @@ class _ExceptionCard extends StatelessWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// What the trip made, from `GET /trips/:id/pnl`. The receipt above it is
+/// what the customer owes; this is what the fleet keeps, after the lorry
+/// hire and every expense logged on the trip.
+///
+/// Fetched, not summed on the phone: expenses can be filed by anyone from
+/// anywhere, and only the server sees all of them. With no signal the card
+/// simply is not there, while the receipt still is.
+class _ProfitCard extends ConsumerWidget {
+  const _ProfitCard({required this.tripId});
+
+  final String tripId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = ref.watch(tripProfitProvider(tripId)).valueOrNull;
+    if (p == null) return const SizedBox.shrink();
+
+    final c = context.colors;
+    final t = context.text;
+    final net = p.netProfit;
+    final loss = net.paise < 0;
+    final top = p.byCategory.take(3).toList();
+
+    return Padding(
+      padding: const EdgeInsets.only(top: Space.s3),
+      child: Container(
+        padding: const EdgeInsets.all(Space.s4),
+        decoration: BoxDecoration(
+          color: c.card,
+          borderRadius: Radii.cardBorder,
+          border: Border.all(color: c.border),
+        ),
+        child: Column(
+          children: [
+            _Line(label: 'Freight', value: p.freight.format()),
+            if (p.chargesToBill.paise != 0) ...[
+              const SizedBox(height: 9),
+              _Line(
+                label: 'Charges billed',
+                value: p.chargesToBill.format(signed: true),
+              ),
+            ],
+            if (p.chargesNotToBill.paise != 0) ...[
+              const SizedBox(height: 9),
+              _Line(
+                label: 'Charges deducted',
+                value: '−${p.chargesNotToBill.format()}',
+                colour: c.textMuted,
+              ),
+            ],
+            if (p.hireCost.paise != 0) ...[
+              const SizedBox(height: 9),
+              _Line(
+                label: 'Lorry hire',
+                value: '−${p.hireCost.format()}',
+                colour: c.textMuted,
+              ),
+            ],
+            const SizedBox(height: 9),
+            _Line(
+              label: 'Expenses',
+              value: p.expenses.paise == 0 ? '—' : '−${p.expenses.format()}',
+              colour: c.textMuted,
+            ),
+            for (final (name, amount) in top) ...[
+              const SizedBox(height: 5),
+              Row(
+                children: [
+                  const SizedBox(width: Space.s3),
+                  Expanded(
+                    child: Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: t.caption.copyWith(color: c.textDim),
+                    ),
+                  ),
+                  Text(
+                    amount.format(),
+                    style: t.caption.copyWith(color: c.textDim).tnum,
+                  ),
+                ],
+              ),
+            ],
+            if (p.otherIncome.paise != 0) ...[
+              const SizedBox(height: 9),
+              _Line(
+                label: 'Other income',
+                value: p.otherIncome.format(signed: true),
+                colour: c.success,
+              ),
+            ],
+            const _Rule(),
+            Row(
+              children: [
+                Text(
+                  loss ? 'Loss' : 'Profit',
+                  style: t.body.copyWith(color: c.text),
+                ),
+                if (p.freight.paise > 0) ...[
+                  const SizedBox(width: 6),
+                  Text(
+                    '${p.marginPct}%',
+                    style: t.caption.copyWith(color: c.textDim).tnum,
+                  ),
+                ],
+                const Spacer(),
+                Text(
+                  net.format(),
+                  style: t.display
+                      .copyWith(
+                        fontSize: 20,
+                        color: loss ? c.danger : c.success,
+                      )
+                      .tnum,
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

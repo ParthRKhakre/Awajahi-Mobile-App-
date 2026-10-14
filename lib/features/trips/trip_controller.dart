@@ -94,6 +94,76 @@ class TripRepository {
   Future<List<LedgerEntry>> expenses(String id) async =>
       TripExpenses.decode(await _ledger(id, 'expenses'));
 
+  Future<List<LedgerEntry>> hirePayments(String id) async =>
+      TripHirePayments.decode(await _ledger(id, 'supplier-payments'));
+
+  /// `GET /trips/:id/pnl`, gated on `trips:read` only. Callers hide it from a
+  /// role that cannot see money; the server does not.
+  Future<TripProfit?> profit(String id) async =>
+      TripProfit.fromJson(await _ledger(id, 'pnl'));
+
+  // ── charges and lorry-hire payments ────────────────────────────────────
+  //
+  // Sent straight to the server, not queued: each one changes the balance on
+  // the screen the person is looking at, and they edit or delete rows that
+  // only exist server-side. POSTs require an idempotency key; the PATCH and
+  // DELETE routes honour one if sent.
+
+  String _sub(String tripId, String path) =>
+      '/trips/${Uri.encodeComponent(tripId)}/$path';
+
+  Future<void> addCharge(
+    String tripId,
+    Map<String, dynamic> body, {
+    required String idempotencyKey,
+  }) => _api.post<dynamic>(
+    _sub(tripId, 'charges'),
+    body: body,
+    idempotencyKey: idempotencyKey,
+  );
+
+  Future<void> updateCharge(
+    String tripId,
+    String chargeId,
+    Map<String, dynamic> body, {
+    required String idempotencyKey,
+  }) => _api.patch<dynamic>(
+    _sub(tripId, 'charges/${Uri.encodeComponent(chargeId)}'),
+    body: body,
+    idempotencyKey: idempotencyKey,
+  );
+
+  Future<void> deleteCharge(String tripId, String chargeId) =>
+      _api.delete<dynamic>(
+        _sub(tripId, 'charges/${Uri.encodeComponent(chargeId)}'),
+      );
+
+  Future<void> addHirePayment(
+    String tripId,
+    Map<String, dynamic> body, {
+    required String idempotencyKey,
+  }) => _api.post<dynamic>(
+    _sub(tripId, 'supplier-payments'),
+    body: body,
+    idempotencyKey: idempotencyKey,
+  );
+
+  Future<void> updateHirePayment(
+    String tripId,
+    String paymentId,
+    Map<String, dynamic> body, {
+    required String idempotencyKey,
+  }) => _api.patch<dynamic>(
+    _sub(tripId, 'supplier-payments/${Uri.encodeComponent(paymentId)}'),
+    body: body,
+    idempotencyKey: idempotencyKey,
+  );
+
+  Future<void> deleteHirePayment(String tripId, String paymentId) =>
+      _api.delete<dynamic>(
+        _sub(tripId, 'supplier-payments/${Uri.encodeComponent(paymentId)}'),
+      );
+
   /// Pickers for the create form.
   ///
   /// Parties and suppliers come back unpaginated — `pageParams()` returns null
@@ -418,11 +488,20 @@ final tripByIdProvider = Provider.family<Trip?, String>((ref, id) {
   return null;
 });
 
+/// What a trip made. Refetched whenever the detail screen refreshes, which it
+/// does after every change made on it.
+final tripProfitProvider = FutureProvider.autoDispose.family<TripProfit?, String>(
+  (ref, id) => ref.watch(tripRepositoryProvider).profit(id),
+);
+
 /// Which tab of the detail screen is showing.
 enum TripTab {
   charges('Charges'),
   payments('Payments'),
   expenses('Expenses'),
+
+  /// Payments to a hired lorry's owner. Only on a hired trip.
+  hire('Hire'),
   docs('Docs');
 
   const TripTab(this.label);
@@ -482,6 +561,7 @@ class TripLedgersController
         TripTab.charges => await repo.charges(arg),
         TripTab.payments => await repo.payments(arg),
         TripTab.expenses => await repo.expenses(arg),
+        TripTab.hire => await repo.hirePayments(arg),
         TripTab.docs => <LedgerEntry>[],
       };
       state = {...state, tab: LedgerState(ledger: Ledger.of(rows))};

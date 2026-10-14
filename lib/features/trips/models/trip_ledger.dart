@@ -21,6 +21,7 @@ class LedgerEntry {
     this.tag,
     this.signPositive = false,
     this.hasAttachment = false,
+    this.source = const {},
   });
 
   final String id;
@@ -44,6 +45,10 @@ class LedgerEntry {
   final bool signPositive;
 
   final bool hasAttachment;
+
+  /// The row as the server sent it, for the edit sheet to start from. Charges
+  /// and lorry-hire payments are editable; the other ledgers ignore this.
+  final Map<dynamic, dynamic> source;
 }
 
 /// `GET /trips/:id/charges` — a bare array, newest first.
@@ -71,6 +76,7 @@ class TripCharges {
           note: _str(row['notes']),
           tag: billed ? 'On the bill' : 'Not billed',
           signPositive: billed,
+          source: row,
         ),
       );
     }
@@ -140,6 +146,121 @@ class TripExpenses {
       );
     }
     return out;
+  }
+}
+
+/// `GET /trips/:id/supplier-payments` — what the fleet has paid the owner of
+/// a hired lorry for this trip. Money going out, so never signed positive.
+class TripHirePayments {
+  static List<LedgerEntry> decode(Object? data) {
+    if (data is! List) return const [];
+    final out = <LedgerEntry>[];
+    for (final row in data) {
+      if (row is! Map) continue;
+      final id = row['payment_id']?.toString() ?? row['_id']?.toString() ?? '';
+      if (id.isEmpty) continue;
+      final method = _str(row['payment_type']);
+      final ref = _str(row['ref_no']);
+      out.add(
+        LedgerEntry(
+          id: id,
+          title: method ?? 'Payment',
+          amount: Money.from(row['amount']),
+          txnNo: _str(row['txn_no']),
+          date: _date(row['date']),
+          note: _str(row['notes']),
+          tag: ref == null ? null : 'Ref $ref',
+          source: row,
+        ),
+      );
+    }
+    return out;
+  }
+}
+
+/// What the web offers for a trip charge. `expense_type` is free text on the
+/// server, so these are suggestions and an old row's own type is kept.
+const chargeTypes = [
+  'Detention',
+  'Loading Charges',
+  'Unloading Charges',
+  'Halting Charges',
+  'Weight Shortage',
+  'Damage',
+  'Weighbridge',
+  'Green Tax',
+  'Border Tax',
+  'Survey Charges',
+  'Other',
+];
+
+/// The web's list for paying a lorry's owner. Also free text on the server.
+const hirePaymentTypes = [
+  'Cash',
+  'UPI',
+  'NEFT',
+  'RTGS',
+  'Cheque',
+  'Bank Transfer',
+];
+
+/// `GET /trips/:id/pnl` — what the trip made, worked out on the server from
+/// every charge, payment and expense on it. Plain rupees on the wire.
+class TripProfit {
+  const TripProfit({
+    required this.freight,
+    required this.hireCost,
+    required this.chargesToBill,
+    required this.chargesNotToBill,
+    required this.expenses,
+    required this.otherIncome,
+    required this.netProfit,
+    required this.marginPct,
+    this.byCategory = const [],
+  });
+
+  final Money freight;
+
+  /// `truck_hire_cost`; zero on the fleet's own lorry.
+  final Money hireCost;
+  final Money chargesToBill;
+  final Money chargesNotToBill;
+  final Money expenses;
+
+  /// Credits logged against the trip. Rare, and shown only when present.
+  final Money otherIncome;
+  final Money netProfit;
+  final num marginPct;
+
+  /// Expenses by sub-category, largest first.
+  final List<(String, Money)> byCategory;
+
+  static TripProfit? fromJson(Object? j) {
+    if (j is! Map) return null;
+    final cats = <(String, Money)>[];
+    final raw = j['by_category'];
+    if (raw is Map) {
+      raw.forEach((k, v) {
+        final name = k?.toString().trim() ?? '';
+        final m = Money.from(v);
+        if (name.isNotEmpty && name != 'null' && m.paise != 0) {
+          cats.add((name, m));
+        }
+      });
+      cats.sort((a, b) => b.$2.paise.compareTo(a.$2.paise));
+    }
+    final pct = j['margin_pct'];
+    return TripProfit(
+      freight: Money.from(j['customer_freight']),
+      hireCost: Money.from(j['supplier_freight']),
+      chargesToBill: Money.from(j['charges_to_bill']),
+      chargesNotToBill: Money.from(j['charges_not_to_bill']),
+      expenses: Money.from(j['total_expenses']),
+      otherIncome: Money.from(j['other_income']),
+      netProfit: Money.from(j['net_profit']),
+      marginPct: pct is num ? pct : (num.tryParse('${pct ?? ''}') ?? 0),
+      byCategory: cats,
+    );
   }
 }
 

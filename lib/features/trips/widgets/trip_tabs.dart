@@ -7,16 +7,31 @@ import '../../../core/theme/tokens.dart';
 import '../../../core/time/ist.dart';
 import '../../../ui/widgets/states.dart';
 import '../../auth/auth_controller.dart';
+import '../../auth/session.dart';
 import '../../documents/document_controller.dart';
 import '../../documents/models/document.dart';
 import '../models/trip_ledger.dart';
 import '../trip_controller.dart';
+import 'trip_money_sheets.dart';
 
 /// Board 12's segmented control and the panel under it.
 class TripTabs extends ConsumerStatefulWidget {
-  const TripTabs({super.key, required this.tripId, this.documentCount});
+  const TripTabs({
+    super.key,
+    required this.tripId,
+    this.documentCount,
+    this.hired = false,
+    this.onChanged,
+  });
 
   final String tripId;
+
+  /// A hired lorry's trip gets the Hire tab: what was paid to its owner.
+  final bool hired;
+
+  /// Called after a charge or hire payment is added, edited or deleted, so
+  /// the screen can refetch the balance and profit those change.
+  final VoidCallback? onChanged;
 
   /// `document_count` off `GET /trips/:id`, or null until that has answered.
   final int? documentCount;
@@ -43,7 +58,12 @@ class _TripTabsState extends ConsumerState<TripTabs> {
     final showMoney = ref.read(accessProvider).canSeeMoney;
     _tabs = [
       for (final tab in TripTab.values)
-        if (showMoney || tab != TripTab.charges) tab,
+        if (switch (tab) {
+          TripTab.charges => showMoney,
+          TripTab.hire => showMoney && widget.hired,
+          _ => true,
+        })
+          tab,
     ];
     _tab = _tabs.first;
     Future.microtask(
@@ -56,10 +76,37 @@ class _TripTabsState extends ConsumerState<TripTabs> {
     ref.read(tripLedgersProvider(widget.tripId).notifier).ensure(tab);
   }
 
+  /// Charges and hire payments are the two ledgers the app edits. Both are
+  /// gated on `trips:update` server-side.
+  TripMoneyKind? get _editable => switch (_tab) {
+    TripTab.charges => TripMoneyKind.charge,
+    TripTab.hire => TripMoneyKind.hire,
+    _ => null,
+  };
+
+  Future<void> _edit(LedgerEntry? entry) async {
+    final kind = _editable;
+    if (kind == null) return;
+    final changed = await showTripMoneySheet(
+      context,
+      tripId: widget.tripId,
+      kind: kind,
+      existing: entry,
+    );
+    if (!changed || !mounted) return;
+    ref
+        .read(tripLedgersProvider(widget.tripId).notifier)
+        .ensure(_tab, force: true);
+    widget.onChanged?.call();
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final states = ref.watch(tripLedgersProvider(widget.tripId));
+    final canEdit =
+        _editable != null &&
+        ref.watch(permissionsProvider).can(Res.trips, Act.update);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -84,7 +131,12 @@ class _TripTabsState extends ConsumerState<TripTabs> {
                   tripId: widget.tripId,
                   serverCount: widget.documentCount,
                 )
-              : _LedgerPanel(tab: _tab, state: states[_tab]),
+              : _LedgerPanel(
+                  tab: _tab,
+                  state: states[_tab],
+                  onTap: canEdit ? _edit : null,
+                  onAdd: canEdit ? () => _edit(null) : null,
+                ),
         ),
       ],
     );
@@ -200,10 +252,33 @@ class _CountPill extends StatelessWidget {
 }
 
 class _LedgerPanel extends StatelessWidget {
-  const _LedgerPanel({required this.tab, required this.state});
+  const _LedgerPanel({
+    required this.tab,
+    required this.state,
+    this.onTap,
+    this.onAdd,
+  });
 
   final TripTab tab;
   final LedgerState? state;
+
+  /// Null where the ledger is read-only, or the role may not edit it.
+  final ValueChanged<LedgerEntry>? onTap;
+  final VoidCallback? onAdd;
+
+  Widget _addButton() => Padding(
+    padding: const EdgeInsets.only(bottom: Space.s3),
+    child: Align(
+      alignment: Alignment.centerLeft,
+      child: TextButton.icon(
+        onPressed: onAdd,
+        icon: const Icon(Icons.add, size: 18),
+        label: Text(
+          tab == TripTab.hire ? 'Pay the lorry owner' : 'Add a charge',
+        ),
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -241,14 +316,20 @@ class _LedgerPanel extends StatelessWidget {
 
     final ledger = state!.ledger ?? Ledger.empty;
     if (ledger.isEmpty) {
-      return _Note(
+      final note = _Note(
         icon: Icons.receipt_long_outlined,
         text: switch (tab) {
           TripTab.charges => 'No charges on this trip.',
           TripTab.payments => 'Nothing received against this trip yet.',
           TripTab.expenses => 'No expenses logged for this trip.',
+          TripTab.hire => 'Nothing paid to the lorry owner yet.',
           TripTab.docs => 'No papers filed against this trip.',
         },
+      );
+      if (onAdd == null) return note;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [note, _addButton()],
       );
     }
 
@@ -256,7 +337,12 @@ class _LedgerPanel extends StatelessWidget {
       children: [
         for (var i = 0; i < ledger.entries.length; i++) ...[
           if (i != 0) Divider(height: 1, color: c.border),
-          _Row(entry: ledger.entries[i]),
+          onTap == null
+              ? _Row(entry: ledger.entries[i])
+              : InkWell(
+                  onTap: () => onTap!(ledger.entries[i]),
+                  child: _Row(entry: ledger.entries[i]),
+                ),
         ],
         Divider(height: 1, color: c.border),
         Padding(
@@ -276,6 +362,11 @@ class _LedgerPanel extends StatelessWidget {
             ],
           ),
         ),
+        if (onAdd != null) ...[
+          Divider(height: 1, color: c.border),
+          const SizedBox(height: Space.s2),
+          _addButton(),
+        ],
       ],
     );
   }
