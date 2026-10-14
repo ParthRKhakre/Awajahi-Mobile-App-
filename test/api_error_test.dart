@@ -18,11 +18,13 @@ RequestOptions _req([String path = '/trucks']) => RequestOptions(path: path);
 void main() {
   group('transport failures become offline, not crashes', () {
     test('a refused connection', () {
-      final e = ApiError.from(DioException(
-        requestOptions: _req(),
-        type: DioExceptionType.connectionError,
-        error: const SocketException('Connection refused'),
-      ));
+      final e = ApiError.from(
+        DioException(
+          requestOptions: _req(),
+          type: DioExceptionType.connectionError,
+          error: const SocketException('Connection refused'),
+        ),
+      );
       expect(e.code, ApiErrorCode.offline);
       expect(e.isTransport, isTrue);
       expect(e.message, "Couldn't reach the server.");
@@ -41,7 +43,8 @@ void main() {
         DioExceptionType.receiveTimeout,
       ]) {
         final e = ApiError.from(
-            DioException(requestOptions: _req(), type: type));
+          DioException(requestOptions: _req(), type: type),
+        );
         expect(e.code, ApiErrorCode.timeout, reason: type.name);
         expect(e.isTransport, isTrue, reason: type.name);
       }
@@ -49,11 +52,13 @@ void main() {
 
     test('a transport failure is never mistaken for a fatal auth error', () {
       // Otherwise a dead zone would log the user out.
-      final e = ApiError.from(DioException(
-        requestOptions: _req(),
-        type: DioExceptionType.connectionError,
-        error: const SocketException('down'),
-      ));
+      final e = ApiError.from(
+        DioException(
+          requestOptions: _req(),
+          type: DioExceptionType.connectionError,
+          error: const SocketException('down'),
+        ),
+      );
       expect(e.isFatalAuth, isFalse);
     });
 
@@ -66,33 +71,39 @@ void main() {
 
   group('server envelopes decode by shape, not by key name', () {
     test('shape 1 — {error, code}', () {
-      final e = ApiError.fromResponse(
-        {'success': false, 'error': 'Invalid credentials', 'code': 'INVALID_CREDENTIALS'},
-        status: 401,
-      );
+      final e = ApiError.fromResponse({
+        'success': false,
+        'error': 'Invalid credentials',
+        'code': 'INVALID_CREDENTIALS',
+      }, status: 401);
       expect(e.rawCode, 'INVALID_CREDENTIALS');
       expect(e.message, 'Invalid credentials');
     });
 
     test('shape 2 — {message} only', () {
-      final e = ApiError.fromResponse({'success': false, 'message': 'Trip is locked'}, status: 409);
+      final e = ApiError.fromResponse({
+        'success': false,
+        'message': 'Trip is locked',
+      }, status: 409);
       expect(e.message, 'Trip is locked');
     });
 
     test('shape 3 — `error` holds prose', () {
-      final e = ApiError.fromResponse(
-        {'success': false, 'error': 'Truck not found', 'details': 'x'},
-        status: 404,
-      );
+      final e = ApiError.fromResponse({
+        'success': false,
+        'error': 'Truck not found',
+        'details': 'x',
+      }, status: 404);
       expect(e.message, 'Truck not found');
       expect(e.rawCode, isNull, reason: 'prose must not be read as a code');
     });
 
     test('shape 4 — {error_code}', () {
-      final e = ApiError.fromResponse(
-        {'success': false, 'error': 'Bad file', 'error_code': 'UNSUPPORTED_TYPE'},
-        status: 400,
-      );
+      final e = ApiError.fromResponse({
+        'success': false,
+        'error': 'Bad file',
+        'error_code': 'UNSUPPORTED_TYPE',
+      }, status: 400);
       expect(e.rawCode, 'UNSUPPORTED_TYPE');
       expect(e.message, 'Bad file');
     });
@@ -100,10 +111,11 @@ void main() {
     test('shape 5 — `error` holds the CODE and `message` the prose', () {
       // driverRoutes does this. The naive "error ?? message" rule would show
       // the user a bare machine code.
-      final e = ApiError.fromResponse(
-        {'success': false, 'error': 'DRIVER_HAS_ACTIVE_TRIP', 'message': 'That driver is on a trip.'},
-        status: 409,
-      );
+      final e = ApiError.fromResponse({
+        'success': false,
+        'error': 'DRIVER_HAS_ACTIVE_TRIP',
+        'message': 'That driver is on a trip.',
+      }, status: 409);
       expect(e.rawCode, 'DRIVER_HAS_ACTIVE_TRIP');
       expect(e.message, 'That driver is on a trip.');
       expect(e.message, isNot(contains('_')));
@@ -111,15 +123,21 @@ void main() {
 
     test('named codes are recognised', () {
       expect(
-        ApiError.fromResponse({'code': 'PASSWORD_CHANGE_REQUIRED'}, status: 403).code,
+        ApiError.fromResponse({
+          'code': 'PASSWORD_CHANGE_REQUIRED',
+        }, status: 403).code,
         ApiErrorCode.passwordChangeRequired,
       );
       expect(
-        ApiError.fromResponse({'code': 'IDEMPOTENCY_KEY_REUSED'}, status: 422).code,
+        ApiError.fromResponse({
+          'code': 'IDEMPOTENCY_KEY_REUSED',
+        }, status: 422).code,
         ApiErrorCode.idempotencyKeyReused,
       );
       expect(
-        ApiError.fromResponse({'code': 'REFRESH_TOKEN_REUSE'}, status: 401).isFatalAuth,
+        ApiError.fromResponse({
+          'code': 'REFRESH_TOKEN_REUSE',
+        }, status: 401).isFatalAuth,
         isTrue,
       );
     });

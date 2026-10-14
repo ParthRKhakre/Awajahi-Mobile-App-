@@ -75,9 +75,7 @@ class _ContactDetailScreenState extends ConsumerState<ContactDetailScreen> {
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
     try {
-      await ref
-          .read(contactsRepositoryProvider)
-          .setAvailability(widget.id, a);
+      await ref.read(contactsRepositoryProvider).setAvailability(widget.id, a);
       ref.invalidate(contactsProvider(ContactKind.drivers));
       await _refresh();
     } on ApiError catch (e) {
@@ -185,9 +183,8 @@ class _ContactDetailScreenState extends ConsumerState<ContactDetailScreen> {
                 children: [
                   Expanded(
                     child: FilledButton.icon(
-                      onPressed: () => launchUrl(
-                        Uri(scheme: 'tel', path: contact.phone),
-                      ),
+                      onPressed: () =>
+                          launchUrl(Uri(scheme: 'tel', path: contact.phone)),
                       icon: const Icon(Icons.phone_outlined, size: 18),
                       label: Text(contact.phone!),
                     ),
@@ -196,9 +193,7 @@ class _ContactDetailScreenState extends ConsumerState<ContactDetailScreen> {
                   IconButton.outlined(
                     tooltip: 'WhatsApp',
                     onPressed: () => launchUrl(
-                      Uri.parse(
-                        'https://wa.me/${_waNumber(contact.phone!)}',
-                      ),
+                      Uri.parse('https://wa.me/${_waNumber(contact.phone!)}'),
                       mode: LaunchMode.externalApplication,
                     ),
                     icon: const Icon(Icons.chat_outlined, size: 18),
@@ -213,11 +208,12 @@ class _ContactDetailScreenState extends ConsumerState<ContactDetailScreen> {
                 child: OutlinedButton.icon(
                   onPressed: () => context.push(
                     Uri(
-                      path: '/statement/${switch (widget.kind) {
-                        ContactKind.customers => 'party',
-                        ContactKind.suppliers => 'supplier',
-                        _ => 'driver',
-                      }}/${widget.id}',
+                      path:
+                          '/statement/${switch (widget.kind) {
+                            ContactKind.customers => 'party',
+                            ContactKind.suppliers => 'supplier',
+                            _ => 'driver',
+                          }}/${widget.id}',
                       queryParameters: {'name': contact.name},
                     ).toString(),
                   ),
@@ -238,8 +234,7 @@ class _ContactDetailScreenState extends ConsumerState<ContactDetailScreen> {
                     ChoiceChip(
                       label: Text(a.label),
                       selected: a == contact.availability,
-                      onSelected:
-                          !canEdit || _busy || a == contact.availability
+                      onSelected: !canEdit || _busy || a == contact.availability
                           ? null
                           : (_) => _setAvailability(a),
                     ),

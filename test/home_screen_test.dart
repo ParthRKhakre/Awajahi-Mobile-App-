@@ -22,33 +22,33 @@ import 'package:flutter_test/flutter_test.dart';
 /// cards on a device.
 
 Map<String, Object?> bundle() => {
-      'summary': {
-        'fleet': {'total': 13, 'on_trip': 7, 'available': 5},
-        'trips': {'active': 8, 'in_transit': 3, 'completed_this_month': 14},
-        'parties': {'total': 22},
-        'revenue': {'current_month_inr': 1842000, 'mom_growth_pct': 16.6},
-      },
-      'receivables': {
-        'pending_receivable': '984000.00',
-        'ageing': {
-          'b0_30': '708000.00',
-          'b31_60': '164000.00',
-          'b61_90': '78000.00',
-          'b91_plus': '34000.00',
-        },
-      },
-      'money': {'money_in': 2400000, 'cash_in': 1842000, 'money_out': 1196500},
-      'activity': [
-        {
-          'id': 'a1',
-          'action': 'PAID',
-          'entity': 'INVOICE',
-          'summary': 'Rupees 40,000 received from Sharma Transport Co.',
-          'actor_name': 'Ravi Kumar',
-          'created_at': '2026-08-27T04:00:00.000Z',
-        },
-      ],
-    };
+  'summary': {
+    'fleet': {'total': 13, 'on_trip': 7, 'available': 5},
+    'trips': {'active': 8, 'in_transit': 3, 'completed_this_month': 14},
+    'parties': {'total': 22},
+    'revenue': {'current_month_inr': 1842000, 'mom_growth_pct': 16.6},
+  },
+  'receivables': {
+    'pending_receivable': '984000.00',
+    'ageing': {
+      'b0_30': '708000.00',
+      'b31_60': '164000.00',
+      'b61_90': '78000.00',
+      'b91_plus': '34000.00',
+    },
+  },
+  'money': {'money_in': 2400000, 'cash_in': 1842000, 'money_out': 1196500},
+  'activity': [
+    {
+      'id': 'a1',
+      'action': 'PAID',
+      'entity': 'INVOICE',
+      'summary': 'Rupees 40,000 received from Sharma Transport Co.',
+      'actor_name': 'Ravi Kumar',
+      'created_at': '2026-08-27T04:00:00.000Z',
+    },
+  ],
+};
 
 void main() {
   late AppDatabase db;
@@ -60,9 +60,9 @@ void main() {
   setUpAll(() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
-      const MethodChannel('plugins.flutter.io/path_provider'),
-      (_) async => Directory.systemTemp.createTempSync('awajahi_test').path,
-    );
+          const MethodChannel('plugins.flutter.io/path_provider'),
+          (_) async => Directory.systemTemp.createTempSync('awajahi_test').path,
+        );
   });
 
   setUp(() async {
@@ -85,21 +85,23 @@ void main() {
         ],
         child: MaterialApp(
           theme: buildAppTheme(Brightness.dark),
-          home: Consumer(builder: (context, ref, _) {
-            final state = ref.watch(homeControllerProvider);
-            // Renders the decoded state as text rather than the screen, so a
-            // failure names the section that went missing instead of pointing
-            // at a layout.
-            return Directionality(
-              textDirection: TextDirection.ltr,
-              child: Text(
-                'summary=${state.data.summary != null} '
-                'money=${state.data.money != null} '
-                'receivables=${state.data.receivables != null} '
-                'activity=${state.data.activity?.length}',
-              ),
-            );
-          }),
+          home: Consumer(
+            builder: (context, ref, _) {
+              final state = ref.watch(homeControllerProvider);
+              // Renders the decoded state as text rather than the screen, so a
+              // failure names the section that went missing instead of pointing
+              // at a layout.
+              return Directionality(
+                textDirection: TextDirection.ltr,
+                child: Text(
+                  'summary=${state.data.summary != null} '
+                  'money=${state.data.money != null} '
+                  'receivables=${state.data.receivables != null} '
+                  'activity=${state.data.activity?.length}',
+                ),
+              );
+            },
+          ),
         ),
       ),
     );
@@ -144,7 +146,11 @@ void main() {
     await pumpScreen(tester, owner);
 
     expect(find.text('7'), findsOneWidget, reason: 'fleet on trip');
-    expect(find.textContaining('9,84,000'), findsWidgets, reason: 'receivables');
+    expect(
+      find.textContaining('9,84,000'),
+      findsWidgets,
+      reason: 'receivables',
+    );
     expect(find.text('Owed to you'), findsOneWidget);
     expect(find.text('This month'), findsOneWidget, reason: 'money strip');
     expect(find.text('Recent activity'), findsOneWidget);
@@ -187,10 +193,12 @@ void main() {
           body: Center(
             child: SizedBox(
               width: 300,
-              child: Meter(segments: [
-                (value: 0.7, colour: const Color(0xFF12B76A)),
-                (value: 0.3, colour: const Color(0xFFE5476D)),
-              ]),
+              child: Meter(
+                segments: [
+                  (value: 0.7, colour: const Color(0xFF12B76A)),
+                  (value: 0.3, colour: const Color(0xFFE5476D)),
+                ],
+              ),
             ),
           ),
         ),
@@ -225,10 +233,12 @@ void main() {
     await tester.pump();
     expect(
       tester
-          .getSize(find.descendant(
-            of: find.byType(Meter),
-            matching: find.byType(ColoredBox),
-          ))
+          .getSize(
+            find.descendant(
+              of: find.byType(Meter),
+              matching: find.byType(ColoredBox),
+            ),
+          )
           .height,
       8,
     );

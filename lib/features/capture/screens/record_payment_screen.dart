@@ -186,10 +186,8 @@ class _RecordPaymentScreenState extends ConsumerState<RecordPaymentScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _TripSheet(
-        partyId: party,
-        exclude: {for (final t in _trips) t.id},
-      ),
+      builder: (_) =>
+          _TripSheet(partyId: party, exclude: {for (final t in _trips) t.id}),
     );
     if (picked != null && mounted) _addTrip(picked);
   }
@@ -275,9 +273,7 @@ class _RecordPaymentScreenState extends ConsumerState<RecordPaymentScreen> {
     final outstanding = _target == _Target.trip ? _trip?.pnl.balance : null;
     final owes = _target == _Target.trip ? null : _party?.balance;
     // The pair books a driver advance, which is an expense.
-    final canToDriver = ref
-        .watch(accessProvider)
-        .can(Res.expenses, Act.create);
+    final canToDriver = ref.watch(accessProvider).can(Res.expenses, Act.create);
 
     return Scaffold(
       backgroundColor: c.bg,
@@ -421,9 +417,7 @@ class _RecordPaymentScreenState extends ConsumerState<RecordPaymentScreen> {
                   onPressed: _chooseAnother,
                   icon: const Icon(Icons.add, size: 18),
                   label: Text(
-                    _isSplit
-                        ? 'Add another trip'
-                        : 'Split across another trip',
+                    _isSplit ? 'Add another trip' : 'Split across another trip',
                   ),
                 ),
               ),
@@ -989,7 +983,8 @@ class _ContactSheet extends ConsumerWidget {
                         Divider(height: 1, color: c.border),
                     itemBuilder: (context, i) {
                       final party = parties[i];
-                      final owesUs = party.balanceReading?.weOwe == false &&
+                      final owesUs =
+                          party.balanceReading?.weOwe == false &&
                           party.balanceMagnitude.paise > 0;
                       return InkWell(
                         onTap: () => Navigator.of(context).pop(party),

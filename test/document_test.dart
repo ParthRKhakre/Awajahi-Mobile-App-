@@ -25,22 +25,21 @@ Map<String, dynamic> row({
   String? validity,
   String? uploaded,
   Object? offsets,
-}) =>
-    {
-      'document_id': ?id,
-      'owner_type': owner,
-      'owner_id': ownerId,
-      'display_name': displayName,
-      'original_name': originalName,
-      'filename': filename,
-      'doc_type': docType,
-      'mime_type': mime,
-      'magic_byte_type': magic,
-      'size_bytes': size,
-      'validity_date': validity,
-      'uploaded_date': uploaded,
-      'reminder_offsets_days': offsets,
-    };
+}) => {
+  'document_id': ?id,
+  'owner_type': owner,
+  'owner_id': ownerId,
+  'display_name': displayName,
+  'original_name': originalName,
+  'filename': filename,
+  'doc_type': docType,
+  'mime_type': mime,
+  'magic_byte_type': magic,
+  'size_bytes': size,
+  'validity_date': validity,
+  'uploaded_date': uploaded,
+  'reminder_offsets_days': offsets,
+};
 
 void main() {
   group('owner_type folding', () {
@@ -102,28 +101,30 @@ void main() {
   group('name fallbacks', () {
     test('display_name wins', () {
       final d = DocumentFile.fromJson(
-          row(displayName: 'Policy 2025', originalName: 'scan_0001.pdf'));
+        row(displayName: 'Policy 2025', originalName: 'scan_0001.pdf'),
+      );
       expect(d.name, 'Policy 2025');
     });
 
     test('falls through display → original → filename', () {
       expect(
         DocumentFile.fromJson(
-                row(displayName: null, originalName: 'scan_0001.pdf'))
-            .name,
+          row(displayName: null, originalName: 'scan_0001.pdf'),
+        ).name,
         'scan_0001.pdf',
       );
       expect(
         DocumentFile.fromJson(
-                row(displayName: '   ', originalName: null, filename: 'f.pdf'))
-            .name,
+          row(displayName: '   ', originalName: null, filename: 'f.pdf'),
+        ).name,
         'f.pdf',
       );
     });
 
     test('never renders as an empty string', () {
       final d = DocumentFile.fromJson(
-          row(displayName: null, originalName: null, filename: null));
+        row(displayName: null, originalName: null, filename: null),
+      );
       expect(d.name, 'Untitled document');
     });
   });
@@ -131,14 +132,16 @@ void main() {
   group('type mismatch', () {
     test('detected bytes disagreeing with the claim is a mismatch', () {
       final d = DocumentFile.fromJson(
-          row(mime: 'application/pdf', magic: 'image/jpeg'));
+        row(mime: 'application/pdf', magic: 'image/jpeg'),
+      );
       expect(d.typeMismatch, isTrue);
     });
 
     test('agreement is not a mismatch, case and padding aside', () {
       expect(
-        DocumentFile.fromJson(row(mime: 'application/pdf', magic: 'APPLICATION/PDF'))
-            .typeMismatch,
+        DocumentFile.fromJson(
+          row(mime: 'application/pdf', magic: 'APPLICATION/PDF'),
+        ).typeMismatch,
         isFalse,
       );
     });
@@ -163,12 +166,18 @@ void main() {
     });
 
     test('past, near and far map to the three states', () {
-      expect(DocumentFile.fromJson(row(validity: _iso(-1))).state,
-          ExpiryState.expired);
       expect(
-          DocumentFile.fromJson(row(validity: _iso(10))).state, ExpiryState.soon);
-      expect(DocumentFile.fromJson(row(validity: _iso(200))).state,
-          ExpiryState.valid);
+        DocumentFile.fromJson(row(validity: _iso(-1))).state,
+        ExpiryState.expired,
+      );
+      expect(
+        DocumentFile.fromJson(row(validity: _iso(10))).state,
+        ExpiryState.soon,
+      );
+      expect(
+        DocumentFile.fromJson(row(validity: _iso(200))).state,
+        ExpiryState.valid,
+      );
     });
 
     test('an unparseable date is treated as absent, not as expired', () {
@@ -182,7 +191,10 @@ void main() {
     test('scales and hides nonsense', () {
       expect(DocumentFile.fromJson(row(size: 512)).sizeLabel, '512 B');
       expect(DocumentFile.fromJson(row(size: 2048)).sizeLabel, '2 KB');
-      expect(DocumentFile.fromJson(row(size: 3 * 1024 * 1024)).sizeLabel, '3.0 MB');
+      expect(
+        DocumentFile.fromJson(row(size: 3 * 1024 * 1024)).sizeLabel,
+        '3.0 MB',
+      );
       expect(DocumentFile.fromJson(row(size: 0)).sizeLabel, '');
       expect(DocumentFile.fromJson(row(size: null)).sizeLabel, '');
     });
@@ -195,55 +207,76 @@ void main() {
     });
 
     test('missing or non-list falls back to the server default', () {
-      expect(DocumentFile.fromJson(row(offsets: null)).reminderOffsets,
-          [30, 7, 3, 1]);
-      expect(DocumentFile.fromJson(row(offsets: 'weekly')).reminderOffsets,
-          [30, 7, 3, 1]);
+      expect(DocumentFile.fromJson(row(offsets: null)).reminderOffsets, [
+        30,
+        7,
+        3,
+        1,
+      ]);
+      expect(DocumentFile.fromJson(row(offsets: 'weekly')).reminderOffsets, [
+        30,
+        7,
+        3,
+        1,
+      ]);
     });
 
     test('zero and negative offsets are dropped', () {
-      expect(DocumentFile.fromJson(row(offsets: [30, 0, -5, 1])).reminderOffsets,
-          [30, 1]);
+      expect(
+        DocumentFile.fromJson(row(offsets: [30, 0, -5, 1])).reminderOffsets,
+        [30, 1],
+      );
     });
   });
 
   group('grouping', () {
     test("a lorry's papers stay in one group even across truck/lorry", () {
-      final lib = DocumentLibrary.from(DocumentRepository.decode([
-        row(id: 'a', owner: 'truck', ownerId: 'MH 12 AB 1234'),
-        row(id: 'b', owner: 'lorry', ownerId: 'MH 12 AB 1234'),
-      ]));
+      final lib = DocumentLibrary.from(
+        DocumentRepository.decode([
+          row(id: 'a', owner: 'truck', ownerId: 'MH 12 AB 1234'),
+          row(id: 'b', owner: 'lorry', ownerId: 'MH 12 AB 1234'),
+        ]),
+      );
       expect(lib.groups.length, 1);
       expect(lib.groups.single.documents.length, 2);
       expect(lib.groups.single.ownerType, DocOwner.lorry);
     });
 
     test('different owners of the same id do not merge', () {
-      final lib = DocumentLibrary.from(DocumentRepository.decode([
-        row(id: 'a', owner: 'truck', ownerId: 'X1'),
-        row(id: 'b', owner: 'driver', ownerId: 'X1'),
-      ]));
+      final lib = DocumentLibrary.from(
+        DocumentRepository.decode([
+          row(id: 'a', owner: 'truck', ownerId: 'X1'),
+          row(id: 'b', owner: 'driver', ownerId: 'X1'),
+        ]),
+      );
       expect(lib.groups.length, 2);
     });
 
     test('the group with expired papers sorts to the top', () {
-      final lib = DocumentLibrary.from(DocumentRepository.decode([
-        row(id: 'a', ownerId: 'AAA', validity: _iso(300)),
-        row(id: 'b', ownerId: 'ZZZ', validity: _iso(-3)),
-        row(id: 'c', ownerId: 'MMM', validity: _iso(5)),
-      ]));
+      final lib = DocumentLibrary.from(
+        DocumentRepository.decode([
+          row(id: 'a', ownerId: 'AAA', validity: _iso(300)),
+          row(id: 'b', ownerId: 'ZZZ', validity: _iso(-3)),
+          row(id: 'c', ownerId: 'MMM', validity: _iso(5)),
+        ]),
+      );
       // Expired first, then expiring, then the rest.
       expect(lib.groups.map((g) => g.ownerId).toList(), ['ZZZ', 'MMM', 'AAA']);
     });
 
     test('within a group the newest upload is first, undated last', () {
-      final lib = DocumentLibrary.from(DocumentRepository.decode([
-        row(id: 'old', ownerId: 'A', uploaded: _iso(-100)),
-        row(id: 'none', ownerId: 'A', uploaded: null),
-        row(id: 'new', ownerId: 'A', uploaded: _iso(-1)),
-      ]));
-      expect(lib.groups.single.documents.map((d) => d.id).toList(),
-          ['new', 'old', 'none']);
+      final lib = DocumentLibrary.from(
+        DocumentRepository.decode([
+          row(id: 'old', ownerId: 'A', uploaded: _iso(-100)),
+          row(id: 'none', ownerId: 'A', uploaded: null),
+          row(id: 'new', ownerId: 'A', uploaded: _iso(-1)),
+        ]),
+      );
+      expect(lib.groups.single.documents.map((d) => d.id).toList(), [
+        'new',
+        'old',
+        'none',
+      ]);
     });
 
     test('created_at stands in for a missing uploaded_date', () {
@@ -305,18 +338,26 @@ void main() {
 
   group('download extension', () {
     test('follows the claimed type when nothing contradicts it', () {
-      expect(DocumentFile.fromJson(row(mime: 'application/pdf')).fileExtension,
-          '.pdf');
-      expect(DocumentFile.fromJson(row(mime: 'image/png')).fileExtension, '.png');
       expect(
-          DocumentFile.fromJson(row(mime: 'image/jpeg')).fileExtension, '.jpg');
+        DocumentFile.fromJson(row(mime: 'application/pdf')).fileExtension,
+        '.pdf',
+      );
+      expect(
+        DocumentFile.fromJson(row(mime: 'image/png')).fileExtension,
+        '.png',
+      );
+      expect(
+        DocumentFile.fromJson(row(mime: 'image/jpeg')).fileExtension,
+        '.jpg',
+      );
     });
 
     test('the detected type wins, because Android opens by extension', () {
       // A PDF uploaded with a .jpg name must land as .pdf or it opens in
       // nothing at all.
       final d = DocumentFile.fromJson(
-          row(mime: 'image/jpeg', magic: 'application/pdf'));
+        row(mime: 'image/jpeg', magic: 'application/pdf'),
+      );
       expect(d.typeMismatch, isTrue);
       expect(d.fileExtension, '.pdf');
     });
@@ -324,27 +365,31 @@ void main() {
     test('no extension is better than a wrong one', () {
       expect(DocumentFile.fromJson(row(mime: null)).fileExtension, '');
       expect(
-          DocumentFile.fromJson(row(mime: 'application/msword')).fileExtension,
-          '');
+        DocumentFile.fromJson(row(mime: 'application/msword')).fileExtension,
+        '',
+      );
     });
   });
 
   group('subtitle', () {
     test('reads as type, size, date', () {
       final d = DocumentFile.fromJson(
-          row(mime: 'application/pdf', size: 1200000, uploaded: _iso(-1)));
+        row(mime: 'application/pdf', size: 1200000, uploaded: _iso(-1)),
+      );
       expect(d.subtitle, startsWith('PDF  ·  1.1 MB  ·  '));
     });
 
     test('an image names its own format', () {
       final d = DocumentFile.fromJson(
-          row(mime: 'image/jpeg', size: null, uploaded: null));
+        row(mime: 'image/jpeg', size: null, uploaded: null),
+      );
       expect(d.subtitle, 'JPEG');
     });
 
     test('a document with nothing known produces no stray separators', () {
       final d = DocumentFile.fromJson(
-          row(mime: null, size: null, uploaded: null));
+        row(mime: null, size: null, uploaded: null),
+      );
       expect(d.subtitle, '');
     });
   });

@@ -216,7 +216,8 @@ class _ItemCard extends ConsumerWidget {
     final c = context.colors;
     final t = context.text;
     final batch = ref.read(quickUploadProvider.notifier);
-    final busy = item.status == QuickStatus.analysing ||
+    final busy =
+        item.status == QuickStatus.analysing ||
         item.status == QuickStatus.saving;
     final kind = item.kind;
 
@@ -226,7 +227,12 @@ class _ItemCard extends ConsumerWidget {
         borderRadius: Radii.cardBorder,
         border: Border.all(color: c.border),
       ),
-      padding: const EdgeInsets.fromLTRB(Space.s4, Space.s3, Space.s2, Space.s3),
+      padding: const EdgeInsets.fromLTRB(
+        Space.s4,
+        Space.s3,
+        Space.s2,
+        Space.s3,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -300,15 +306,14 @@ class _ItemCard extends ConsumerWidget {
                 _PaperControls(item: item),
               QuickStatus.ready when kind == QuickKind.expense =>
                 _ReceiptControls(item: item),
-              QuickStatus.ready when kind != null && kind.isList =>
-                _Hint(
-                  icon: Icons.computer_outlined,
-                  text:
-                      '${kind.label}'
-                      '${(item.analysis?.rows ?? 0) > 0 ? ', ${item.analysis!.rows} rows' : ''}. '
-                      'Import lists from the web app — the columns need '
-                      'matching on a big screen.',
-                ),
+              QuickStatus.ready when kind != null && kind.isList => _Hint(
+                icon: Icons.computer_outlined,
+                text:
+                    '${kind.label}'
+                    '${(item.analysis?.rows ?? 0) > 0 ? ', ${item.analysis!.rows} rows' : ''}. '
+                    'Import lists from the web app — the columns need '
+                    'matching on a big screen.',
+              ),
               QuickStatus.ready => _UnknownControls(item: item),
               _ => const SizedBox.shrink(),
             },
@@ -346,10 +351,7 @@ class _StatusLine extends StatelessWidget {
             '${item.tripLabel == null ? '' : ' on ${item.tripLabel}'}',
         c.success,
       ),
-      QuickStatus.duplicate => (
-        item.message ?? 'Already uploaded.',
-        c.warning,
-      ),
+      QuickStatus.duplicate => (item.message ?? 'Already uploaded.', c.warning),
       QuickStatus.handedOff => ('Logged as an expense', c.success),
       QuickStatus.failed => (item.message ?? 'Something went wrong.', c.danger),
     };
@@ -420,10 +422,7 @@ class _PaperControls extends ConsumerWidget {
       children: [
         if (summary != null) ...[
           const SizedBox(height: Space.s2),
-          Text(
-            summary,
-            style: t.caption.copyWith(color: c.textMuted).tnum,
-          ),
+          Text(summary, style: t.caption.copyWith(color: c.textMuted).tnum),
         ],
         const SizedBox(height: Space.s3),
         _KindChips(
@@ -521,9 +520,7 @@ class _KindChips extends StatelessWidget {
               decoration: BoxDecoration(
                 color: k == selected ? c.tint(c.primary) : c.surface1,
                 borderRadius: Radii.pillBorder,
-                border: Border.all(
-                  color: k == selected ? c.primary : c.border,
-                ),
+                border: Border.all(color: k == selected ? c.primary : c.border),
               ),
               child: Text(
                 k.label,
@@ -576,7 +573,8 @@ class _ReceiptControls extends ConsumerWidget {
         else
           const _Hint(
             icon: Icons.lock_outline,
-            text: 'Your role cannot log expenses. Someone who can will '
+            text:
+                'Your role cannot log expenses. Someone who can will '
                 'need this bill.',
           ),
       ],
@@ -644,7 +642,12 @@ class _TripSheet extends ConsumerWidget {
         color: c.surface3,
         borderRadius: Radii.sheetBorder,
       ),
-      padding: const EdgeInsets.fromLTRB(Space.gutter, Space.s4, Space.gutter, 0),
+      padding: const EdgeInsets.fromLTRB(
+        Space.gutter,
+        Space.s4,
+        Space.gutter,
+        0,
+      ),
       child: Column(
         children: [
           Row(
@@ -664,10 +667,7 @@ class _TripSheet extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(vertical: Space.s3 + 2),
               child: Row(
                 children: [
-                  Text(
-                    'No trip',
-                    style: t.body.copyWith(color: c.textMuted),
-                  ),
+                  Text('No trip', style: t.body.copyWith(color: c.textMuted)),
                 ],
               ),
             ),
@@ -691,7 +691,8 @@ class _TripSheet extends ConsumerWidget {
                       final trip = trips[i];
                       final label = '${trip.referenceLabel}  ·  ${trip.route}';
                       return InkWell(
-                        onTap: () => Navigator.of(context).pop((trip.id, label)),
+                        onTap: () =>
+                            Navigator.of(context).pop((trip.id, label)),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
                             vertical: Space.s3 + 2,
@@ -744,13 +745,16 @@ class _BottomBar extends ConsumerWidget {
         )
         .length;
     final papers = items
-        .where((i) => i.status == QuickStatus.ready && (i.kind?.isPaper ?? false))
+        .where(
+          (i) => i.status == QuickStatus.ready && (i.kind?.isPaper ?? false),
+        )
         .length;
     final saving = items.any((i) => i.status == QuickStatus.saving);
     final done = items
         .where(
           (i) =>
-              i.status == QuickStatus.saved || i.status == QuickStatus.handedOff,
+              i.status == QuickStatus.saved ||
+              i.status == QuickStatus.handedOff,
         )
         .length;
 
@@ -781,7 +785,8 @@ class _BottomBar extends ConsumerWidget {
               width: double.infinity,
               child: FilledButton(
                 onPressed: papers > 0 && !saving
-                    ? () => ref.read(quickUploadProvider.notifier).saveAllPapers()
+                    ? () =>
+                          ref.read(quickUploadProvider.notifier).saveAllPapers()
                     : null,
                 child: Text(
                   papers > 1 ? 'File all $papers papers' : 'File paper',

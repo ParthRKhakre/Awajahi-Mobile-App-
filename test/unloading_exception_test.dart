@@ -56,10 +56,7 @@ void main() {
     });
 
     test('a damage quantity is dropped when the type has no damage', () {
-      const e = UnloadingException(
-        type: ExceptionType.shortage,
-        damageQty: 3,
-      );
+      const e = UnloadingException(type: ExceptionType.shortage, damageQty: 3);
       expect(e.toJson()['damage_qty'], isNull);
       expect(e.toJson()['shortage_qty'], 0);
     });

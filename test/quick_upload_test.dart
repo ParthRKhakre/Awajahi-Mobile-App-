@@ -25,22 +25,17 @@ Map<String, dynamic> analysis(
   'dateFormat': null,
 };
 
-Trip trip(
-  String id, {
-  int status = 2,
-  String? lr,
-  String? fm,
-  String? truck,
-}) => Trip.fromJson({
-  'trip_id': id,
-  'trip_number': id,
-  'status': status,
-  'route': {'origin': 'Nagpur', 'destination': 'Raipur'},
-  'amount': 50000,
-  'lr': lr,
-  'fm_no': fm,
-  'truck_no': truck,
-});
+Trip trip(String id, {int status = 2, String? lr, String? fm, String? truck}) =>
+    Trip.fromJson({
+      'trip_id': id,
+      'trip_number': id,
+      'status': status,
+      'route': {'origin': 'Nagpur', 'destination': 'Raipur'},
+      'amount': 50000,
+      'lr': lr,
+      'fm_no': fm,
+      'truck_no': truck,
+    });
 
 void main() {
   group('kind', () {
@@ -61,8 +56,11 @@ void main() {
     test('papers, lists and the rest are disjoint', () {
       for (final k in QuickKind.values) {
         final groups = [k.isPaper, k.isList, k == QuickKind.expense];
-        expect(groups.where((g) => g).length, k == QuickKind.unknown ? 0 : 1,
-            reason: k.wire);
+        expect(
+          groups.where((g) => g).length,
+          k == QuickKind.unknown ? 0 : 1,
+          reason: k.wire,
+        );
       }
     });
   });
@@ -109,9 +107,7 @@ void main() {
     });
 
     test('a list reports its rows', () {
-      final a = QuickAnalysis.fromJson(
-        analysis('driver_list', totalRows: 42),
-      );
+      final a = QuickAnalysis.fromJson(analysis('driver_list', totalRows: 42));
       expect(a.kind.isList, isTrue);
       expect(a.rows, 42);
     });
@@ -129,17 +125,18 @@ void main() {
         QuickAnalysis.fromJson(analysis('expense', data: data)).receipt;
 
     test('fuel lands on a trip as diesel', () {
-      final d = receipt({
-        'amount': 14200,
-        'category': 'Fuel',
-        'vendor_name': 'HP Petrol Pump',
-        'payment_mode': 'UPI',
-        'date': '2026-09-30',
-      }).toDraft(
-        receiptPath: '/tmp/r.jpg',
-        receiptMime: 'image/jpeg',
-        now: DateTime(2026, 10, 4),
-      );
+      final d =
+          receipt({
+            'amount': 14200,
+            'category': 'Fuel',
+            'vendor_name': 'HP Petrol Pump',
+            'payment_mode': 'UPI',
+            'date': '2026-09-30',
+          }).toDraft(
+            receiptPath: '/tmp/r.jpg',
+            receiptMime: 'image/jpeg',
+            now: DateTime(2026, 10, 4),
+          );
       expect(d.amount, Money.fromRupees(14200));
       expect(d.category, ExpenseCategory.trip);
       expect(d.subCategory, 'Diesel / Fuel');
@@ -152,15 +149,19 @@ void main() {
     });
 
     test('maintenance goes to the lorry, salary to the driver', () {
-      ExpenseDraft draftFor(String cat) => receipt({'amount': 100, 'category': cat})
-          .toDraft(receiptPath: 'x', receiptMime: 'image/jpeg');
+      ExpenseDraft draftFor(String cat) => receipt({
+        'amount': 100,
+        'category': cat,
+      }).toDraft(receiptPath: 'x', receiptMime: 'image/jpeg');
       expect(draftFor('Maintenance').category, ExpenseCategory.truck);
       expect(draftFor('Driver Salary').category, ExpenseCategory.driverAdvance);
     });
 
     test('"Other" leaves the sub-category for the person', () {
-      final d = receipt({'amount': 100, 'category': 'Other'})
-          .toDraft(receiptPath: 'x', receiptMime: 'image/jpeg');
+      final d = receipt({
+        'amount': 100,
+        'category': 'Other',
+      }).toDraft(receiptPath: 'x', receiptMime: 'image/jpeg');
       expect(d.subCategory, isNull);
       expect(d.canSubmit, isFalse);
     });

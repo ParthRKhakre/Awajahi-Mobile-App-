@@ -263,8 +263,12 @@ enum SplitGroup {
     'Delete both entries',
   );
 
-  const SplitGroup(this.describe, this.confirmTitle, this.confirmLead,
-      this.button);
+  const SplitGroup(
+    this.describe,
+    this.confirmTitle,
+    this.confirmLead,
+    this.button,
+  );
 
   final String describe;
   final String confirmTitle;
@@ -346,8 +350,7 @@ class Transaction {
     TxKind.payment when splitGroupId != null =>
       '/payments/${Uri.encodeComponent(id)}?deleteAllSplits=true',
     TxKind.payment => '/payments/${Uri.encodeComponent(id)}',
-    TxKind.splitLine =>
-      '/expenses/split/${Uri.encodeComponent(splitGroupId!)}',
+    TxKind.splitLine => '/expenses/split/${Uri.encodeComponent(splitGroupId!)}',
     TxKind.expense => '/expenses/${Uri.encodeComponent(id)}',
   };
   final bool hasReceipt;

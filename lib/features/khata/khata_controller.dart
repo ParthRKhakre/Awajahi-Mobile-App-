@@ -171,8 +171,7 @@ class KhataRepository {
           'reason': draft.reason!.trim(),
         if (draft.lorryNumber != null && draft.lorryNumber!.trim().isNotEmpty)
           'lorry_number': draft.lorryNumber!.trim().toUpperCase(),
-        if (draft.paymentMode != null)
-          'payment_mode': draft.paymentMode!.wire,
+        if (draft.paymentMode != null) 'payment_mode': draft.paymentMode!.wire,
         if (draft.referenceNo != null && draft.referenceNo!.trim().isNotEmpty)
           'reference_no': draft.referenceNo!.trim(),
         // The thing that makes a replay impossible rather than unlikely. See
@@ -329,9 +328,7 @@ class LedgerController extends FamilyNotifier<LedgerState, String> {
   }
 
   Future<void> load() async {
-    final cached = await ref
-        .read(khataRepositoryProvider)
-        .readLedgerCache(arg);
+    final cached = await ref.read(khataRepositoryProvider).readLedgerCache(arg);
     if (cached != null && cached.page.entries.isNotEmpty) {
       state = LedgerState(
         entries: cached.page.entries,

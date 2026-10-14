@@ -93,9 +93,7 @@ class _BiltyListScreenState extends ConsumerState<BiltyListScreen> {
     final c = context.colors;
     final bilties = ref.watch(biltiesProvider);
     final showMoney = ref.watch(accessProvider).canSeeMoney;
-    final canDelete = ref
-        .watch(permissionsProvider)
-        .can(Res.trips, Act.delete);
+    final canDelete = ref.watch(permissionsProvider).can(Res.trips, Act.delete);
 
     return Scaffold(
       backgroundColor: c.bg,

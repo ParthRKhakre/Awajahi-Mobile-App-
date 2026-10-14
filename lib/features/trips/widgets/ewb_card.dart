@@ -262,9 +262,9 @@ class _EwbCardState extends ConsumerState<EwbCard> {
             GestureDetector(
               onLongPress: () {
                 Clipboard.setData(ClipboardData(text: number));
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Number copied.')),
-                );
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(const SnackBar(content: Text('Number copied.')));
               },
               child: Text(number, style: t.titleM.copyWith(color: c.text).tnum),
             ),

@@ -54,10 +54,12 @@ void main() {
     test('a role holding both sides of the ledger may', () {
       expect(
         canUseMunshi(
-          access(grants: const {
-            'invoices': ['read'],
-            'expenses': ['read'],
-          }),
+          access(
+            grants: const {
+              'invoices': ['read'],
+              'expenses': ['read'],
+            },
+          ),
         ),
         isTrue,
       );
@@ -68,9 +70,11 @@ void main() {
       // prompt, so this is the money gate, not an expenses gate.
       expect(
         canUseMunshi(
-          access(grants: const {
-            'expenses': ['read'],
-          }),
+          access(
+            grants: const {
+              'expenses': ['read'],
+            },
+          ),
         ),
         isFalse,
       );
@@ -146,11 +150,13 @@ void main() {
       expect(typed.action!.isUncertain, isFalse);
 
       final scanned = MunshiReply.fromJson(
-        reply(action: {
-          'intent': 'add_expense',
-          'confidence': 62,
-          'expense': expenseJson(),
-        }),
+        reply(
+          action: {
+            'intent': 'add_expense',
+            'confidence': 62,
+            'expense': expenseJson(),
+          },
+        ),
       );
       expect(scanned.action!.isUncertain, isTrue);
     });
@@ -209,28 +215,38 @@ void main() {
       // ExpenseDraft hardcodes debit, which is why a proposal does not go
       // through it.
       final body = ProposedExpense.fromJson(
-        expenseJson(type: 'credit', category: 'office', sub: 'Other Income',
-            tripId: null, truckId: null),
+        expenseJson(
+          type: 'credit',
+          category: 'office',
+          sub: 'Other Income',
+          tripId: null,
+          truckId: null,
+        ),
       ).toJson();
       expect(body['transaction_type'], 'credit');
     });
 
-    test('an already-stored receipt travels as attachments, not a re-upload', () {
-      // uploadReceipt PUTs to S3 before it answers and hands back the key.
-      final e = ProposedExpense.fromJson(
-        expenseJson(
-          attachment: {'s3_key': 'tenants/t1/expenses/abc.jpg',
-              'file_type': 'image/jpeg'},
-        ),
-      );
-      final body = e.toJson();
+    test(
+      'an already-stored receipt travels as attachments, not a re-upload',
+      () {
+        // uploadReceipt PUTs to S3 before it answers and hands back the key.
+        final e = ProposedExpense.fromJson(
+          expenseJson(
+            attachment: {
+              's3_key': 'tenants/t1/expenses/abc.jpg',
+              'file_type': 'image/jpeg',
+            },
+          ),
+        );
+        final body = e.toJson();
 
-      expect(body['has_bill'], isTrue);
-      expect(
-        (body['attachments'] as List).single,
-        {'s3_key': 'tenants/t1/expenses/abc.jpg', 'file_type': 'image/jpeg'},
-      );
-    });
+        expect(body['has_bill'], isTrue);
+        expect((body['attachments'] as List).single, {
+          's3_key': 'tenants/t1/expenses/abc.jpg',
+          'file_type': 'image/jpeg',
+        });
+      },
+    );
 
     test('no receipt means no attachments key at all', () {
       final body = ProposedExpense.fromJson(expenseJson()).toJson();

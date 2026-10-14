@@ -68,12 +68,14 @@ void main() {
 
     test('a brand new account is recognised', () {
       final empty = DashboardSummary.fromJson({
-        'fleet': {'total': 0}, 'trips': {'active': 0},
+        'fleet': {'total': 0},
+        'trips': {'active': 0},
       });
       expect(empty.isNewAccount, isTrue);
 
       final running = DashboardSummary.fromJson({
-        'fleet': {'total': 1}, 'trips': {'active': 0},
+        'fleet': {'total': 1},
+        'trips': {'active': 0},
       });
       expect(running.isNewAccount, isFalse);
     });
@@ -86,17 +88,16 @@ void main() {
       Object? b31_60 = 164000,
       Object? b61_90 = 78000,
       Object? b91 = 34000,
-    }) =>
-        {
-          'pending_receivable': total,
-          'pending_payable': 999999, // must be ignored entirely
-          'ageing': {
-            'b0_30': b0_30,
-            'b31_60': b31_60,
-            'b61_90': b61_90,
-            'b91_plus': b91,
-          },
-        };
+    }) => {
+      'pending_receivable': total,
+      'pending_payable': 999999, // must be ignored entirely
+      'ageing': {
+        'b0_30': b0_30,
+        'b31_60': b31_60,
+        'b61_90': b61_90,
+        'b91_plus': b91,
+      },
+    };
 
     test('overdue is everything past thirty days', () {
       final r = Receivables.fromJson(recon());
@@ -114,14 +115,16 @@ void main() {
 
     test('an unaged remainder lands in current, not nowhere', () {
       final r = Receivables.fromJson(
-          recon(total: 500000, b0_30: 0, b31_60: 0, b61_90: 0, b91: 0));
+        recon(total: 500000, b0_30: 0, b31_60: 0, b61_90: 0, b91: 0),
+      );
       expect(r.overdue, Money.zero);
       expect(r.current, Money.fromRupees(500000));
     });
 
     test('overdue larger than the total cannot make current negative', () {
       final r = Receivables.fromJson(
-          recon(total: 100, b0_30: 0, b31_60: 900, b61_90: 0, b91: 0));
+        recon(total: 100, b0_30: 0, b31_60: 900, b61_90: 0, b91: 0),
+      );
       expect(r.current.paise, 0);
     });
 
@@ -182,33 +185,51 @@ void main() {
       String? summary = 'Invoice #INV-1 marked as paid',
       String actor = 'Ravi Kumar',
       String? at = '2026-08-25T09:00:00.000Z',
-    }) =>
-        {
-          'id': 'a1',
-          'action': action,
-          'entity': entity,
-          'summary': summary,
-          'actor_name': actor,
-          'created_at': at,
-        };
+    }) => {
+      'id': 'a1',
+      'action': action,
+      'entity': entity,
+      'summary': summary,
+      'actor_name': actor,
+      'created_at': at,
+    };
 
-    test('the uppercase actions the backend actually writes are recognised', () {
-      // InvoiceService is the only writer today and it writes upper case.
-      expect(ActivityItem.fromJson(act(action: 'PAID')).kind, ActivityKind.paid);
-      expect(ActivityItem.fromJson(act(action: 'CREATED')).kind,
-          ActivityKind.created);
-      expect(ActivityItem.fromJson(act(action: 'VOIDED')).kind,
-          ActivityKind.voided);
-      expect(ActivityItem.fromJson(act(action: 'APPROVED')).kind,
-          ActivityKind.approved);
-      expect(ActivityItem.fromJson(act(action: 'DELETED')).kind,
-          ActivityKind.deleted);
-    });
+    test(
+      'the uppercase actions the backend actually writes are recognised',
+      () {
+        // InvoiceService is the only writer today and it writes upper case.
+        expect(
+          ActivityItem.fromJson(act(action: 'PAID')).kind,
+          ActivityKind.paid,
+        );
+        expect(
+          ActivityItem.fromJson(act(action: 'CREATED')).kind,
+          ActivityKind.created,
+        );
+        expect(
+          ActivityItem.fromJson(act(action: 'VOIDED')).kind,
+          ActivityKind.voided,
+        );
+        expect(
+          ActivityItem.fromJson(act(action: 'APPROVED')).kind,
+          ActivityKind.approved,
+        );
+        expect(
+          ActivityItem.fromJson(act(action: 'DELETED')).kind,
+          ActivityKind.deleted,
+        );
+      },
+    );
 
     test('lower case works too, so a future writer is not a bug', () {
-      expect(ActivityItem.fromJson(act(action: 'paid')).kind, ActivityKind.paid);
-      expect(ActivityItem.fromJson(act(action: 'create')).kind,
-          ActivityKind.created);
+      expect(
+        ActivityItem.fromJson(act(action: 'paid')).kind,
+        ActivityKind.paid,
+      );
+      expect(
+        ActivityItem.fromJson(act(action: 'create')).kind,
+        ActivityKind.created,
+      );
     });
 
     test('an unknown action still renders rather than being dropped', () {
@@ -217,10 +238,13 @@ void main() {
       expect(a.summary, isNotEmpty);
     });
 
-    test('a row with no summary builds one rather than showing a blank line', () {
-      final a = ActivityItem.fromJson(act(summary: null));
-      expect(a.summary, 'Invoice paid');
-    });
+    test(
+      'a row with no summary builds one rather than showing a blank line',
+      () {
+        final a = ActivityItem.fromJson(act(summary: null));
+        expect(a.summary, 'Invoice paid');
+      },
+    );
 
     test('rows with nothing to say at all are dropped', () {
       final out = decodeActivity([
@@ -252,7 +276,9 @@ void main() {
   group('partial failure', () {
     test('three sections render when the fourth is missing', () {
       final d = HomeData.fromCache({
-        'summary': {'fleet': {'total': 3}},
+        'summary': {
+          'fleet': {'total': 3},
+        },
         'receivables': {'pending_receivable': 100},
         'money': null, // this endpoint was down
         'activity': [],
@@ -265,10 +291,14 @@ void main() {
 
     test('a malformed section does not take the others down with it', () {
       final d = HomeData.fromCache({
-        'summary': {'fleet': {'total': 3}},
+        'summary': {
+          'fleet': {'total': 3},
+        },
         // A money value that is not money at all. Money.from throws on this
         // by design; the decode must contain the damage.
-        'money': {'cash_in': <String, String>{'nope': 'x'}},
+        'money': {
+          'cash_in': <String, String>{'nope': 'x'},
+        },
       });
       expect(d.summary, isNotNull);
       expect(d.money, isNull);
@@ -276,11 +306,15 @@ void main() {
 
     test('merge keeps the older value for a section that failed this time', () {
       final first = HomeData.fromCache({
-        'summary': {'fleet': {'total': 9}},
+        'summary': {
+          'fleet': {'total': 9},
+        },
         'money': {'cash_in': 500},
       });
       final second = HomeData.fromCache({
-        'summary': {'fleet': {'total': 10}},
+        'summary': {
+          'fleet': {'total': 10},
+        },
         'money': null, // failed on this pass
       });
 

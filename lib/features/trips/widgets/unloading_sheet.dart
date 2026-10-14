@@ -169,13 +169,8 @@ class _UnloadingSheetState extends State<UnloadingSheet> {
               const SizedBox(height: Space.s5),
               Row(
                 children: [
-                  Expanded(
-                    child: Text('Move to Unloaded?', style: t.titleM),
-                  ),
-                  TripStatusBadge(
-                    status: TripStatus.unloaded,
-                    compact: true,
-                  ),
+                  Expanded(child: Text('Move to Unloaded?', style: t.titleM)),
+                  TripStatusBadge(status: TripStatus.unloaded, compact: true),
                 ],
               ),
               const SizedBox(height: Space.s4),

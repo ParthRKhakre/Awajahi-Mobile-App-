@@ -13,16 +13,18 @@ import '../contacts_controller.dart';
 import '../models/contact.dart';
 import '../models/telemetry.dart';
 
-final _telemetryProvider = FutureProvider.autoDispose.family<Telemetry?, String>(
-  (ref, truckNo) => ref.watch(contactsRepositoryProvider).telemetry(truckNo),
-);
+final _telemetryProvider = FutureProvider.autoDispose
+    .family<Telemetry?, String>(
+      (ref, truckNo) =>
+          ref.watch(contactsRepositoryProvider).telemetry(truckNo),
+    );
 
 final _dailyProvider = FutureProvider.autoDispose.family<DailyStats?, String>(
   (ref, truckNo) => ref.watch(contactsRepositoryProvider).dailyStats(truckNo),
 );
 
-final _mileageProvider =
-    FutureProvider.autoDispose.family<List<MileageLog>, String>(
+final _mileageProvider = FutureProvider.autoDispose
+    .family<List<MileageLog>, String>(
       (ref, truckNo) =>
           ref.watch(contactsRepositoryProvider).mileageLogs(truckNo),
     );
@@ -126,9 +128,8 @@ class LorryDetailScreen extends ConsumerWidget {
             if (access.canRead(Res.compliance)) ...[
               const SizedBox(height: Space.s3),
               OutlinedButton.icon(
-                onPressed: () => context.push(
-                  '/compliance/${Uri.encodeComponent(truckNo)}',
-                ),
+                onPressed: () =>
+                    context.push('/compliance/${Uri.encodeComponent(truckNo)}'),
                 icon: const Icon(Icons.verified_outlined, size: 18),
                 label: const Text('Papers and expiry dates'),
               ),
@@ -182,8 +183,10 @@ class _Muted extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) =>
-      Text(text, style: context.text.body.copyWith(color: context.colors.textMuted));
+  Widget build(BuildContext context) => Text(
+    text,
+    style: context.text.body.copyWith(color: context.colors.textMuted),
+  );
 }
 
 String _fmt(num n, {int places = 0}) =>
@@ -218,9 +221,7 @@ class _LivePanel extends ConsumerWidget {
         ),
         data: (tel) {
           if (tel == null || (!tel.hasReading && tel.trip == null)) {
-            return const _Muted(
-              'No tracking device reporting for this lorry.',
-            );
+            return const _Muted('No tracking device reporting for this lorry.');
           }
           final fuel = tel.fuelPercent;
           final def = tel.defPercent;
@@ -428,7 +429,10 @@ class _TodayPanel extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(k, style: t.caption.copyWith(color: c.textDim)),
-                        Text(v, style: t.bodyStrong.copyWith(color: c.text).tnum),
+                        Text(
+                          v,
+                          style: t.bodyStrong.copyWith(color: c.text).tnum,
+                        ),
                       ],
                     ),
                 ],
@@ -437,7 +441,11 @@ class _TodayPanel extends ConsumerWidget {
                 const SizedBox(height: Space.s3),
                 Row(
                   children: [
-                    Icon(Icons.warning_amber_rounded, size: 16, color: c.danger),
+                    Icon(
+                      Icons.warning_amber_rounded,
+                      size: 16,
+                      color: c.danger,
+                    ),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
@@ -527,7 +535,9 @@ class _MileagePanel extends ConsumerWidget {
                         ),
                       ),
                       Text(
-                        l.kmpl == null ? '—' : '${_fmt(l.kmpl!, places: 2)} km/L',
+                        l.kmpl == null
+                            ? '—'
+                            : '${_fmt(l.kmpl!, places: 2)} km/L',
                         style: t.label.copyWith(color: c.text).tnum,
                       ),
                     ],
@@ -573,7 +583,12 @@ class _FillUpSheetState extends ConsumerState<_FillUpSheet> {
     try {
       await ref
           .read(contactsRepositoryProvider)
-          .addMileageLog(widget.truckNo, odometer: _o!, litres: _l!, date: _date);
+          .addMileageLog(
+            widget.truckNo,
+            odometer: _o!,
+            litres: _l!,
+            date: _date,
+          );
       if (!mounted) return;
       Navigator.of(context).pop(true);
     } on ApiError catch (e) {
@@ -598,7 +613,9 @@ class _FillUpSheetState extends ConsumerState<_FillUpSheet> {
         color: c.surface3,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
       child: SafeArea(
         top: false,
         child: Padding(

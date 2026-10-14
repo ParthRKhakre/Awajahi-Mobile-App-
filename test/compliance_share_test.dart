@@ -21,9 +21,11 @@ void main() {
     test('an owner may', () {
       expect(
         canShareCompliance(
-          access(grants: const {
-            '*': ['*'],
-          }),
+          access(
+            grants: const {
+              '*': ['*'],
+            },
+          ),
         ),
         isTrue,
       );
@@ -32,9 +34,11 @@ void main() {
     test('a role that may read compliance may', () {
       expect(
         canShareCompliance(
-          access(grants: const {
-            'compliance': ['read'],
-          }),
+          access(
+            grants: const {
+              'compliance': ['read'],
+            },
+          ),
         ),
         isTrue,
       );
@@ -45,9 +49,11 @@ void main() {
       // cannot open that screen has no business publishing it.
       expect(
         canShareCompliance(
-          access(grants: const {
-            'trips': ['read'],
-          }),
+          access(
+            grants: const {
+              'trips': ['read'],
+            },
+          ),
         ),
         isFalse,
       );

@@ -52,7 +52,14 @@ void main() {
     });
 
     test('a row with no id is dropped', () {
-      expect(Bilty.decodeAll([{'lr': '1'}, null, 'x']), isEmpty);
+      expect(
+        Bilty.decodeAll([
+          {'lr': '1'},
+          null,
+          'x',
+        ]),
+        isEmpty,
+      );
     });
   });
 

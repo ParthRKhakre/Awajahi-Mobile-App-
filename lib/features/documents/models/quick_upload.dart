@@ -94,11 +94,7 @@ class QuickPaper {
   /// nothing worth a line.
   String? get summary {
     final route = [from, to].whereType<String>().join(' → ');
-    final parts = [
-      ?reference,
-      ?vehicleNo,
-      if (route.isNotEmpty) route,
-    ];
+    final parts = [?reference, ?vehicleNo, if (route.isNotEmpty) route];
     return parts.isEmpty ? null : parts.join('  ·  ');
   }
 }

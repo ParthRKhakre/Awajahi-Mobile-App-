@@ -34,9 +34,7 @@ class _ShopListScreenState extends ConsumerState<ShopListScreen> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final state = ref.watch(shopsProvider);
-    final canAdd = ref
-        .watch(accessProvider)
-        .can(Res.shopKhata, Act.create);
+    final canAdd = ref.watch(accessProvider).can(Res.shopKhata, Act.create);
 
     return Scaffold(
       backgroundColor: c.bg,
@@ -215,11 +213,13 @@ class _TotalCard extends StatelessWidget {
           const SizedBox(height: Space.s2),
           Text(
             total.abs.format(),
-            style: t.titleL.copyWith(
-              color: total.isZero
-                  ? c.text
-                  : (weOwe ? c.warning : c.success),
-            ).tnum,
+            style: t.titleL
+                .copyWith(
+                  color: total.isZero
+                      ? c.text
+                      : (weOwe ? c.warning : c.success),
+                )
+                .tnum,
           ),
           const SizedBox(height: 2),
           Text(
@@ -292,9 +292,7 @@ class _ShopRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(
-                  shop.isSettled
-                      ? 'Settled'
-                      : shop.balanceMagnitude.format(),
+                  shop.isSettled ? 'Settled' : shop.balanceMagnitude.format(),
                   style: t.bodyStrong.copyWith(color: colour).tnum,
                 ),
                 if (!shop.isSettled) ...[

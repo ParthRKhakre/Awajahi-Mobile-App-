@@ -104,10 +104,7 @@ class InventoryStat extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          value,
-          style: t.titleM.copyWith(color: colour ?? c.text).tnum,
-        ),
+        Text(value, style: t.titleM.copyWith(color: colour ?? c.text).tnum),
         const SizedBox(height: 2),
         Text(
           label,
@@ -156,11 +153,7 @@ class InventoryCard extends StatelessWidget {
       child: child,
     );
     if (onTap == null) return body;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: Radii.cardBorder,
-      child: body,
-    );
+    return InkWell(onTap: onTap, borderRadius: Radii.cardBorder, child: body);
   }
 }
 
@@ -259,10 +252,7 @@ class ChoiceRow<T> extends StatelessWidget {
       onTap: enabled ? () => onSelected(option) : null,
       borderRadius: Radii.pillBorder,
       child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: Space.s3,
-          vertical: 7,
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: Space.s3, vertical: 7),
         decoration: BoxDecoration(
           color: isOn ? c.tint(colour) : c.surface2,
           borderRadius: Radii.pillBorder,

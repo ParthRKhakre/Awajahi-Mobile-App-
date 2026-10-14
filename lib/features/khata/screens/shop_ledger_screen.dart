@@ -41,9 +41,8 @@ class ShopLedgerScreen extends ConsumerWidget {
       ),
       floatingActionButton: canPost
           ? FloatingActionButton.extended(
-              onPressed: () => context.push(
-                '/khata/${Uri.encodeComponent(shopId)}/entry',
-              ),
+              onPressed: () =>
+                  context.push('/khata/${Uri.encodeComponent(shopId)}/entry'),
               icon: const Icon(Icons.add),
               label: const Text('Add entry'),
             )
@@ -194,10 +193,7 @@ class _ShopHeader extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            shop.balanceLabel,
-            style: t.eyebrow.copyWith(color: c.textDim),
-          ),
+          Text(shop.balanceLabel, style: t.eyebrow.copyWith(color: c.textDim)),
           const SizedBox(height: Space.s2),
           Text(
             shop.balanceMagnitude.format(),
@@ -222,10 +218,7 @@ class _ShopHeader extends StatelessWidget {
           ),
           if (shop.address != null) ...[
             const SizedBox(height: Space.s3),
-            Text(
-              shop.address!,
-              style: t.caption.copyWith(color: c.textDim),
-            ),
+            Text(shop.address!, style: t.caption.copyWith(color: c.textDim)),
           ],
         ],
       ),

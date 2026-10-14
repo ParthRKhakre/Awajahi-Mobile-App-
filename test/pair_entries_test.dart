@@ -15,32 +15,38 @@ Map<String, dynamic> row(String? group) => {
   'split_group_id': group,
 };
 
-SessionAccess access(
-  Map<String, List<String>> grants, {
-  bool linked = false,
-}) => SessionAccess(
-  permissions: Permissions.fromJson(grants),
-  isEntityLinked: linked,
-);
+SessionAccess access(Map<String, List<String>> grants, {bool linked = false}) =>
+    SessionAccess(
+      permissions: Permissions.fromJson(grants),
+      isEntityLinked: linked,
+    );
 
 void main() {
   final date = DateTime.utc(2026, 10, 2, 9);
 
   group('linked groups', () {
     test('the prefix says what the group is', () {
-      expect(Transaction.fromJson(row('CONTRA-abc')).splitGroup,
-          SplitGroup.transfer);
-      expect(Transaction.fromJson(row('PTD-abc')).splitGroup,
-          SplitGroup.partyToDriver);
+      expect(
+        Transaction.fromJson(row('CONTRA-abc')).splitGroup,
+        SplitGroup.transfer,
+      );
+      expect(
+        Transaction.fromJson(row('PTD-abc')).splitGroup,
+        SplitGroup.partyToDriver,
+      );
       expect(Transaction.fromJson(row('SPL-abc')).splitGroup, SplitGroup.split);
       expect(Transaction.fromJson(row(null)).splitGroup, isNull);
     });
 
     test('either half of a pair deletes both, through the group', () {
-      expect(Transaction.fromJson(row('CONTRA-abc')).deletePath,
-          '/expenses/split/CONTRA-abc');
-      expect(Transaction.fromJson(row('PTD-abc')).deletePath,
-          '/expenses/split/PTD-abc');
+      expect(
+        Transaction.fromJson(row('CONTRA-abc')).deletePath,
+        '/expenses/split/CONTRA-abc',
+      );
+      expect(
+        Transaction.fromJson(row('PTD-abc')).deletePath,
+        '/expenses/split/PTD-abc',
+      );
     });
   });
 
@@ -105,23 +111,46 @@ void main() {
 
   group('who may see bank details', () {
     test('mirrors the server: settings or either payments read', () {
-      expect(access({'company_settings': ['read']}).canSeeBankDetails, isTrue);
-      expect(access({'party_payments': ['read']}).canSeeBankDetails, isTrue);
-      expect(access({'supplier_payments': ['*']}).canSeeBankDetails, isTrue);
-      expect(access({'*': ['*']}).canSeeBankDetails, isTrue);
+      expect(
+        access({
+          'company_settings': ['read'],
+        }).canSeeBankDetails,
+        isTrue,
+      );
+      expect(
+        access({
+          'party_payments': ['read'],
+        }).canSeeBankDetails,
+        isTrue,
+      );
+      expect(
+        access({
+          'supplier_payments': ['*'],
+        }).canSeeBankDetails,
+        isTrue,
+      );
+      expect(
+        access({
+          '*': ['*'],
+        }).canSeeBankDetails,
+        isTrue,
+      );
     });
 
     test('a driver filing expenses does not', () {
       expect(
-        access({'expenses': ['read', 'create']}).canSeeBankDetails,
+        access({
+          'expenses': ['read', 'create'],
+        }).canSeeBankDetails,
         isFalse,
       );
     });
 
     test('an outside party never does, whatever its role grants', () {
       expect(
-        access({'supplier_payments': ['read']}, linked: true)
-            .canSeeBankDetails,
+        access({
+          'supplier_payments': ['read'],
+        }, linked: true).canSeeBankDetails,
         isFalse,
       );
     });

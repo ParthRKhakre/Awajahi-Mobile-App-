@@ -18,7 +18,9 @@ class SheetFrame extends StatelessWidget {
         color: c.surface3,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
       child: SafeArea(
         top: false,
         child: SingleChildScrollView(
@@ -55,7 +57,13 @@ class SheetFrame extends StatelessWidget {
 /// A label on the left, a value on the right; the receipt line every books
 /// screen uses.
 class KeyValueLine extends StatelessWidget {
-  const KeyValueLine(this.label, this.value, {super.key, this.colour, this.strong = false});
+  const KeyValueLine(
+    this.label,
+    this.value, {
+    super.key,
+    this.colour,
+    this.strong = false,
+  });
 
   final String label;
   final String value;

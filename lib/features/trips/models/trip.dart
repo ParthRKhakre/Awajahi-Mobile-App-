@@ -469,9 +469,7 @@ class Trip {
       milestones: TripMilestone.decode(j['milestone_dates']),
       documentCount: _count(j['document_count']),
       units: _positive(j['units']),
-      unloadingException: UnloadingException.fromJson(
-        j['unloading_exception'],
-      ),
+      unloadingException: UnloadingException.fromJson(j['unloading_exception']),
       slipDriverName: _slip(j, 'driver_name'),
       slipDriverContact: _slip(j, 'driver_contact'),
       ewbNumber: _str(j['eway_bill_number']).isEmpty

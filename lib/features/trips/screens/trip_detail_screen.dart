@@ -296,9 +296,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
       if (!mounted) return;
       await _refresh();
       if (!mounted) return;
-      messenger.showSnackBar(
-        SnackBar(content: Text('Back to ${prev.label}.')),
-      );
+      messenger.showSnackBar(SnackBar(content: Text('Back to ${prev.label}.')));
     } on ApiError catch (e) {
       if (!mounted) return;
       messenger.showSnackBar(
@@ -494,49 +492,49 @@ class TripTimeline extends StatelessWidget {
                   ? () => onEditDate!(s)
                   : null,
               child: SizedBox(
-              width: 44,
-              child: Column(
-                children: [
-                  _Pip(
-                    done: s.wire < now,
-                    current: s.wire == now,
-                    colour: c.status[now],
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    s.pipLabel,
-                    textAlign: TextAlign.center,
-                    style: t.caption.copyWith(
-                      fontSize: 9.5,
-                      height: 1.25,
-                      color: s.wire == now
-                          ? c.status[now]
-                          : (s.wire < now ? c.textMuted : c.textDim),
-                      fontWeight: s.wire == now
-                          ? FontWeight.w600
-                          : FontWeight.w500,
+                width: 44,
+                child: Column(
+                  children: [
+                    _Pip(
+                      done: s.wire < now,
+                      current: s.wire == now,
+                      colour: c.status[now],
                     ),
-                  ),
-                  // Day only. A 44dp column has no room for a time, and the
-                  // full stamp for the rung the trip is on is spelled out
-                  // under the strip anyway.
-                  if (reached(s) != null) ...[
-                    const SizedBox(height: 3),
+                    const SizedBox(height: 6),
                     Text(
-                      shortDate(reached(s)!),
+                      s.pipLabel,
                       textAlign: TextAlign.center,
-                      style: t.caption
-                          .copyWith(
-                            fontSize: 8.5,
-                            height: 1.2,
-                            color: c.textDim,
-                          )
-                          .tnum,
+                      style: t.caption.copyWith(
+                        fontSize: 9.5,
+                        height: 1.25,
+                        color: s.wire == now
+                            ? c.status[now]
+                            : (s.wire < now ? c.textMuted : c.textDim),
+                        fontWeight: s.wire == now
+                            ? FontWeight.w600
+                            : FontWeight.w500,
+                      ),
                     ),
+                    // Day only. A 44dp column has no room for a time, and the
+                    // full stamp for the rung the trip is on is spelled out
+                    // under the strip anyway.
+                    if (reached(s) != null) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        shortDate(reached(s)!),
+                        textAlign: TextAlign.center,
+                        style: t.caption
+                            .copyWith(
+                              fontSize: 8.5,
+                              height: 1.2,
+                              color: c.textDim,
+                            )
+                            .tnum,
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
             ),
           ],
         ],
@@ -762,8 +760,7 @@ class _Details extends StatelessWidget {
       // Free text, shown as the fleet wrote it. "25 MT" and "25" are both
       // ordinary, and inventing a unit for the second would be the app making
       // a claim about the load that nobody entered.
-      if (trip.guaranteedWeight != null)
-        ('Weight', trip.guaranteedWeight!),
+      if (trip.guaranteedWeight != null) ('Weight', trip.guaranteedWeight!),
       // The loading slip's driver, when the fleet's own driver list does not
       // name one; a hired lorry's driver usually is not in it.
       if (trip.slipDriverName != null &&

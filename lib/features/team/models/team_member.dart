@@ -61,9 +61,7 @@ class TeamMember {
     final r = roleName.trim();
     if (r.isEmpty) return 'No role';
     final words = r.split('_').where((w) => w.isNotEmpty);
-    return words
-        .map((w) => '${w[0].toUpperCase()}${w.substring(1)}')
-        .join(' ');
+    return words.map((w) => '${w[0].toUpperCase()}${w.substring(1)}').join(' ');
   }
 
   factory TeamMember.fromJson(Map<dynamic, dynamic> j) => TeamMember(

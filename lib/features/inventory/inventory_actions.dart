@@ -252,9 +252,9 @@ class _TemplatePicker extends ConsumerWidget {
                           trailing: tpl.templateId == current
                               ? Icon(Icons.check, color: c.primary, size: 18)
                               : null,
-                          onTap: () => Navigator.of(context).pop(
-                            _TemplateChoice(tpl.templateId, tpl.name),
-                          ),
+                          onTap: () => Navigator.of(
+                            context,
+                          ).pop(_TemplateChoice(tpl.templateId, tpl.name)),
                         ),
                       if (current != null)
                         ListTile(

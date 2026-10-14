@@ -160,9 +160,8 @@ class TripRepository {
   /// `DELETE /trips/bilties/:id`. For a filed paper it deletes the document
   /// and clears the LR on its trip; for a typed LR it clears the LR. The trip
   /// itself is never deleted.
-  Future<void> deleteBilty(String biltyId) => _api.delete<dynamic>(
-    '/trips/bilties/${Uri.encodeComponent(biltyId)}',
-  );
+  Future<void> deleteBilty(String biltyId) =>
+      _api.delete<dynamic>('/trips/bilties/${Uri.encodeComponent(biltyId)}');
 
   // ── charges and lorry-hire payments ────────────────────────────────────
   //
@@ -552,9 +551,10 @@ final tripByIdProvider = Provider.family<Trip?, String>((ref, id) {
 
 /// What a trip made. Refetched whenever the detail screen refreshes, which it
 /// does after every change made on it.
-final tripProfitProvider = FutureProvider.autoDispose.family<TripProfit?, String>(
-  (ref, id) => ref.watch(tripRepositoryProvider).profit(id),
-);
+final tripProfitProvider = FutureProvider.autoDispose
+    .family<TripProfit?, String>(
+      (ref, id) => ref.watch(tripRepositoryProvider).profit(id),
+    );
 
 /// Which tab of the detail screen is showing.
 enum TripTab {

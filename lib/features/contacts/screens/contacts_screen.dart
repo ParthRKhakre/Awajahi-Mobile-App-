@@ -103,7 +103,9 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                     (r.subtitle ?? '').toLowerCase().contains(q),
               )
               .toList();
-    final canAdd = ref.watch(permissionsProvider).can(_kind.resource, Act.create);
+    final canAdd = ref
+        .watch(permissionsProvider)
+        .can(_kind.resource, Act.create);
 
     return Scaffold(
       backgroundColor: c.bg,

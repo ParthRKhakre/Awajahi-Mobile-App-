@@ -81,16 +81,11 @@ void main() {
     });
 
     test('shops sort by what is owed, most first', () {
-      final rows =
-          [
-            Shop.fromJson(shopJson(id: 'a', name: 'A', credit: 100, payment: 0)),
-            Shop.fromJson(
-              shopJson(id: 'b', name: 'B', credit: 9000, payment: 0),
-            ),
-            Shop.fromJson(
-              shopJson(id: 'c', name: 'C', credit: 0, payment: 500),
-            ),
-          ]..sort(Shop.compare);
+      final rows = [
+        Shop.fromJson(shopJson(id: 'a', name: 'A', credit: 100, payment: 0)),
+        Shop.fromJson(shopJson(id: 'b', name: 'B', credit: 9000, payment: 0)),
+        Shop.fromJson(shopJson(id: 'c', name: 'C', credit: 0, payment: 500)),
+      ]..sort(Shop.compare);
 
       expect(rows.map((s) => s.name), ['B', 'A', 'C']);
     });

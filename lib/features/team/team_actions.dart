@@ -73,10 +73,7 @@ class _MemberSheet extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              member.displayName,
-              style: t.titleM.copyWith(color: c.text),
-            ),
+            Text(member.displayName, style: t.titleM.copyWith(color: c.text)),
             const SizedBox(height: 2),
             Text(
               '${member.roleLabel}${member.isOutsider ? ' · outside the company' : ''}',
@@ -117,10 +114,7 @@ class _MemberSheet extends ConsumerWidget {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: Icon(Icons.person_remove_outlined, color: c.danger),
-                title: Text(
-                  'Remove access',
-                  style: TextStyle(color: c.danger),
-                ),
+                title: Text('Remove access', style: TextStyle(color: c.danger)),
                 onTap: () {
                   final navigator = Navigator.of(context);
                   final root = navigator.context;
@@ -156,20 +150,15 @@ Future<void> _changeRole(
 
   final messenger = ScaffoldMessenger.of(context);
   try {
-    await ref.read(teamRepositoryProvider).changeRole(
-          member.userId,
-          picked.roleId,
-        );
+    await ref
+        .read(teamRepositoryProvider)
+        .changeRole(member.userId, picked.roleId);
     ref.read(teamProvider.notifier).refresh();
     messenger.showSnackBar(
-      SnackBar(
-        content: Text('${member.displayName} is now ${picked.name}.'),
-      ),
+      SnackBar(content: Text('${member.displayName} is now ${picked.name}.')),
     );
   } catch (e) {
-    messenger.showSnackBar(
-      SnackBar(content: Text(ApiError.from(e).message)),
-    );
+    messenger.showSnackBar(SnackBar(content: Text(ApiError.from(e).message)));
   }
 }
 
@@ -282,9 +271,7 @@ Future<void> _confirmRevoke(
         ),
         FilledButton(
           onPressed: () => Navigator.of(ctx).pop(true),
-          style: FilledButton.styleFrom(
-            backgroundColor: context.colors.danger,
-          ),
+          style: FilledButton.styleFrom(backgroundColor: context.colors.danger),
           child: const Text('Remove access'),
         ),
       ],
@@ -301,8 +288,6 @@ Future<void> _confirmRevoke(
       SnackBar(content: Text('${member.displayName} no longer has access.')),
     );
   } catch (e) {
-    messenger.showSnackBar(
-      SnackBar(content: Text(ApiError.from(e).message)),
-    );
+    messenger.showSnackBar(SnackBar(content: Text(ApiError.from(e).message)));
   }
 }

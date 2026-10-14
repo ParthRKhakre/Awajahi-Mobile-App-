@@ -29,8 +29,7 @@ class HandoverFormScreen extends ConsumerStatefulWidget {
   final String truckId;
 
   @override
-  ConsumerState<HandoverFormScreen> createState() =>
-      _HandoverFormScreenState();
+  ConsumerState<HandoverFormScreen> createState() => _HandoverFormScreenState();
 }
 
 class _HandoverFormScreenState extends ConsumerState<HandoverFormScreen> {
@@ -59,8 +58,7 @@ class _HandoverFormScreenState extends ConsumerState<HandoverFormScreen> {
     ];
   }
 
-  List<HandoverItem> get _liars =>
-      _items!.where((i) => i.lies).toList();
+  List<HandoverItem> get _liars => _items!.where((i) => i.lies).toList();
 
   int get _missing =>
       _items!.where((i) => i.status == HandoverItemStatus.missing).length;
@@ -90,9 +88,7 @@ class _HandoverFormScreenState extends ConsumerState<HandoverFormScreen> {
 
     if (_outgoing == null && _incoming == null) {
       messenger.showSnackBar(
-        const SnackBar(
-          content: Text('Name at least one of the two drivers.'),
-        ),
+        const SnackBar(content: Text('Name at least one of the two drivers.')),
       );
       return;
     }
@@ -238,7 +234,8 @@ class _HandoverFormScreenState extends ConsumerState<HandoverFormScreen> {
               item: items[i],
               onQty: (q) =>
                   setState(() => items[i] = items[i].withVerifiedQty(q)),
-              onStatus: (s) => setState(() => items[i] = items[i].withStatus(s)),
+              onStatus: (s) =>
+                  setState(() => items[i] = items[i].withStatus(s)),
             ),
             const SizedBox(height: Space.s2),
           ],

@@ -44,8 +44,10 @@ void main() {
       // The list endpoint projects `role: m?.role_name`, so this one field is
       // spelled differently here than in the session payload. Reading only
       // `role_name` would put every row on this screen under "No role".
-      expect(TeamMember.fromJson(row(role: 'accountant')).roleName,
-          'accountant');
+      expect(
+        TeamMember.fromJson(row(role: 'accountant')).roleName,
+        'accountant',
+      );
 
       // And a server that tidies that up must not empty the screen.
       final tidied = TeamMember.fromJson({
@@ -149,7 +151,11 @@ void main() {
       'description': 'does things',
       'is_system': system,
       'assigned_count': count,
-      'permissions': perms ?? {'trips': ['read']},
+      'permissions':
+          perms ??
+          {
+            'trips': ['read'],
+          },
     };
 
     test('reads the system and custom arrays as one list', () {
@@ -181,16 +187,31 @@ void main() {
     });
 
     test('a row with no role_id is dropped', () {
-      expect(RoleOption.decode({'system': [{'name': 'nameless'}]}), isEmpty);
+      expect(
+        RoleOption.decode({
+          'system': [
+            {'name': 'nameless'},
+          ],
+        }),
+        isEmpty,
+      );
     });
 
     test('owner is never assignable', () {
       // The server rejects it with INVALID_ROLE, so it is filtered out of
       // both pickers rather than offered and refused.
-      expect(RoleOption.decode({'system': [role('owner')]}).single.isOwner,
-          isTrue);
-      expect(RoleOption.decode({'system': [role('manager')]}).single.isOwner,
-          isFalse);
+      expect(
+        RoleOption.decode({
+          'system': [role('owner')],
+        }).single.isOwner,
+        isTrue,
+      );
+      expect(
+        RoleOption.decode({
+          'system': [role('manager')],
+        }).single.isOwner,
+        isFalse,
+      );
     });
 
     test('driver and supplier need a linked record', () {
@@ -206,12 +227,24 @@ void main() {
     });
 
     test('assigned_count survives whatever shape the count arrives in', () {
-      expect(RoleOption.decode({'system': [role('a', count: 3)]}).single
-          .assignedCount, 3);
-      expect(RoleOption.decode({'system': [role('b', count: '4')]}).single
-          .assignedCount, 4);
-      expect(RoleOption.decode({'system': [role('c', count: null)]}).single
-          .assignedCount, 0);
+      expect(
+        RoleOption.decode({
+          'system': [role('a', count: 3)],
+        }).single.assignedCount,
+        3,
+      );
+      expect(
+        RoleOption.decode({
+          'system': [role('b', count: '4')],
+        }).single.assignedCount,
+        4,
+      );
+      expect(
+        RoleOption.decode({
+          'system': [role('c', count: null)],
+        }).single.assignedCount,
+        0,
+      );
     });
 
     test('permissions come through as a usable map', () {
@@ -219,10 +252,13 @@ void main() {
       // type the gates read.
       final r = RoleOption.decode({
         'system': [
-          role('accountant', perms: {
-            'invoices': ['read', 'export'],
-            'expenses': ['read'],
-          }),
+          role(
+            'accountant',
+            perms: {
+              'invoices': ['read', 'export'],
+              'expenses': ['read'],
+            },
+          ),
         ],
       }).single;
       expect(r.permissions.canRead(Res.invoices), isTrue);

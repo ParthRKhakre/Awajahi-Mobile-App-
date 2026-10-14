@@ -19,19 +19,18 @@ Map<String, dynamic> truck({
   String? lastApiCheck,
   int apiCheckCount = 0,
   Map<String, dynamic>? extra,
-}) =>
-    {
-      'truck_no': no,
-      'data': {
-        ...?dates,
-        'sources': ?sources,
-        'blacklist_status': blacklisted,
-        'blacklist_details': ?reasons,
-        'last_api_check': lastApiCheck,
-        'api_check_count': apiCheckCount,
-        ...?extra,
-      },
-    };
+}) => {
+  'truck_no': no,
+  'data': {
+    ...?dates,
+    'sources': ?sources,
+    'blacklist_status': blacklisted,
+    'blacklist_details': ?reasons,
+    'last_api_check': lastApiCheck,
+    'api_check_count': apiCheckCount,
+    ...?extra,
+  },
+};
 
 void main() {
   group('the six fields, and only those six', () {
@@ -39,7 +38,12 @@ void main() {
       final t = TruckCompliance.fromTruckJson(truck());
       expect(t.dates.length, 6);
       expect(t.dates.map((d) => d.doc.label).toList(), [
-        'RC', 'Insurance', 'Road Tax', 'PUC', 'Permit', 'National Permit',
+        'RC',
+        'Insurance',
+        'Road Tax',
+        'PUC',
+        'Permit',
+        'National Permit',
       ]);
       // A missing document is a row saying "Not on record", never an absent
       // row — plenty of lorries genuinely have no national permit.
@@ -56,26 +60,34 @@ void main() {
       expect(ComplianceDoc.nationalPermit.field, 'national_permit_upto');
     });
 
-    test('there is no "fitness" field — RC is what the trade calls fitness', () {
-      final fields = ComplianceDoc.values.map((d) => d.field).toList();
-      expect(fields.any((f) => f.contains('fitness')), isFalse);
-    });
+    test(
+      'there is no "fitness" field — RC is what the trade calls fitness',
+      () {
+        final fields = ComplianceDoc.values.map((d) => d.field).toList();
+        expect(fields.any((f) => f.contains('fitness')), isFalse);
+      },
+    );
 
-    test('an unparseable date degrades to not-recorded rather than throwing', () {
-      final t = TruckCompliance.fromTruckJson(
-        truck(dates: {'rc_expiry_date': 'not a date', 'pucc_upto': ''}),
-      );
-      expect(t.dates.first.isRecorded, isFalse);
-      expect(t.recorded, isEmpty);
-    });
+    test(
+      'an unparseable date degrades to not-recorded rather than throwing',
+      () {
+        final t = TruckCompliance.fromTruckJson(
+          truck(dates: {'rc_expiry_date': 'not a date', 'pucc_upto': ''}),
+        );
+        expect(t.dates.first.isRecorded, isFalse);
+        expect(t.recorded, isEmpty);
+      },
+    );
   });
 
   group('provenance', () {
     test('API and MANUAL are read off the sources map', () {
-      final t = TruckCompliance.fromTruckJson(truck(
-        dates: {'rc_expiry_date': _iso(100), 'vehicle_tax_upto': _iso(200)},
-        sources: {'rc_expiry_date': 'API', 'vehicle_tax_upto': 'MANUAL'},
-      ));
+      final t = TruckCompliance.fromTruckJson(
+        truck(
+          dates: {'rc_expiry_date': _iso(100), 'vehicle_tax_upto': _iso(200)},
+          sources: {'rc_expiry_date': 'API', 'vehicle_tax_upto': 'MANUAL'},
+        ),
+      );
       expect(t.dates[0].source, DateSource.api);
       expect(t.dates[2].source, DateSource.manual);
     });
@@ -88,21 +100,27 @@ void main() {
     });
 
     test('casing does not matter', () {
-      final t = TruckCompliance.fromTruckJson(truck(
-        dates: {'rc_expiry_date': _iso(100)},
-        sources: {'rc_expiry_date': 'manual'},
-      ));
+      final t = TruckCompliance.fromTruckJson(
+        truck(
+          dates: {'rc_expiry_date': _iso(100)},
+          sources: {'rc_expiry_date': 'manual'},
+        ),
+      );
       expect(t.dates.first.source, DateSource.manual);
     });
   });
 
   group('worst state', () {
     test('expired beats expiring beats valid', () {
-      final t = TruckCompliance.fromTruckJson(truck(dates: {
-        'rc_expiry_date': _iso(-15),
-        'vehicle_insurance_upto': _iso(4),
-        'pucc_upto': _iso(400),
-      }));
+      final t = TruckCompliance.fromTruckJson(
+        truck(
+          dates: {
+            'rc_expiry_date': _iso(-15),
+            'vehicle_insurance_upto': _iso(4),
+            'pucc_upto': _iso(400),
+          },
+        ),
+      );
       expect(t.worst, ExpiryState.expired);
       expect(t.expired.length, 1);
       expect(t.expiringSoon.length, 1);
@@ -117,11 +135,15 @@ void main() {
     });
 
     test('mostUrgent picks the soonest thing needing attention', () {
-      final t = TruckCompliance.fromTruckJson(truck(dates: {
-        'rc_expiry_date': _iso(-15),
-        'vehicle_insurance_upto': _iso(-40),
-        'pucc_upto': _iso(10),
-      }));
+      final t = TruckCompliance.fromTruckJson(
+        truck(
+          dates: {
+            'rc_expiry_date': _iso(-15),
+            'vehicle_insurance_upto': _iso(-40),
+            'pucc_upto': _iso(10),
+          },
+        ),
+      );
       // The 40-days-expired one is the oldest date, so it sorts first.
       expect(t.mostUrgent!.doc, ComplianceDoc.insurance);
     });
@@ -137,10 +159,15 @@ void main() {
 
   group('blacklist', () {
     test('reasons are kept verbatim', () {
-      final t = TruckCompliance.fromTruckJson(truck(
-        blacklisted: true,
-        reasons: ['No valid fitness certificate', 'Pending challan over ₹10,000'],
-      ));
+      final t = TruckCompliance.fromTruckJson(
+        truck(
+          blacklisted: true,
+          reasons: [
+            'No valid fitness certificate',
+            'Pending challan over ₹10,000',
+          ],
+        ),
+      );
       expect(t.blacklisted, isTrue);
       expect(t.blacklistReasons.length, 2);
       expect(t.blacklistReasons.first, 'No valid fitness certificate');
@@ -156,13 +183,17 @@ void main() {
 
   group('reminders', () {
     test('EMI and service fields decode off Truck.data', () {
-      final t = TruckCompliance.fromTruckJson(truck(extra: {
-        'next_emi_date': _iso(10),
-        'next_emi_repetition': 'Monthly',
-        'next_service_date': _iso(53),
-        'next_service_repetition': 'Custom',
-        'next_service_custom_days': 90,
-      }));
+      final t = TruckCompliance.fromTruckJson(
+        truck(
+          extra: {
+            'next_emi_date': _iso(10),
+            'next_emi_repetition': 'Monthly',
+            'next_service_date': _iso(53),
+            'next_service_repetition': 'Custom',
+            'next_service_custom_days': 90,
+          },
+        ),
+      );
       expect(t.nextEmiDate, isNotNull);
       expect(t.emiRepetition, 'Monthly');
       expect(t.serviceCustomDays, 90);
@@ -181,7 +212,9 @@ void main() {
     test('never synced is distinct from synced-and-clear', () {
       expect(TruckCompliance.fromTruckJson(truck()).neverSynced, isTrue);
       expect(
-        TruckCompliance.fromTruckJson(truck(lastApiCheck: _iso(-2))).neverSynced,
+        TruckCompliance.fromTruckJson(
+          truck(lastApiCheck: _iso(-2)),
+        ).neverSynced,
         isFalse,
       );
     });
@@ -189,21 +222,24 @@ void main() {
 
   group('fleet rollup', () {
     List<TruckCompliance> fleet() => [
-          TruckCompliance.fromTruckJson(truck(
-            no: 'CG 04 EF 9012',
-            dates: {'rc_expiry_date': _iso(-15)},
-            blacklisted: true,
-          )),
-          TruckCompliance.fromTruckJson(truck(
-            no: 'MH 09 CD 5678',
-            dates: {'vehicle_insurance_upto': _iso(2)},
-          )),
-          TruckCompliance.fromTruckJson(truck(
-            no: 'MH 12 AB 1234',
-            dates: {'rc_expiry_date': _iso(500), 'pucc_upto': _iso(300)},
-          )),
-          TruckCompliance.fromTruckJson(truck(no: 'CG 07 PQ 4455')),
-        ];
+      TruckCompliance.fromTruckJson(
+        truck(
+          no: 'CG 04 EF 9012',
+          dates: {'rc_expiry_date': _iso(-15)},
+          blacklisted: true,
+        ),
+      ),
+      TruckCompliance.fromTruckJson(
+        truck(no: 'MH 09 CD 5678', dates: {'vehicle_insurance_upto': _iso(2)}),
+      ),
+      TruckCompliance.fromTruckJson(
+        truck(
+          no: 'MH 12 AB 1234',
+          dates: {'rc_expiry_date': _iso(500), 'pucc_upto': _iso(300)},
+        ),
+      ),
+      TruckCompliance.fromTruckJson(truck(no: 'CG 07 PQ 4455')),
+    ];
 
     test('counters split unknown from valid', () {
       final f = FleetCompliance.from(fleet());
@@ -239,9 +275,7 @@ void main() {
     });
 
     test('a fleet with nothing checked is not all-clear', () {
-      final f = FleetCompliance.from([
-        TruckCompliance.fromTruckJson(truck()),
-      ]);
+      final f = FleetCompliance.from([TruckCompliance.fromTruckJson(truck())]);
       expect(f.unknownCount, 1);
       expect(f.allClear, isFalse);
     });

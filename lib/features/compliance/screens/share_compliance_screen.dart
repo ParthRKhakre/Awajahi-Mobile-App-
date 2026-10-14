@@ -36,8 +36,7 @@ class ShareComplianceScreen extends ConsumerStatefulWidget {
       _ShareComplianceScreenState();
 }
 
-class _ShareComplianceScreenState
-    extends ConsumerState<ShareComplianceScreen> {
+class _ShareComplianceScreenState extends ConsumerState<ShareComplianceScreen> {
   ShareVariant _variant = ShareVariant.basic;
   Contact? _driver;
   ComplianceShareLink? _link;
@@ -50,11 +49,7 @@ class _ShareComplianceScreenState
     try {
       final link = await ref
           .read(complianceShareRepositoryProvider)
-          .mint(
-            vehicleId: vehicleId,
-            variant: _variant,
-            driverId: _driver?.id,
-          );
+          .mint(vehicleId: vehicleId, variant: _variant, driverId: _driver?.id);
       if (!mounted) return;
       setState(() {
         _link = link;
@@ -428,10 +423,7 @@ class _LinkCard extends StatelessWidget {
             children: [
               Icon(Icons.link, size: 18, color: c.success),
               const SizedBox(width: Space.s2),
-              Text(
-                'Link ready',
-                style: t.bodyStrong.copyWith(color: c.text),
-              ),
+              Text('Link ready', style: t.bodyStrong.copyWith(color: c.text)),
             ],
           ),
           const SizedBox(height: Space.s2),

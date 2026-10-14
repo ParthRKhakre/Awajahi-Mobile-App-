@@ -91,7 +91,10 @@ class _StatementScreenState extends ConsumerState<StatementScreen> {
             height: MediaQuery.sizeOf(context).height * 0.5,
             child: _error!.status == 403
                 ? const DeniedState(what: 'statements')
-                : ErrorState(message: "Couldn't load the statement", onRetry: _reload),
+                : ErrorState(
+                    message: "Couldn't load the statement",
+                    onRetry: _reload,
+                  ),
           ),
         ],
       );
@@ -103,7 +106,8 @@ class _StatementScreenState extends ConsumerState<StatementScreen> {
             child: const EmptyState(
               icon: Icons.menu_book_outlined,
               title: 'No entries',
-              body: 'Expenses, advances and invoices against this account '
+              body:
+                  'Expenses, advances and invoices against this account '
                   'show up here.',
             ),
           ),
@@ -177,7 +181,9 @@ class _StatementScreenState extends ConsumerState<StatementScreen> {
                 ),
                 const SizedBox(width: Space.s3),
                 Text(
-                  l.credit ? l.amount.format(signed: true) : '−${l.amount.format()}',
+                  l.credit
+                      ? l.amount.format(signed: true)
+                      : '−${l.amount.format()}',
                   style: t.body
                       .copyWith(color: l.credit ? c.success : c.text)
                       .tnum,
@@ -197,7 +203,11 @@ class _StatementScreenState extends ConsumerState<StatementScreen> {
           icon: const Icon(Icons.arrow_back),
           onPressed: () => context.pop(),
         ),
-        title: Text('Statement · ${widget.name}', maxLines: 1, overflow: TextOverflow.ellipsis),
+        title: Text(
+          'Statement · ${widget.name}',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
       ),
       body: RefreshIndicator(
         color: c.primary,

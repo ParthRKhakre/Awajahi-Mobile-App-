@@ -22,7 +22,11 @@ final _inboxProvider = FutureProvider.autoDispose<List<AiQueueItem>>(
 class AiInboxScreen extends ConsumerWidget {
   const AiInboxScreen({super.key});
 
-  Future<void> _open(BuildContext context, WidgetRef ref, AiQueueItem item) async {
+  Future<void> _open(
+    BuildContext context,
+    WidgetRef ref,
+    AiQueueItem item,
+  ) async {
     final changed = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
@@ -73,7 +77,8 @@ class AiInboxScreen extends ConsumerWidget {
                       child: const EmptyState(
                         icon: Icons.inbox_outlined,
                         title: 'Nothing waiting',
-                        body: 'Files sent to the AI on the web land here '
+                        body:
+                            'Files sent to the AI on the web land here '
                             'for a yes or no.',
                       ),
                     ),
@@ -87,12 +92,15 @@ class AiInboxScreen extends ConsumerWidget {
                     Space.s8,
                   ),
                   itemCount: items.length,
-                  separatorBuilder: (_, _) => Divider(height: 1, color: c.border),
+                  separatorBuilder: (_, _) =>
+                      Divider(height: 1, color: c.border),
                   itemBuilder: (_, i) {
                     final it = items[i];
                     final pct = (it.confidence * 100).round();
                     return InkWell(
-                      onTap: it.processing ? null : () => _open(context, ref, it),
+                      onTap: it.processing
+                          ? null
+                          : () => _open(context, ref, it),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(vertical: Space.s3),
                         child: Row(
@@ -120,7 +128,8 @@ class AiInboxScreen extends ConsumerWidget {
                                         : [
                                             ?it.docType,
                                             it.actionLabel,
-                                            if (it.at != null) shortDate(it.at!),
+                                            if (it.at != null)
+                                              shortDate(it.at!),
                                           ].join('  ·  '),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,

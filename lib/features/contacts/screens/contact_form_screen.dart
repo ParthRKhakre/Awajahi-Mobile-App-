@@ -95,38 +95,38 @@ class _ContactFormScreenState extends ConsumerState<ContactFormScreen> {
     }
 
     final Map<String, Object?> fields = switch (_kind) {
-        ContactKind.customers => {
-          'name': _val('name'),
-          'contact_person': opt('contact_person'),
-          'contact_number': opt('contact_number', compact: true),
-          'gst_number': opt('gst_number', upper: true, compact: true),
-          'pan_number': opt('pan_number', upper: true, compact: true),
-          'email': opt('email'),
-          'address': opt('address'),
-        },
-        ContactKind.suppliers => {
-          'name': _val('name'),
-          'contact_number': opt('contact_number', compact: true),
-          'gst_number': opt('gst_number', upper: true, compact: true),
-          'pan_number': opt('pan_number', upper: true, compact: true),
-        },
-        ContactKind.drivers => {
-          'name': _val('name'),
-          'contact_number': opt('contact_number', compact: true),
-          'license_no': opt('license_no', upper: true, compact: true),
-          'license_validity_date': _licenceUntil?.toUtc().toIso8601String(),
-          'city': opt('city'),
-          'availability_status': _availability.wire,
-        },
-        ContactKind.lorries => {
-          if (!_isEdit) 'truck_no': opt('truck_no', upper: true, compact: true),
-          'model': opt('model'),
-          'truck_type': opt('truck_type'),
-          'capacity': opt('capacity'),
-          'chassis_last5': opt('chassis_last5', upper: true, compact: true),
-          'ownership': _ownership,
-          'supplier_id': _ownership == 'Market' ? _supplierId : null,
-        },
+      ContactKind.customers => {
+        'name': _val('name'),
+        'contact_person': opt('contact_person'),
+        'contact_number': opt('contact_number', compact: true),
+        'gst_number': opt('gst_number', upper: true, compact: true),
+        'pan_number': opt('pan_number', upper: true, compact: true),
+        'email': opt('email'),
+        'address': opt('address'),
+      },
+      ContactKind.suppliers => {
+        'name': _val('name'),
+        'contact_number': opt('contact_number', compact: true),
+        'gst_number': opt('gst_number', upper: true, compact: true),
+        'pan_number': opt('pan_number', upper: true, compact: true),
+      },
+      ContactKind.drivers => {
+        'name': _val('name'),
+        'contact_number': opt('contact_number', compact: true),
+        'license_no': opt('license_no', upper: true, compact: true),
+        'license_validity_date': _licenceUntil?.toUtc().toIso8601String(),
+        'city': opt('city'),
+        'availability_status': _availability.wire,
+      },
+      ContactKind.lorries => {
+        if (!_isEdit) 'truck_no': opt('truck_no', upper: true, compact: true),
+        'model': opt('model'),
+        'truck_type': opt('truck_type'),
+        'capacity': opt('capacity'),
+        'chassis_last5': opt('chassis_last5', upper: true, compact: true),
+        'ownership': _ownership,
+        'supplier_id': _ownership == 'Market' ? _supplierId : null,
+      },
     };
     if (!_isEdit) fields.removeWhere((_, v) => v == null);
     return fields;
@@ -242,8 +242,11 @@ class _ContactFormScreenState extends ConsumerState<ContactFormScreen> {
       case ContactKind.customers:
         return [
           _text('name', 'Name', required: true, caps: TextCapitalization.words),
-          _text('contact_person', 'Contact person',
-              caps: TextCapitalization.words),
+          _text(
+            'contact_person',
+            'Contact person',
+            caps: TextCapitalization.words,
+          ),
           _phone(required: false),
           _tax(),
           _text('email', 'Email', keyboard: TextInputType.emailAddress),
@@ -260,8 +263,11 @@ class _ContactFormScreenState extends ConsumerState<ContactFormScreen> {
           _text('name', 'Name', required: true, caps: TextCapitalization.words),
           // The server keys a driver on their number, so it is required.
           _phone(required: true),
-          _text('license_no', 'Licence number',
-              caps: TextCapitalization.characters),
+          _text(
+            'license_no',
+            'Licence number',
+            caps: TextCapitalization.characters,
+          ),
           Padding(
             padding: const EdgeInsets.only(bottom: Space.s3),
             child: OutlinedButton.icon(

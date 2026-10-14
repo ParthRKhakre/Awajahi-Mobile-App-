@@ -13,9 +13,10 @@ import '../inventory_controller.dart';
 import '../models/inventory.dart';
 import '../widgets/inventory_bits.dart';
 
-final _auditProvider = FutureProvider.autoDispose.family<InventoryAudit, String>(
-  (ref, id) => ref.watch(inventoryRepositoryProvider).fetchAudit(id),
-);
+final _auditProvider = FutureProvider.autoDispose
+    .family<InventoryAudit, String>(
+      (ref, id) => ref.watch(inventoryRepositoryProvider).fetchAudit(id),
+    );
 
 /// One check, as it was recorded.
 ///
@@ -162,10 +163,7 @@ class AuditDetailScreen extends ConsumerWidget {
         const SizedBox(height: Space.s4),
 
         if (exceptions.isNotEmpty) ...[
-          Text(
-            'Needs attention',
-            style: t.eyebrow.copyWith(color: c.textDim),
-          ),
+          Text('Needs attention', style: t.eyebrow.copyWith(color: c.textDim)),
           const SizedBox(height: Space.s2),
           for (final i in exceptions) ...[
             _ItemRow(item: i),

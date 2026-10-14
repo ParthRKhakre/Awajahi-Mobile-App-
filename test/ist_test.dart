@@ -16,7 +16,10 @@ void main() {
 
     test('and the naive version is demonstrably wrong', () {
       expect(nightShift.toIso8601String().substring(0, 10), '2026-08-23');
-      expect(apiDate(nightShift), isNot(nightShift.toIso8601String().substring(0, 10)));
+      expect(
+        apiDate(nightShift),
+        isNot(nightShift.toIso8601String().substring(0, 10)),
+      );
     });
 
     test('just before the boundary still belongs to the previous day', () {
@@ -64,10 +67,14 @@ void main() {
 
     test('the activity-feed vocabulary', () {
       expect(relative(now, now: now), 'Just now');
-      expect(relative(now.subtract(const Duration(minutes: 2)), now: now),
-          '2 minutes ago');
-      expect(relative(now.subtract(const Duration(hours: 4)), now: now),
-          '4 hours ago');
+      expect(
+        relative(now.subtract(const Duration(minutes: 2)), now: now),
+        '2 minutes ago',
+      );
+      expect(
+        relative(now.subtract(const Duration(hours: 4)), now: now),
+        '4 hours ago',
+      );
     });
 
     test('under a day, elapsed time wins even across midnight', () {
@@ -82,13 +89,19 @@ void main() {
     test('past a day, "Yesterday" means the previous IST calendar date', () {
       // 25 hours apart, and two different IST dates.
       expect(
-        relative(DateTime.utc(2026, 8, 23, 5), now: DateTime.utc(2026, 8, 24, 6)),
+        relative(
+          DateTime.utc(2026, 8, 23, 5),
+          now: DateTime.utc(2026, 8, 24, 6),
+        ),
         'Yesterday',
       );
     });
 
     test('switches to an absolute date past a week', () {
-      expect(relative(now.subtract(const Duration(days: 9)), now: now), '15 Aug');
+      expect(
+        relative(now.subtract(const Duration(days: 9)), now: now),
+        '15 Aug',
+      );
     });
   });
 
@@ -98,22 +111,38 @@ void main() {
     final now = DateTime.utc(2026, 8, 24, 6);
 
     test('expired, soon and valid', () {
-      expect(expiryState(DateTime.utc(2026, 8, 11), now: now),
-          ExpiryState.expired);
-      expect(expiryState(DateTime.utc(2026, 8, 28), now: now), ExpiryState.soon);
+      expect(
+        expiryState(DateTime.utc(2026, 8, 11), now: now),
+        ExpiryState.expired,
+      );
+      expect(
+        expiryState(DateTime.utc(2026, 8, 28), now: now),
+        ExpiryState.soon,
+      );
       expect(expiryState(DateTime.utc(2026, 9, 6), now: now), ExpiryState.soon);
-      expect(expiryState(DateTime.utc(2026, 12, 12), now: now),
-          ExpiryState.valid);
+      expect(
+        expiryState(DateTime.utc(2026, 12, 12), now: now),
+        ExpiryState.valid,
+      );
     });
 
     test('the 30-day boundary is inclusive', () {
       expect(daysUntil(DateTime.utc(2026, 9, 23), now: now), 30);
-      expect(expiryState(DateTime.utc(2026, 9, 23), now: now), ExpiryState.soon);
-      expect(expiryState(DateTime.utc(2026, 9, 24), now: now), ExpiryState.valid);
+      expect(
+        expiryState(DateTime.utc(2026, 9, 23), now: now),
+        ExpiryState.soon,
+      );
+      expect(
+        expiryState(DateTime.utc(2026, 9, 24), now: now),
+        ExpiryState.valid,
+      );
     });
 
     test('labels match the design', () {
-      expect(expiryLabel(DateTime.utc(2026, 8, 11), now: now), 'Expired 11 Aug');
+      expect(
+        expiryLabel(DateTime.utc(2026, 8, 11), now: now),
+        'Expired 11 Aug',
+      );
       expect(expiryLabel(DateTime.utc(2026, 8, 28), now: now), 'In 4 days');
       expect(expiryLabel(DateTime.utc(2026, 8, 25), now: now), 'In 1 day');
       expect(expiryLabel(DateTime.utc(2026, 8, 24), now: now), 'Expires today');
@@ -132,8 +161,10 @@ void _relativePhraseSuite() {
 
     test('relative phrases fold to lowercase', () {
       expect(relativePhrase(now, now: now), 'just now');
-      expect(relativePhrase(now.subtract(const Duration(hours: 4)), now: now),
-          '4 hours ago');
+      expect(
+        relativePhrase(now.subtract(const Duration(hours: 4)), now: now),
+        '4 hours ago',
+      );
       expect(
         relativePhrase(DateTime.utc(2026, 8, 23, 5), now: now),
         'yesterday',
@@ -142,15 +173,20 @@ void _relativePhraseSuite() {
 
     test('an absolute date keeps its casing and gains a preposition', () {
       // "Checked 17 aug" was the bug. A month is a proper noun.
-      final out = relativePhrase(now.subtract(const Duration(days: 9)), now: now);
+      final out = relativePhrase(
+        now.subtract(const Duration(days: 9)),
+        now: now,
+      );
       expect(out, 'on 15 Aug');
       expect(out, isNot(contains('aug')));
     });
 
     test('every branch reads correctly after "Checked "', () {
       for (final d in [0, 2, 26, 100, 240]) {
-        final phrase =
-            relativePhrase(now.subtract(Duration(hours: d)), now: now);
+        final phrase = relativePhrase(
+          now.subtract(Duration(hours: d)),
+          now: now,
+        );
         expect(phrase.trim(), isNotEmpty);
         // No branch may start with a capital, unless it is the "on <Date>"
         // form, which starts with a lowercase "on".

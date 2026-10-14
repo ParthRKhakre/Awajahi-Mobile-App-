@@ -81,7 +81,9 @@ class MunshiRepository {
       '/munshi/upload',
       file: file,
       fileField: 'file',
-      fields: {if (note != null && note.trim().isNotEmpty) 'question': note.trim()},
+      fields: {
+        if (note != null && note.trim().isNotEmpty) 'question': note.trim(),
+      },
       contentType: mime,
     );
     return MunshiReply.fromJson(res);
@@ -173,21 +175,25 @@ class MunshiChatController extends Notifier<MunshiChatState> {
 
     try {
       final reply = await ref.read(munshiRepositoryProvider).ask(q);
-      _finish(MunshiTurn(
-        author: TurnAuthor.munshi,
-        text: reply.text,
-        reply: reply,
-      ));
+      _finish(
+        MunshiTurn(author: TurnAuthor.munshi, text: reply.text, reply: reply),
+      );
     } catch (e) {
-      _finish(MunshiTurn(
-        author: TurnAuthor.munshi,
-        text: ApiError.from(e).message,
-        failed: true,
-      ));
+      _finish(
+        MunshiTurn(
+          author: TurnAuthor.munshi,
+          text: ApiError.from(e).message,
+          failed: true,
+        ),
+      );
     }
   }
 
-  Future<void> sendReceipt(File file, {String? note, String mime = 'image/jpeg'}) async {
+  Future<void> sendReceipt(
+    File file, {
+    String? note,
+    String mime = 'image/jpeg',
+  }) async {
     if (state.busy) return;
 
     state = MunshiChatState(
@@ -206,17 +212,17 @@ class MunshiChatController extends Notifier<MunshiChatState> {
       final reply = await ref
           .read(munshiRepositoryProvider)
           .uploadReceipt(file, note: note, mime: mime);
-      _finish(MunshiTurn(
-        author: TurnAuthor.munshi,
-        text: reply.text,
-        reply: reply,
-      ));
+      _finish(
+        MunshiTurn(author: TurnAuthor.munshi, text: reply.text, reply: reply),
+      );
     } catch (e) {
-      _finish(MunshiTurn(
-        author: TurnAuthor.munshi,
-        text: ApiError.from(e).message,
-        failed: true,
-      ));
+      _finish(
+        MunshiTurn(
+          author: TurnAuthor.munshi,
+          text: ApiError.from(e).message,
+          failed: true,
+        ),
+      );
     }
   }
 

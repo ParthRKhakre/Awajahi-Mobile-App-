@@ -94,9 +94,9 @@ class _AddEntryScreenState extends ConsumerState<AddEntryScreen> {
     try {
       await ref.read(khataRepositoryProvider).postEntry(widget.shopId, draft);
       if (!mounted) return;
-      ref.read(shopLedgerProvider(widget.shopId).notifier).refresh(
-        background: true,
-      );
+      ref
+          .read(shopLedgerProvider(widget.shopId).notifier)
+          .refresh(background: true);
       ref.read(shopsProvider.notifier).refresh(background: true);
       messenger.showSnackBar(
         SnackBar(content: Text('${draft.outboxLabel} recorded.')),
@@ -145,10 +145,7 @@ class _AddEntryScreenState extends ConsumerState<AddEntryScreen> {
           Space.s6,
         ),
         children: [
-          _KindPicker(
-            kind: _kind,
-            onChanged: (k) => setState(() => _kind = k),
-          ),
+          _KindPicker(kind: _kind, onChanged: (k) => setState(() => _kind = k)),
           const SizedBox(height: Space.s4),
 
           Text('Amount', style: t.eyebrow.copyWith(color: c.textDim)),
@@ -372,10 +369,7 @@ class _ModeChip extends StatelessWidget {
       onTap: onTap,
       borderRadius: Radii.pillBorder,
       child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: Space.s3,
-          vertical: 7,
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: Space.s3, vertical: 7),
         decoration: BoxDecoration(
           color: selected ? c.tint(c.primary) : c.surface2,
           borderRadius: Radii.pillBorder,

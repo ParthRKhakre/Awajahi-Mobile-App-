@@ -51,16 +51,16 @@ void main() {
         'office': 0,
         'driver_advance': 500,
       });
-      expect(slices.map((s) => s.key).toList(),
-          ['truck', 'trip', 'driver_advance']);
+      expect(slices.map((s) => s.key).toList(), [
+        'truck',
+        'trip',
+        'driver_advance',
+      ]);
     });
 
     test('a bucket this build has never seen folds into Other, last', () {
       // Otherwise it would vanish and the slices would not sum to the total.
-      final slices = SpendSlice.decode({
-        'truck': 1000,
-        'crypto_mining': 250,
-      });
+      final slices = SpendSlice.decode({'truck': 1000, 'crypto_mining': 250});
       expect(slices.last.key, 'other');
       expect(slices.last.amount, Money.fromRupees(250));
     });
@@ -116,23 +116,24 @@ void main() {
       Object? truck = 'MH 12 AB 1234',
       Object? status,
       Object? receipt,
-    }) =>
-        {
-          'expense_id': id,
-          'amount': amount,
-          'transaction_type': type,
-          'sub_category': sub,
-          'category': cat,
-          'truck_no': truck,
-          'date': '2026-08-20T00:00:00.000Z',
-          'payment_mode': 'fuel_card',
-          'status': status,
-          'receipt_url': receipt,
-        };
+    }) => {
+      'expense_id': id,
+      'amount': amount,
+      'transaction_type': type,
+      'sub_category': sub,
+      'category': cat,
+      'truck_no': truck,
+      'date': '2026-08-20T00:00:00.000Z',
+      'payment_mode': 'fuel_card',
+      'status': status,
+      'receipt_url': receipt,
+    };
 
     test('Decimal128 amounts arriving as Strings decode', () {
-      expect(Transaction.fromJson(tx(amount: '14200.50')).amount.format(),
-          '₹14,200.50');
+      expect(
+        Transaction.fromJson(tx(amount: '14200.50')).amount.format(),
+        '₹14,200.50',
+      );
     });
 
     test('direction comes off transaction_type', () {
@@ -144,7 +145,8 @@ void main() {
       expect(Transaction.fromJson(tx()).attachedTo, 'MH 12 AB 1234');
       // Falls through the labels populateExpenses may have attached.
       final trip = Transaction.fromJson(
-          tx(truck: null)..['trip_route'] = 'Nagpur → Raipur');
+        tx(truck: null)..['trip_route'] = 'Nagpur → Raipur',
+      );
       expect(trip.attachedTo, 'Nagpur → Raipur');
     });
 
@@ -160,31 +162,41 @@ void main() {
     });
 
     test('a receipt is detected from either shape', () {
-      expect(Transaction.fromJson(tx(receipt: 'https://s3/x')).hasReceipt,
-          isTrue);
+      expect(
+        Transaction.fromJson(tx(receipt: 'https://s3/x')).hasReceipt,
+        isTrue,
+      );
       final withAttachments = Transaction.fromJson(
-          tx()..['attachments'] = [{'s3_key': 'k'}]);
+        tx()
+          ..['attachments'] = [
+            {'s3_key': 'k'},
+          ],
+      );
       expect(withAttachments.hasReceipt, isTrue);
       expect(Transaction.fromJson(tx()).hasReceipt, isFalse);
     });
 
     test('txn_no is read when present and null when not', () {
-      expect(Transaction.fromJson(tx()..['txn_no'] = 'txn-00012').txnNo,
-          'txn-00012');
+      expect(
+        Transaction.fromJson(tx()..['txn_no'] = 'txn-00012').txnNo,
+        'txn-00012',
+      );
       // Rows from before the backfill migration, or a blank string.
       expect(Transaction.fromJson(tx()).txnNo, isNull);
       expect(Transaction.fromJson(tx()..['txn_no'] = '  ').txnNo, isNull);
     });
 
     test('the bank account reads as bank and last four', () {
-      final t = Transaction.fromJson(tx()
-        ..['bank_account'] = {
-          'bank_account_id': 'ba1',
-          'bank_name': 'HDFC',
-          'account_number_masked': '••••••••1234',
-          'ifsc_code': 'HDFC0000123',
-          'is_active': true,
-        });
+      final t = Transaction.fromJson(
+        tx()
+          ..['bank_account'] = {
+            'bank_account_id': 'ba1',
+            'bank_name': 'HDFC',
+            'account_number_masked': '••••••••1234',
+            'ifsc_code': 'HDFC0000123',
+            'is_active': true,
+          },
+      );
       expect(t.bankAccount!.label, 'HDFC ••1234');
       expect(t.bankAccount!.ifsc, 'HDFC0000123');
     });
@@ -196,26 +208,33 @@ void main() {
       expect(b({'bank_name': 'SBI'})!.label, 'SBI');
       expect(b({})!.label, 'Bank account');
       // A short number is fully masked server-side — no digits to show.
-      expect(b({'bank_name': 'SBI', 'account_number_masked': '•••'})!.label,
-          'SBI');
+      expect(
+        b({'bank_name': 'SBI', 'account_number_masked': '•••'})!.label,
+        'SBI',
+      );
     });
 
     test('no bank account — cash, unlinked or withheld — is null', () {
       expect(Transaction.fromJson(tx()).bankAccount, isNull);
       expect(
-          Transaction.fromJson(tx()..['bank_account'] = null).bankAccount,
-          isNull);
+        Transaction.fromJson(tx()..['bank_account'] = null).bankAccount,
+        isNull,
+      );
       expect(
-          Transaction.fromJson(tx()..['bank_account'] = {'bank_name': 'X'})
-              .bankAccount,
-          isNull);
+        Transaction.fromJson(
+          tx()..['bank_account'] = {'bank_name': 'X'},
+        ).bankAccount,
+        isNull,
+      );
     });
 
     test('an on-account receipt is flagged', () {
       expect(
-          Transaction.fromJson(tx(type: 'credit')..['is_on_account'] = true)
-              .onAccount,
-          isTrue);
+        Transaction.fromJson(
+          tx(type: 'credit')..['is_on_account'] = true,
+        ).onAccount,
+        isTrue,
+      );
       expect(Transaction.fromJson(tx()).onAccount, isFalse);
     });
 
@@ -225,51 +244,59 @@ void main() {
       expect(t.deletePath, '/expenses/EXP-1');
     });
 
-    test('a payment in the In list is deleted as a payment, not an expense',
-        () {
-      // enrichPayments copies payment_id into expense_id. Deleting through
-      // /expenses with it would 404.
-      final t = Transaction.fromJson(tx(id: 'PAY-abc', type: 'credit')
-        ..['payment_id'] = 'PAY-abc');
-      expect(t.kind, TxKind.payment);
-      expect(t.id, 'PAY-abc');
-      expect(t.deletePath, '/payments/PAY-abc');
-    });
+    test(
+      'a payment in the In list is deleted as a payment, not an expense',
+      () {
+        // enrichPayments copies payment_id into expense_id. Deleting through
+        // /expenses with it would 404.
+        final t = Transaction.fromJson(
+          tx(id: 'PAY-abc', type: 'credit')..['payment_id'] = 'PAY-abc',
+        );
+        expect(t.kind, TxKind.payment);
+        expect(t.id, 'PAY-abc');
+        expect(t.deletePath, '/payments/PAY-abc');
+      },
+    );
 
     test('a line of a payment split across trips deletes every line', () {
       // `enrichPayments` spreads the whole PartyPayment, so the group rides
       // along. The sheet says "Delete whole split"; the request has to agree.
-      final t = Transaction.fromJson(tx(id: 'PAY-abc', type: 'credit')
-        ..['payment_id'] = 'PAY-abc'
-        ..['split_group_id'] = 'SPLIT-PAY-xyz');
+      final t = Transaction.fromJson(
+        tx(id: 'PAY-abc', type: 'credit')
+          ..['payment_id'] = 'PAY-abc'
+          ..['split_group_id'] = 'SPLIT-PAY-xyz',
+      );
       expect(t.kind, TxKind.payment);
       expect(t.splitGroup, SplitGroup.split);
       expect(t.deletePath, '/payments/PAY-abc?deleteAllSplits=true');
     });
 
     test('a split line deletes its whole group', () {
-      final t = Transaction.fromJson(tx(id: 'EXP-2')
-        ..['split_group_id'] = 'SPL-9');
+      final t = Transaction.fromJson(
+        tx(id: 'EXP-2')..['split_group_id'] = 'SPL-9',
+      );
       expect(t.kind, TxKind.splitLine);
       expect(t.splitGroupId, 'SPL-9');
       expect(t.deletePath, '/expenses/split/SPL-9');
     });
 
     test('ids are encoded into the path', () {
-      expect(Transaction.fromJson(tx(id: 'a/b')).deletePath,
-          '/expenses/a%2Fb');
+      expect(Transaction.fromJson(tx(id: 'a/b')).deletePath, '/expenses/a%2Fb');
     });
 
     test('reference and notes are read for the detail sheet', () {
-      final t = Transaction.fromJson(tx()
-        ..['ref_no'] = 'UTR123'
-        ..['notes'] = 'Paid at Nagpur');
+      final t = Transaction.fromJson(
+        tx()
+          ..['ref_no'] = 'UTR123'
+          ..['notes'] = 'Paid at Nagpur',
+      );
       expect(t.refNo, 'UTR123');
       expect(t.notes, 'Paid at Nagpur');
       // Statement imports carry it as transaction_ref instead.
       expect(
-          Transaction.fromJson(tx()..['transaction_ref'] = 'IMPS9').refNo,
-          'IMPS9');
+        Transaction.fromJson(tx()..['transaction_ref'] = 'IMPS9').refNo,
+        'IMPS9',
+      );
     });
 
     test('the page envelope carries total and drops id-less rows', () {
@@ -287,27 +314,46 @@ void main() {
 
   group('the generic report', () {
     Map<String, dynamic> envelope() => {
-          'success': true,
-          'report': {'key': 'truck_costs', 'label': 'Truck Costs'},
-          'view': 'compare',
-          'views': ['compare', 'detail'],
-          'columns': [
-            {'key': 'truck_no', 'label': 'Truck', 'type': 'text',
-             'views': ['compare']},
-            {'key': 'total_cost', 'label': 'Total Cost', 'type': 'money',
-             'views': ['compare']},
-            {'key': 'diesel_liters', 'label': 'Diesel (L)', 'type': 'number',
-             'views': ['compare']},
-            {'key': 'date', 'label': 'Date', 'type': 'date',
-             'views': ['detail']},
-          ],
-          'rows': [
-            {'truck_no': 'MH 12 AB 1234', 'total_cost': '48200.00',
-             'diesel_liters': 612.5},
-          ],
-          'totals': {'total_cost': '48200.00'},
-          'pagination': {'page': 1, 'limit': 20, 'total': 1, 'totalPages': 1},
-        };
+      'success': true,
+      'report': {'key': 'truck_costs', 'label': 'Truck Costs'},
+      'view': 'compare',
+      'views': ['compare', 'detail'],
+      'columns': [
+        {
+          'key': 'truck_no',
+          'label': 'Truck',
+          'type': 'text',
+          'views': ['compare'],
+        },
+        {
+          'key': 'total_cost',
+          'label': 'Total Cost',
+          'type': 'money',
+          'views': ['compare'],
+        },
+        {
+          'key': 'diesel_liters',
+          'label': 'Diesel (L)',
+          'type': 'number',
+          'views': ['compare'],
+        },
+        {
+          'key': 'date',
+          'label': 'Date',
+          'type': 'date',
+          'views': ['detail'],
+        },
+      ],
+      'rows': [
+        {
+          'truck_no': 'MH 12 AB 1234',
+          'total_cost': '48200.00',
+          'diesel_liters': 612.5,
+        },
+      ],
+      'totals': {'total_cost': '48200.00'},
+      'pagination': {'page': 1, 'limit': 20, 'total': 1, 'totalPages': 1},
+    };
 
     test('decodes without knowing what the report is', () {
       final r = ReportResult.fromJson(envelope());
@@ -326,7 +372,11 @@ void main() {
 
     test('a column with no views declared belongs to every view', () {
       final e = envelope();
-      (e['columns'] as List).add({'key': 'note', 'label': 'Note', 'type': 'text'});
+      (e['columns'] as List).add({
+        'key': 'note',
+        'label': 'Note',
+        'type': 'text',
+      });
       final r = ReportResult.fromJson(e);
       expect(r.visibleColumns.map((c) => c.key), contains('note'));
     });
@@ -348,17 +398,25 @@ void main() {
       }
     });
 
-    test('an unknown column type renders as text rather than being dropped', () {
-      // A column the server adds is still worth showing.
-      final col = ReportColumn.decode([
-        {'key': 'x', 'label': 'X', 'type': 'sparkline'},
-      ]).single;
-      expect(col.type, ColumnType.text);
-      expect(col.format('hello'), 'hello');
-    });
+    test(
+      'an unknown column type renders as text rather than being dropped',
+      () {
+        // A column the server adds is still worth showing.
+        final col = ReportColumn.decode([
+          {'key': 'x', 'label': 'X', 'type': 'sparkline'},
+        ]).single;
+        expect(col.type, ColumnType.text);
+        expect(col.format('hello'), 'hello');
+      },
+    );
 
     test('columns with no key are skipped', () {
-      expect(ReportColumn.decode([{'label': 'Nameless'}]), isEmpty);
+      expect(
+        ReportColumn.decode([
+          {'label': 'Nameless'},
+        ]),
+        isEmpty,
+      );
       expect(ReportColumn.decode('nope'), isEmpty);
     });
 
@@ -371,7 +429,11 @@ void main() {
 
     test('the catalogue decodes and skips keyless entries', () {
       final metas = ReportMeta.decode([
-        {'key': 'trip_pl', 'label': 'Trip P&L', 'views': ['summary']},
+        {
+          'key': 'trip_pl',
+          'label': 'Trip P&L',
+          'views': ['summary'],
+        },
         {'label': 'No key'},
       ]);
       expect(metas.length, 1);

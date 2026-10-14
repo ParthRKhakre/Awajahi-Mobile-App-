@@ -168,8 +168,7 @@ class SessionAccess {
 
   bool get isSuperuser => permissions.isSuperuser;
 
-  bool can(String resource, String action) =>
-      permissions.can(resource, action);
+  bool can(String resource, String action) => permissions.can(resource, action);
 
   bool canRead(String resource) => permissions.canRead(resource);
 

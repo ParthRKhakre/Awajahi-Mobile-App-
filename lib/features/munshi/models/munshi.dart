@@ -204,26 +204,29 @@ class ProposedExpense {
 
   String get outboxLabel => '$subCategory ${amount.format()}';
 
-  ProposedExpense copyWith({Money? amount, DateTime? date, String? subCategory}) =>
-      ProposedExpense(
-        amount: amount ?? this.amount,
-        category: category,
-        subCategory: subCategory ?? this.subCategory,
-        mode: mode,
-        transactionType: transactionType,
-        date: date ?? this.date,
-        truckId: truckId,
-        tripId: tripId,
-        driverId: driverId,
-        partyId: partyId,
-        notes: notes,
-        vendorName: vendorName,
-        truckNo: truckNo,
-        tripLabel: tripLabel,
-        driverName: driverName,
-        partyName: partyName,
-        attachment: attachment,
-      );
+  ProposedExpense copyWith({
+    Money? amount,
+    DateTime? date,
+    String? subCategory,
+  }) => ProposedExpense(
+    amount: amount ?? this.amount,
+    category: category,
+    subCategory: subCategory ?? this.subCategory,
+    mode: mode,
+    transactionType: transactionType,
+    date: date ?? this.date,
+    truckId: truckId,
+    tripId: tripId,
+    driverId: driverId,
+    partyId: partyId,
+    notes: notes,
+    vendorName: vendorName,
+    truckNo: truckNo,
+    tripLabel: tripLabel,
+    driverName: driverName,
+    partyName: partyName,
+    attachment: attachment,
+  );
 
   static ExpenseCategory _category(Object? raw) {
     final s = raw?.toString();
@@ -269,11 +272,7 @@ class ProposedExpense {
 }
 
 class MunshiAction {
-  const MunshiAction({
-    required this.intent,
-    this.expense,
-    this.confidence,
-  });
+  const MunshiAction({required this.intent, this.expense, this.confidence});
 
   final MunshiIntent intent;
   final ProposedExpense? expense;
@@ -283,8 +282,7 @@ class MunshiAction {
   /// hundred.
   final int? confidence;
 
-  bool get isExpense =>
-      intent == MunshiIntent.addExpense && expense != null;
+  bool get isExpense => intent == MunshiIntent.addExpense && expense != null;
 
   /// Worth flagging to the reader. The server multiplies the model's own
   /// figure by 100 and defaults it to 0.8 when the model gave none, so

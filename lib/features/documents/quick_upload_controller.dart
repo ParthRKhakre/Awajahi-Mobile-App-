@@ -178,7 +178,8 @@ class QuickUploadRepository {
 /// as JPEG by now, and the server takes its stored extension from the name.
 String _sendName(QuickItem item) {
   final name = item.name;
-  if (item.mime != 'image/jpeg' || RegExp(r'\.jpe?g$', caseSensitive: false).hasMatch(name)) {
+  if (item.mime != 'image/jpeg' ||
+      RegExp(r'\.jpe?g$', caseSensitive: false).hasMatch(name)) {
     return name;
   }
   final dot = name.lastIndexOf('.');
@@ -226,7 +227,8 @@ class QuickUploadController extends AutoDisposeNotifier<List<QuickItem>> {
   Future<int> add(List<({String path, String name})> picked) async {
     final take = picked.take(room > 0 ? room : 0).toList();
     final fresh = [
-      for (final p in take) QuickItem(id: 'q${_seq++}', name: p.name, path: p.path),
+      for (final p in take)
+        QuickItem(id: 'q${_seq++}', name: p.name, path: p.path),
     ];
     state = [...state, ...fresh];
     await Future.wait(fresh.map(_prepare));
@@ -243,7 +245,10 @@ class QuickUploadController extends AutoDisposeNotifier<List<QuickItem>> {
         item.status == QuickStatus.saving) {
       return;
     }
-    state = [for (final i in state) if (i.id != id) i];
+    state = [
+      for (final i in state)
+        if (i.id != id) i,
+    ];
   }
 
   /// The person knows better than the LLM. Only the paper kinds can be
@@ -271,7 +276,10 @@ class QuickUploadController extends AutoDisposeNotifier<List<QuickItem>> {
     if (item == null || item.status != QuickStatus.failed) return;
     if (item.tooBig) return;
     if (item.failedAnalysing) {
-      _put(id, (i) => i.copyWith(status: QuickStatus.waiting, clearMessage: true));
+      _put(
+        id,
+        (i) => i.copyWith(status: QuickStatus.waiting, clearMessage: true),
+      );
       _pump();
     } else {
       save(id);
@@ -314,7 +322,10 @@ class QuickUploadController extends AutoDisposeNotifier<List<QuickItem>> {
     if (bytes == null) {
       _put(
         item.id,
-        (i) => i.copyWith(status: QuickStatus.failed, message: "Couldn't read this file."),
+        (i) => i.copyWith(
+          status: QuickStatus.failed,
+          message: "Couldn't read this file.",
+        ),
       );
       return;
     }
@@ -354,7 +365,9 @@ class QuickUploadController extends AutoDisposeNotifier<List<QuickItem>> {
 
   void _pump() {
     while (!_disposed && _inFlight < _parallel) {
-      final next = state.where((i) => i.status == QuickStatus.waiting).firstOrNull;
+      final next = state
+          .where((i) => i.status == QuickStatus.waiting)
+          .firstOrNull;
       if (next == null) return;
       _inFlight++;
       _put(next.id, (i) => i.copyWith(status: QuickStatus.analysing));
@@ -382,16 +395,15 @@ class QuickUploadController extends AutoDisposeNotifier<List<QuickItem>> {
           analysis: a,
           kind: a.kind,
           tripId: trip?.id,
-          tripLabel: trip == null ? null : '${trip.referenceLabel}  ·  ${trip.route}',
+          tripLabel: trip == null
+              ? null
+              : '${trip.referenceLabel}  ·  ${trip.route}',
           tripSuggested: trip != null,
           clearMessage: true,
         ),
       );
     } on ApiError catch (e) {
-      _put(
-        id,
-        (i) => i.copyWith(status: QuickStatus.failed, message: _say(e)),
-      );
+      _put(id, (i) => i.copyWith(status: QuickStatus.failed, message: _say(e)));
     }
   }
 

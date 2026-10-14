@@ -546,8 +546,7 @@ class _HandoverRow extends StatelessWidget {
         : c.textDim;
 
     return InventoryCard(
-      onTap: () =>
-          context.push('/inventory/handover/${handover.handoverId}'),
+      onTap: () => context.push('/inventory/handover/${handover.handoverId}'),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

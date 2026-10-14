@@ -72,20 +72,33 @@ void main() {
 
   group('field decoding is forgiving', () {
     test('reads the provider spelling and the British one', () {
-      expect(Challan.fromJson({'offense': 'Over-speeding'}).offence,
-          'Over-speeding');
-      expect(Challan.fromJson({'offence': 'Signal jump'}).offence, 'Signal jump');
+      expect(
+        Challan.fromJson({'offense': 'Over-speeding'}).offence,
+        'Over-speeding',
+      );
+      expect(
+        Challan.fromJson({'offence': 'Signal jump'}).offence,
+        'Signal jump',
+      );
     });
 
     test('amount arrives as a string or a number', () {
       expect(Challan.fromJson({'amount': 16000}).amount.format(), '₹16,000');
-      expect(Challan.fromJson({'amount': '16000.00'}).amount.format(), '₹16,000');
+      expect(
+        Challan.fromJson({'amount': '16000.00'}).amount.format(),
+        '₹16,000',
+      );
       expect(Challan.fromJson({'amount': '2,000'}).amount.format(), '₹2,000');
     });
 
     test('an unparseable amount degrades to zero rather than throwing', () {
-      expect(Challan.fromJson({'challan_number': 'X', 'amount': 'N/A'}).amount.isZero,
-          isTrue);
+      expect(
+        Challan.fromJson({
+          'challan_number': 'X',
+          'amount': 'N/A',
+        }).amount.isZero,
+        isTrue,
+      );
     });
 
     test('alternate key spellings', () {
@@ -122,18 +135,17 @@ void main() {
       Object? pendingAmount,
       int pendingCount = 0,
       String? lastChecked,
-    }) =>
-        {
-          'truck_no': no,
-          'data': {
-            'chassis': chassis,
-            'engine': engine,
-            'challans': challans ?? const [],
-            'challan_pending_count': pendingCount,
-            'challan_total_pending_amount': pendingAmount ?? 0,
-            'challan_last_checked': lastChecked,
-          },
-        };
+    }) => {
+      'truck_no': no,
+      'data': {
+        'chassis': chassis,
+        'engine': engine,
+        'challans': challans ?? const [],
+        'challan_pending_count': pendingCount,
+        'challan_total_pending_amount': pendingAmount ?? 0,
+        'challan_last_checked': lastChecked,
+      },
+    };
 
     test('a lorry without chassis or engine cannot be checked at all', () {
       // GET /api/compliance/challan/:truckNo passes both to the provider.
@@ -151,7 +163,11 @@ void main() {
     test('never checked is distinct from checked-and-clear', () {
       final never = TruckChallans.fromTruckJson(truck());
       expect(never.neverChecked, isTrue);
-      expect(never.isClear, isFalse, reason: 'unknown is not the same as clear');
+      expect(
+        never.isClear,
+        isFalse,
+        reason: 'unknown is not the same as clear',
+      );
 
       final clear = TruckChallans.fromTruckJson(
         truck(lastChecked: DateTime.now().toUtc().toIso8601String()),
@@ -164,23 +180,29 @@ void main() {
       final fresh = DateTime.now().toUtc().subtract(const Duration(days: 6));
       final old = DateTime.now().toUtc().subtract(const Duration(days: 34));
       expect(
-        TruckChallans.fromTruckJson(truck(lastChecked: fresh.toIso8601String()))
-            .isStale,
+        TruckChallans.fromTruckJson(
+          truck(lastChecked: fresh.toIso8601String()),
+        ).isStale,
         isFalse,
       );
       expect(
-        TruckChallans.fromTruckJson(truck(lastChecked: old.toIso8601String()))
-            .isStale,
+        TruckChallans.fromTruckJson(
+          truck(lastChecked: old.toIso8601String()),
+        ).isStale,
         isTrue,
       );
     });
 
     test('undecodable challan rows are dropped, the rest survive', () {
-      final t = TruckChallans.fromTruckJson(truck(challans: [
-        {'challan_number': 'A', 'status': 'Pending', 'amount': 2000},
-        {}, // provider sent an empty object
-        {'challan_number': 'B', 'status': 'Paid', 'amount': 1000},
-      ]));
+      final t = TruckChallans.fromTruckJson(
+        truck(
+          challans: [
+            {'challan_number': 'A', 'status': 'Pending', 'amount': 2000},
+            {}, // provider sent an empty object
+            {'challan_number': 'B', 'status': 'Paid', 'amount': 1000},
+          ],
+        ),
+      );
       expect(t.challans.length, 2);
       expect(t.unpaid.length, 1);
       expect(t.paid.length, 1);
@@ -205,50 +227,82 @@ void main() {
 
   group('fleet summary', () {
     List<TruckChallans> fleet() => [
-          TruckChallans.fromTruckJson({
-            'truck_no': 'MH 12 AB 1234',
-            'data': {
-              'chassis': 'C1', 'engine': 'E1',
-              'challan_pending_count': 3,
-              'challan_total_pending_amount': 19000,
-              'challan_last_checked':
-                  DateTime.now().toUtc().subtract(const Duration(days: 2)).toIso8601String(),
-              'challans': [
-                {'challan_number': 'A', 'status': 'Pending', 'amount': 16000, 'date': '14/07/2026'},
-                {'challan_number': 'B', 'status': 'Pending', 'amount': 2000, 'date': '18/08/2026'},
-                {'challan_number': 'C', 'status': 'Pending', 'amount': 1000, 'date': '02/08/2026'},
-              ],
+      TruckChallans.fromTruckJson({
+        'truck_no': 'MH 12 AB 1234',
+        'data': {
+          'chassis': 'C1',
+          'engine': 'E1',
+          'challan_pending_count': 3,
+          'challan_total_pending_amount': 19000,
+          'challan_last_checked': DateTime.now()
+              .toUtc()
+              .subtract(const Duration(days: 2))
+              .toIso8601String(),
+          'challans': [
+            {
+              'challan_number': 'A',
+              'status': 'Pending',
+              'amount': 16000,
+              'date': '14/07/2026',
             },
-          }),
-          TruckChallans.fromTruckJson({
-            'truck_no': 'CG 04 EF 9012',
-            'data': {
-              'chassis': 'C2', 'engine': 'E2',
-              'challan_pending_count': 2,
-              'challan_total_pending_amount': 13500,
-              'challan_last_checked':
-                  DateTime.now().toUtc().subtract(const Duration(days: 6)).toIso8601String(),
-              'challans': [
-                {'challan_number': 'D', 'status': 'Pending', 'amount': 10000, 'date': '11/08/2026'},
-                {'challan_number': 'E', 'status': 'Pending', 'amount': 3500, 'date': '27/07/2026'},
-              ],
+            {
+              'challan_number': 'B',
+              'status': 'Pending',
+              'amount': 2000,
+              'date': '18/08/2026',
             },
-          }),
-          // Clear, and checked.
-          TruckChallans.fromTruckJson({
-            'truck_no': 'MH 14 LM 2211',
-            'data': {
-              'chassis': 'C3', 'engine': 'E3',
-              'challan_last_checked': DateTime.now().toUtc().toIso8601String(),
-              'challans': [],
+            {
+              'challan_number': 'C',
+              'status': 'Pending',
+              'amount': 1000,
+              'date': '02/08/2026',
             },
-          }),
-          // Cannot be checked at all.
-          TruckChallans.fromTruckJson({
-            'truck_no': 'CG 07 PQ 4455',
-            'data': {'challans': []},
-          }),
-        ];
+          ],
+        },
+      }),
+      TruckChallans.fromTruckJson({
+        'truck_no': 'CG 04 EF 9012',
+        'data': {
+          'chassis': 'C2',
+          'engine': 'E2',
+          'challan_pending_count': 2,
+          'challan_total_pending_amount': 13500,
+          'challan_last_checked': DateTime.now()
+              .toUtc()
+              .subtract(const Duration(days: 6))
+              .toIso8601String(),
+          'challans': [
+            {
+              'challan_number': 'D',
+              'status': 'Pending',
+              'amount': 10000,
+              'date': '11/08/2026',
+            },
+            {
+              'challan_number': 'E',
+              'status': 'Pending',
+              'amount': 3500,
+              'date': '27/07/2026',
+            },
+          ],
+        },
+      }),
+      // Clear, and checked.
+      TruckChallans.fromTruckJson({
+        'truck_no': 'MH 14 LM 2211',
+        'data': {
+          'chassis': 'C3',
+          'engine': 'E3',
+          'challan_last_checked': DateTime.now().toUtc().toIso8601String(),
+          'challans': [],
+        },
+      }),
+      // Cannot be checked at all.
+      TruckChallans.fromTruckJson({
+        'truck_no': 'CG 07 PQ 4455',
+        'data': {'challans': []},
+      }),
+    ];
 
     test('totals reconcile', () {
       final s = FleetChallanSummary.from(fleet());
@@ -287,7 +341,8 @@ void main() {
         TruckChallans.fromTruckJson({
           'truck_no': 'MH 14 LM 2211',
           'data': {
-            'chassis': 'C', 'engine': 'E',
+            'chassis': 'C',
+            'engine': 'E',
             'challan_last_checked': DateTime.now().toUtc().toIso8601String(),
             'challans': [],
           },
@@ -302,7 +357,8 @@ void main() {
         TruckChallans.fromTruckJson({
           'truck_no': 'MH 09 CD 5678',
           'data': {
-            'chassis': 'C', 'engine': 'E',
+            'chassis': 'C',
+            'engine': 'E',
             'challan_last_checked': DateTime.now().toUtc().toIso8601String(),
             'challans': [
               {'challan_number': 'X', 'status': 'Pending', 'amount': 5000},
@@ -371,7 +427,12 @@ void _rollupSuite() {
     });
 
     test('junk entries are skipped rather than throwing', () {
-      final r = recomputeRollups(['not a map', null, 42, {'status': 'Unpaid', 'amount': 5}]);
+      final r = recomputeRollups([
+        'not a map',
+        null,
+        42,
+        {'status': 'Unpaid', 'amount': 5},
+      ]);
       expect(r.pendingCount, 1);
       expect(r.totalPending, 5);
     });

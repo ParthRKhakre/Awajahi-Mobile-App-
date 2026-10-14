@@ -11,10 +11,19 @@ void main() {
   group('charges', () {
     test('party_bill decides how the row reads', () {
       final rows = TripCharges.decode([
-        {'charge_id': 'c1', 'amount': 4500, 'expense_type': 'Detention',
-         'party_bill': true, 'date': '2026-08-20T00:00:00.000Z'},
-        {'charge_id': 'c2', 'amount': 2000, 'expense_type': 'Damage',
-         'party_bill': false},
+        {
+          'charge_id': 'c1',
+          'amount': 4500,
+          'expense_type': 'Detention',
+          'party_bill': true,
+          'date': '2026-08-20T00:00:00.000Z',
+        },
+        {
+          'charge_id': 'c2',
+          'amount': 2000,
+          'expense_type': 'Damage',
+          'party_bill': false,
+        },
       ]);
       expect(rows[0].tag, 'On the bill');
       expect(rows[0].signPositive, isTrue);
@@ -24,15 +33,24 @@ void main() {
 
     test('amounts are plain Numbers here, in rupees', () {
       final rows = TripCharges.decode([
-        {'charge_id': 'c1', 'amount': 4500, 'expense_type': 'Detention',
-         'party_bill': true},
+        {
+          'charge_id': 'c1',
+          'amount': 4500,
+          'expense_type': 'Detention',
+          'party_bill': true,
+        },
       ]);
       expect(rows.single.amount, Money.fromRupees(4500));
     });
 
     test('a charge with no type still says something', () {
       final rows = TripCharges.decode([
-        {'charge_id': 'c1', 'amount': 100, 'expense_type': '', 'party_bill': true},
+        {
+          'charge_id': 'c1',
+          'amount': 100,
+          'expense_type': '',
+          'party_bill': true,
+        },
       ]);
       expect(rows.single.title, 'Charge');
     });
@@ -65,14 +83,23 @@ void main() {
     test('a reference number becomes the tag when present', () {
       expect(
         TripPayments.decode([
-          {'payment_id': 'p1', 'amount': 1, 'payment_type': 'cheque',
-           'ref_no': '004412'},
+          {
+            'payment_id': 'p1',
+            'amount': 1,
+            'payment_type': 'cheque',
+            'ref_no': '004412',
+          },
         ]).single.tag,
         'Ref 004412',
       );
       expect(
         TripPayments.decode([
-          {'payment_id': 'p1', 'amount': 1, 'payment_type': 'cash', 'ref_no': ''},
+          {
+            'payment_id': 'p1',
+            'amount': 1,
+            'payment_type': 'cash',
+            'ref_no': '',
+          },
         ]).single.tag,
         isNull,
       );
@@ -84,16 +111,24 @@ void main() {
       // Expense.amount is the one money field on this screen that is not a
       // plain Number.
       final rows = TripExpenses.decode([
-        {'expense_id': 'e1', 'amount': '14200.50', 'category': 'truck',
-         'sub_category': 'diesel'},
+        {
+          'expense_id': 'e1',
+          'amount': '14200.50',
+          'category': 'truck',
+          'sub_category': 'diesel',
+        },
       ]);
       expect(rows.single.amount.format(), '₹14,200.50');
     });
 
     test('the sub-category is the title, the category is the tag', () {
       final rows = TripExpenses.decode([
-        {'expense_id': 'e1', 'amount': '100', 'category': 'truck',
-         'sub_category': 'diesel'},
+        {
+          'expense_id': 'e1',
+          'amount': '100',
+          'category': 'truck',
+          'sub_category': 'diesel',
+        },
       ]);
       expect(rows.single.title, 'Diesel');
       expect(rows.single.tag, 'Truck');
@@ -110,15 +145,23 @@ void main() {
     test('a receipt is flagged so the row can show a clip', () {
       expect(
         TripExpenses.decode([
-          {'expense_id': 'e1', 'amount': '1', 'category': 'truck',
-           'receipt_url': 'https://s3/x.jpg'},
+          {
+            'expense_id': 'e1',
+            'amount': '1',
+            'category': 'truck',
+            'receipt_url': 'https://s3/x.jpg',
+          },
         ]).single.hasAttachment,
         isTrue,
       );
       expect(
         TripExpenses.decode([
-          {'expense_id': 'e1', 'amount': '1', 'category': 'truck',
-           'receipt_url': ''},
+          {
+            'expense_id': 'e1',
+            'amount': '1',
+            'category': 'truck',
+            'receipt_url': '',
+          },
         ]).single.hasAttachment,
         isFalse,
       );
@@ -148,10 +191,12 @@ void main() {
 
   group('ledger totals', () {
     test('sums what is in it', () {
-      final l = Ledger.of(TripExpenses.decode([
-        {'expense_id': 'e1', 'amount': '14200', 'category': 'truck'},
-        {'expense_id': 'e2', 'amount': '3000', 'category': 'trip'},
-      ]));
+      final l = Ledger.of(
+        TripExpenses.decode([
+          {'expense_id': 'e1', 'amount': '14200', 'category': 'truck'},
+          {'expense_id': 'e2', 'amount': '3000', 'category': 'trip'},
+        ]),
+      );
       expect(l.total, Money.fromRupees(17200));
       expect(l.entries.length, 2);
     });
@@ -171,15 +216,15 @@ void main() {
 
   group('create draft', () {
     TripDraft base() => TripDraft(
-          origin: 'Nagpur',
-          destination: 'Raipur',
-          partyId: 'p1',
-          partyName: 'Sharma',
-          startDate: DateTime.utc(2026, 8, 28),
-          truckNo: 'MH 12 AB 1234',
-          freight: Money.fromRupees(68000),
-          fmNo: 'FM-1',
-        );
+      origin: 'Nagpur',
+      destination: 'Raipur',
+      partyId: 'p1',
+      partyName: 'Sharma',
+      startDate: DateTime.utc(2026, 8, 28),
+      truckNo: 'MH 12 AB 1234',
+      freight: Money.fromRupees(68000),
+      fmNo: 'FM-1',
+    );
 
     test('step 1 needs both ends of the route, a customer and a date', () {
       expect(base().step1Done, isTrue);
@@ -267,8 +312,12 @@ void main() {
   group('pick options', () {
     test('a truck is addressed by its plate, not its id', () {
       final opts = PickOption.trucks([
-        {'truck_id': 'T1', 'truck_no': 'MH 12 AB 1234', 'truck_type': 'Trailer',
-         'busy': true},
+        {
+          'truck_id': 'T1',
+          'truck_no': 'MH 12 AB 1234',
+          'truck_type': 'Trailer',
+          'busy': true,
+        },
       ]);
       expect(opts.single.id, 'MH 12 AB 1234');
       expect(opts.single.busy, isTrue);
@@ -287,7 +336,9 @@ void main() {
 
     test('busy defaults to free when the flag is absent', () {
       expect(
-        PickOption.drivers([{'driver_id': 'd1', 'name': 'Ravi'}]).single.busy,
+        PickOption.drivers([
+          {'driver_id': 'd1', 'name': 'Ravi'},
+        ]).single.busy,
         isFalse,
       );
     });

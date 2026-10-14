@@ -11,21 +11,22 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   SessionUser sample({
     bool mustChange = false,
-    Map<String, List<String>> perms = const {'*': ['*']},
+    Map<String, List<String>> perms = const {
+      '*': ['*'],
+    },
     List<Map<String, dynamic>> memberships = const [],
-  }) =>
-      SessionUser.fromJson({
-        'user_id': 'USR-1',
-        'name': 'Rajesh Deshmukh',
-        'email': 'rajesh@balajiroadlines.in',
-        'phone': '+919822041567',
-        'role_name': 'owner',
-        'active_tenant_id': 'TEN-9',
-        'tenant_memberships': memberships,
-        'permissions': perms,
-        'must_change_password': mustChange,
-        'is_premium': true,
-      });
+  }) => SessionUser.fromJson({
+    'user_id': 'USR-1',
+    'name': 'Rajesh Deshmukh',
+    'email': 'rajesh@balajiroadlines.in',
+    'phone': '+919822041567',
+    'role_name': 'owner',
+    'active_tenant_id': 'TEN-9',
+    'tenant_memberships': memberships,
+    'permissions': perms,
+    'must_change_password': mustChange,
+    'is_premium': true,
+  });
 
   group('session survives a round trip through the cache', () {
     test('every field comes back', () {
@@ -46,10 +47,12 @@ void main() {
     });
 
     test('a scoped role keeps its exact grants', () {
-      final scoped = sample(perms: {
-        'trucks': ['read'],
-        'expenses': ['read', 'create'],
-      });
+      final scoped = sample(
+        perms: {
+          'trucks': ['read'],
+          'expenses': ['read', 'create'],
+        },
+      );
       final restored = SessionUser.fromJson(scoped.toJson());
       expect(restored.permissions.isSuperuser, isFalse);
       expect(restored.permissions.canRead(Res.trucks), isTrue);
@@ -58,18 +61,25 @@ void main() {
       expect(restored.permissions.canRead(Res.invoices), isFalse);
     });
 
-    test('must_change_password survives — a rehydrated session must still be pinned', () {
-      // Otherwise a cold start offline would let someone past the blocking
-      // screen, and every gated route would 403.
-      final restored = SessionUser.fromJson(sample(mustChange: true).toJson());
-      expect(restored.mustChangePassword, isTrue);
-    });
+    test(
+      'must_change_password survives — a rehydrated session must still be pinned',
+      () {
+        // Otherwise a cold start offline would let someone past the blocking
+        // screen, and every gated route would 403.
+        final restored = SessionUser.fromJson(
+          sample(mustChange: true).toJson(),
+        );
+        expect(restored.mustChangePassword, isTrue);
+      },
+    );
 
     test('tenant memberships survive', () {
-      final multi = sample(memberships: [
-        {'owner_id': 'TEN-9', 'role_name': 'owner', 'status': 'active'},
-        {'owner_id': 'TEN-4', 'role_name': 'manager', 'status': 'active'},
-      ]);
+      final multi = sample(
+        memberships: [
+          {'owner_id': 'TEN-9', 'role_name': 'owner', 'status': 'active'},
+          {'owner_id': 'TEN-4', 'role_name': 'manager', 'status': 'active'},
+        ],
+      );
       final restored = SessionUser.fromJson(multi.toJson());
       expect(restored.memberships.length, 2);
       expect(restored.hasMultipleTenants, isTrue);
@@ -79,13 +89,17 @@ void main() {
 
   group('permission gating', () {
     test('a missing resource is denied, never defaulted open', () {
-      const p = Permissions({'trucks': {'read'}});
+      const p = Permissions({
+        'trucks': {'read'},
+      });
       expect(p.canRead(Res.invoices), isFalse);
       expect(p.can(Res.invoices, Act.delete), isFalse);
     });
 
     test('a wildcard action grants everything on that resource only', () {
-      const p = Permissions({'trucks': {'*'}});
+      const p = Permissions({
+        'trucks': {'*'},
+      });
       expect(p.can(Res.trucks, Act.delete), isTrue);
       expect(p.can(Res.drivers, Act.read), isFalse);
     });
@@ -98,14 +112,20 @@ void main() {
     test('malformed permissions decode to empty rather than throwing', () {
       expect(Permissions.fromJson(null).isSuperuser, isFalse);
       expect(Permissions.fromJson('nonsense').canRead(Res.trucks), isFalse);
-      expect(Permissions.fromJson({'trucks': 'read'}).canRead(Res.trucks), isFalse);
+      expect(
+        Permissions.fromJson({'trucks': 'read'}).canRead(Res.trucks),
+        isFalse,
+      );
     });
   });
 
   test('a session with no tenant falls back to the user id', () {
     // Cache rows are tenant-scoped, so an empty tenant would collide across
     // accounts on a shared device.
-    final u = SessionUser.fromJson({'user_id': 'USR-2', 'active_tenant_id': ''});
+    final u = SessionUser.fromJson({
+      'user_id': 'USR-2',
+      'active_tenant_id': '',
+    });
     expect(u.activeTenantId, 'USR-2');
     expect(u.activeTenantId.isNotEmpty, isTrue);
   });

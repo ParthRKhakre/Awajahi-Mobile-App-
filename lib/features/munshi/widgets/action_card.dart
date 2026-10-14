@@ -75,9 +75,9 @@ class MunshiActionCard extends ConsumerWidget {
           const SizedBox(height: Space.s2),
           Text(
             expense.amount.format(),
-            style: t.titleL.copyWith(
-              color: expense.isIncome ? c.success : c.text,
-            ).tnum,
+            style: t.titleL
+                .copyWith(color: expense.isIncome ? c.success : c.text)
+                .tnum,
           ),
           const SizedBox(height: 2),
           Text(
@@ -167,9 +167,7 @@ class MunshiActionCard extends ConsumerWidget {
               child: FilledButton(
                 onPressed: onRecord,
                 child: Text(
-                  expense.isIncome
-                      ? 'Record this income'
-                      : 'Add this expense',
+                  expense.isIncome ? 'Record this income' : 'Add this expense',
                 ),
               ),
             ),

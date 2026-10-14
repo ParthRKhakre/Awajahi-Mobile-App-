@@ -88,9 +88,7 @@ class TeamRepository {
   /// other tenant they belong to and the row stays visible here as "No
   /// access".
   Future<void> revoke(String userId) async {
-    await _api.delete<dynamic>(
-      '/users/${Uri.encodeComponent(userId)}/access',
-    );
+    await _api.delete<dynamic>('/users/${Uri.encodeComponent(userId)}/access');
     await _db.evictCache(cacheKey, _tenantId);
   }
 }

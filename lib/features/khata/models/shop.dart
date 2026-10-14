@@ -244,7 +244,8 @@ class ShopEntry {
   /// The controller mirrors a payment as an `Expense` when `lorry_number` is
   /// set **and** a truck with that plate exists. The app cannot see the second
   /// condition, so this is "probably", and the wording on screen says so.
-  bool get mayHaveBookedExpense => isPayment && (lorryNumber?.isNotEmpty ?? false);
+  bool get mayHaveBookedExpense =>
+      isPayment && (lorryNumber?.isNotEmpty ?? false);
 
   factory ShopEntry.fromJson(Map<dynamic, dynamic> j) {
     final credit = Money.from(j['credit']);

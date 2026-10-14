@@ -8,14 +8,14 @@ import 'package:flutter_test/flutter_test.dart';
 /// to know the rules rather than discover them.
 
 ExpenseDraft diesel() => ExpenseDraft(
-      amount: Money.fromRupees(14200),
-      category: ExpenseCategory.trip,
-      subCategory: 'Diesel / Fuel',
-      mode: PaymentMode.cash,
-      linkId: 'trip-1',
-      linkLabel: 'Nagpur → Raipur',
-      date: DateTime.utc(2026, 8, 28),
-    );
+  amount: Money.fromRupees(14200),
+  category: ExpenseCategory.trip,
+  subCategory: 'Diesel / Fuel',
+  mode: PaymentMode.cash,
+  linkId: 'trip-1',
+  linkLabel: 'Nagpur → Raipur',
+  date: DateTime.utc(2026, 8, 28),
+);
 
 void main() {
   group('the contextual linkage rule', () {
@@ -67,16 +67,16 @@ void main() {
         ExpenseDraft(amount: Money.fromPaise(100)).blocker,
         'Choose what it was for',
       );
-      expect(
-        diesel().copyWith(clearLink: true).blocker,
-        'Choose a trip',
-      );
+      expect(diesel().copyWith(clearLink: true).blocker, 'Choose a trip');
       expect(diesel().blocker, isNull);
     });
 
     test('a zero or negative amount is not an amount', () {
       expect(diesel().copyWith(amount: Money.zero).canSubmit, isFalse);
-      expect(diesel().copyWith(amount: Money.fromRupees(-5)).canSubmit, isFalse);
+      expect(
+        diesel().copyWith(amount: Money.fromRupees(-5)).canSubmit,
+        isFalse,
+      );
     });
 
     test('a whitespace sub-category does not count', () {
@@ -140,8 +140,10 @@ void main() {
 
     test('a blank note is omitted rather than sent empty', () {
       expect(diesel().toJson().containsKey('notes'), isFalse);
-      expect(diesel().copyWith(notes: '  ').toJson().containsKey('notes'),
-          isFalse);
+      expect(
+        diesel().copyWith(notes: '  ').toJson().containsKey('notes'),
+        isFalse,
+      );
       expect(diesel().copyWith(notes: 'Pump 3').toJson()['notes'], 'Pump 3');
     });
   });
@@ -149,7 +151,13 @@ void main() {
   group('payment modes', () {
     test('every mode is one the server enum accepts', () {
       const accepted = {
-        'cash', 'upi', 'bank', 'fastag', 'fuel_card', 'credit', 'cheque',
+        'cash',
+        'upi',
+        'bank',
+        'fastag',
+        'fuel_card',
+        'credit',
+        'cheque',
       };
       for (final m in PaymentMode.values) {
         expect(accepted.contains(m.wire), isTrue, reason: m.wire);

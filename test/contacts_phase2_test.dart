@@ -41,13 +41,19 @@ void main() {
 
   group('ContactRules', () {
     test('match the server patterns, spaces and dashes ignored', () {
-      expect(ContactRules.check('98765 43210', ContactRules.phone, 'x'), isNull);
+      expect(
+        ContactRules.check('98765 43210', ContactRules.phone, 'x'),
+        isNull,
+      );
       expect(ContactRules.check('12345', ContactRules.phone, 'x'), isNotNull);
       expect(
         ContactRules.check('MH 40 AB 1234', ContactRules.truckNo, 'x'),
         isNull,
       );
-      expect(ContactRules.check('MH40AB12', ContactRules.truckNo, 'x'), isNotNull);
+      expect(
+        ContactRules.check('MH40AB12', ContactRules.truckNo, 'x'),
+        isNotNull,
+      );
       expect(
         ContactRules.check('27AAPFU0939F1ZV', ContactRules.gstin, 'x'),
         isNull,
@@ -114,7 +120,10 @@ void main() {
       expect(t.hasReading, isFalse);
       // No planned distance: no bar, rather than an empty one.
       expect(t.trip!.percent, isNull);
-      expect(Telemetry.fromJson({'latest': null, 'current_trip': null}), isNull);
+      expect(
+        Telemetry.fromJson({'latest': null, 'current_trip': null}),
+        isNull,
+      );
     });
 
     test('0,0 is no position', () {

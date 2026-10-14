@@ -66,9 +66,7 @@ class _AddShopScreenState extends ConsumerState<AddShopScreen> {
       messenger.showSnackBar(SnackBar(content: Text('${shop.name} added.')));
       // Straight into the new shop's ledger: adding a shop is almost always
       // the first half of recording something taken from it.
-      context.pushReplacement(
-        '/khata/${Uri.encodeComponent(shop.shopId)}',
-      );
+      context.pushReplacement('/khata/${Uri.encodeComponent(shop.shopId)}');
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
@@ -140,10 +138,7 @@ class _AddShopScreenState extends ConsumerState<AddShopScreen> {
           ),
           const SizedBox(height: Space.s4),
 
-          Text(
-            'GSTIN and PAN',
-            style: t.eyebrow.copyWith(color: c.textDim),
-          ),
+          Text('GSTIN and PAN', style: t.eyebrow.copyWith(color: c.textDim)),
           const SizedBox(height: Space.s2),
           TextField(
             controller: _gst,

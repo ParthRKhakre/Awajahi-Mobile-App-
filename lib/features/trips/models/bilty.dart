@@ -46,17 +46,22 @@ class Bilty {
   final String? documentId;
   final TripStatus? status;
 
-  String get route =>
-      [origin, destination].whereType<String>().join('  →  ');
+  String get route => [origin, destination].whereType<String>().join('  →  ');
 
   /// What a search box matches against: the LR, the customer, the lorry,
   /// the trip number and the e-way bill, in any case.
   bool matches(String query) {
     final q = query.trim().toLowerCase();
     if (q.isEmpty) return true;
-    return [lr, partyName, truckNo, tripNumber, ewbNumber, origin, destination]
-        .whereType<String>()
-        .any((s) => s.toLowerCase().contains(q));
+    return [
+      lr,
+      partyName,
+      truckNo,
+      tripNumber,
+      ewbNumber,
+      origin,
+      destination,
+    ].whereType<String>().any((s) => s.toLowerCase().contains(q));
   }
 
   /// The server fills gaps with an em dash; to the app that is no value.

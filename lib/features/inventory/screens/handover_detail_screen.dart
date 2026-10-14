@@ -353,7 +353,9 @@ class _MetaRow extends StatelessWidget {
             width: 92,
             child: Text(label, style: t.caption.copyWith(color: c.textMuted)),
           ),
-          Expanded(child: Text(value, style: t.body.copyWith(color: c.text))),
+          Expanded(
+            child: Text(value, style: t.body.copyWith(color: c.text)),
+          ),
         ],
       ),
     );

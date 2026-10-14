@@ -202,10 +202,7 @@ class _AuditFormScreenState extends ConsumerState<AuditFormScreen> {
         Space.s6,
       ),
       children: [
-        Text(
-          prefill.template!.name,
-          style: t.titleM.copyWith(color: c.text),
-        ),
+        Text(prefill.template!.name, style: t.titleM.copyWith(color: c.text)),
         const SizedBox(height: 2),
         Text(
           'Everything starts counted as present. Change only what is not.',
@@ -344,10 +341,7 @@ class _ItemCardState extends State<_ItemCard> {
                   ],
                 ),
               ),
-              QtyStepper(
-                value: item.actualQty,
-                onChanged: widget.onQty,
-              ),
+              QtyStepper(value: item.actualQty, onChanged: widget.onQty),
             ],
           ),
           const SizedBox(height: Space.s3),

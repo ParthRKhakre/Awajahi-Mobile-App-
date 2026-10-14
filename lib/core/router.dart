@@ -109,11 +109,7 @@ String? signedInRedirect(SessionAccess access, String loc) {
 /// differ: opening the document library is a read, and opening the upload
 /// screen is a create.
 class _Guard extends ConsumerWidget {
-  const _Guard({
-    required this.allow,
-    required this.what,
-    required this.child,
-  });
+  const _Guard({required this.allow, required this.what, required this.child});
 
   final bool Function(SessionAccess) allow;
 
@@ -261,9 +257,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (_, s) => _Guard(
               allow: (a) => a.canRead(Res.inventory),
               what: 'inventory checks',
-              child: AuditDetailScreen(
-                auditId: s.pathParameters['auditId']!,
-              ),
+              child: AuditDetailScreen(auditId: s.pathParameters['auditId']!),
             ),
           ),
           // Three segments, so it can never be mistaken for the two-segment
@@ -273,9 +267,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (_, s) => _Guard(
               allow: (a) => a.can(Res.inventory, Act.create),
               what: 'recording handovers',
-              child: HandoverFormScreen(
-                truckId: s.pathParameters['truckId']!,
-              ),
+              child: HandoverFormScreen(truckId: s.pathParameters['truckId']!),
             ),
           ),
           GoRoute(
@@ -338,9 +330,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                 builder: (_, s) => _Guard(
                   allow: (a) => a.can(Res.shopKhata, Act.create),
                   what: 'recording shop entries',
-                  child: AddEntryScreen(
-                    shopId: s.pathParameters['shopId']!,
-                  ),
+                  child: AddEntryScreen(shopId: s.pathParameters['shopId']!),
                 ),
               ),
             ],
@@ -400,7 +390,9 @@ final routerProvider = Provider<GoRouter>((ref) {
                 builder: (_, s) {
                   final kind = ContactKind.fromKey(s.pathParameters['kind']);
                   final id = s.pathParameters['id']!;
-                  final existing = s.extra is Contact ? s.extra as Contact : null;
+                  final existing = s.extra is Contact
+                      ? s.extra as Contact
+                      : null;
                   return _Guard(
                     allow: (a) => a.can(kind.resource, Act.update),
                     what: 'editing ${kind.label.toLowerCase()}',

@@ -281,7 +281,8 @@ class InventoryRepository {
     return _outbox.enqueue(
       tenantId: _tenantId,
       method: 'POST',
-      path: '/inventory/handovers/${Uri.encodeComponent(handoverId)}'
+      path:
+          '/inventory/handovers/${Uri.encodeComponent(handoverId)}'
           '/acknowledge',
       body: {'role': outgoing ? 'outgoing' : 'incoming'},
       label: outgoing
@@ -306,8 +307,7 @@ class InventoryCached {
   final InventoryDashboard? dashboard;
   final DateTime? fetchedAt;
 
-  bool get isEmpty =>
-      vehicles.isEmpty && audits.isEmpty && handovers.isEmpty;
+  bool get isEmpty => vehicles.isEmpty && audits.isEmpty && handovers.isEmpty;
 }
 
 final inventoryRepositoryProvider = Provider<InventoryRepository>((ref) {
@@ -390,10 +390,9 @@ class InventoryState {
   );
 }
 
-final inventoryProvider =
-    NotifierProvider<InventoryController, InventoryState>(
-      InventoryController.new,
-    );
+final inventoryProvider = NotifierProvider<InventoryController, InventoryState>(
+  InventoryController.new,
+);
 
 class InventoryController extends Notifier<InventoryState> {
   @override

@@ -181,10 +181,12 @@ void main() {
       expect(staff(invoicesOnly).canSeeMoney, isFalse);
       expect(staff(expensesOnly).canSeeMoney, isFalse);
       expect(
-        staff(Permissions.fromJson({
-          'invoices': ['read'],
-          'expenses': ['read'],
-        })).canSeeMoney,
+        staff(
+          Permissions.fromJson({
+            'invoices': ['read'],
+            'expenses': ['read'],
+          }),
+        ).canSeeMoney,
         isTrue,
       );
     });

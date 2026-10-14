@@ -38,9 +38,9 @@ class _BillsScreenState extends ConsumerState<BillsScreen> {
   bool _unpaidOnly = true;
 
   Future<void> _add() async {
-    final saved = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => const BillFormScreen()),
-    );
+    final saved = await Navigator.of(
+      context,
+    ).push<bool>(MaterialPageRoute(builder: (_) => const BillFormScreen()));
     if (saved == true) ref.invalidate(_billsProvider);
   }
 
@@ -233,9 +233,7 @@ class _BillSheet extends ConsumerStatefulWidget {
 }
 
 class _BillSheetState extends ConsumerState<_BillSheet> {
-  late final _amount = TextEditingController(
-    text: _plain(widget.bill.balance),
-  );
+  late final _amount = TextEditingController(text: _plain(widget.bill.balance));
   final _ref = TextEditingController();
   String _mode = 'bank_transfer';
   DateTime _date = DateTime.now();
@@ -270,7 +268,14 @@ class _BillSheetState extends ConsumerState<_BillSheet> {
     final messenger = ScaffoldMessenger.of(context);
     final rupees = _money!.paise / 100;
     final key = _retry
-        .attempt(jsonEncode([rupees, _mode, _ref.text.trim(), _date.toIso8601String()]))
+        .attempt(
+          jsonEncode([
+            rupees,
+            _mode,
+            _ref.text.trim(),
+            _date.toIso8601String(),
+          ]),
+        )
         .key;
     try {
       await ref
@@ -285,7 +290,9 @@ class _BillSheetState extends ConsumerState<_BillSheet> {
           );
       if (!mounted) return;
       messenger.showSnackBar(
-        SnackBar(content: Text('Paid ${_money!.format()} to ${widget.bill.vendor}.')),
+        SnackBar(
+          content: Text('Paid ${_money!.format()} to ${widget.bill.vendor}.'),
+        ),
       );
       Navigator.of(context).pop(true);
     } on ApiError catch (e) {
@@ -486,7 +493,10 @@ class _BillFormScreenState extends ConsumerState<BillFormScreen> {
       if (file == null || !mounted) return;
       if (await file.length() > BooksRepository.maxPhotoBytes) {
         if (!mounted) return;
-        setState(() => _readNote = 'That photo is too large to read. Fill it in by hand.');
+        setState(
+          () => _readNote =
+              'That photo is too large to read. Fill it in by hand.',
+        );
         return;
       }
       final d = await ref.read(booksRepositoryProvider).readBill(file);
@@ -497,7 +507,9 @@ class _BillFormScreenState extends ConsumerState<BillFormScreen> {
         if (d.truckNo != null) _truck.text = d.truckNo!;
         final base = d.taxable ?? d.total;
         if (base != null) _taxable.text = base.toString();
-        if (d.taxable != null && d.gstRate != null && _rates.contains(d.gstRate)) {
+        if (d.taxable != null &&
+            d.gstRate != null &&
+            _rates.contains(d.gstRate)) {
           _gstRate = d.gstRate!;
         }
         if (d.description != null) _notes.text = d.description!;
@@ -550,7 +562,10 @@ class _BillFormScreenState extends ConsumerState<BillFormScreen> {
     try {
       await ref
           .read(booksRepositoryProvider)
-          .createBill(body, idempotencyKey: _retry.attempt(jsonEncode(body)).key);
+          .createBill(
+            body,
+            idempotencyKey: _retry.attempt(jsonEncode(body)).key,
+          );
       if (!mounted) return;
       messenger.showSnackBar(
         SnackBar(content: Text('Bill from ${_vendor.text.trim()} added.')),
@@ -597,7 +612,9 @@ class _BillFormScreenState extends ConsumerState<BillFormScreen> {
               children: [
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: _reading ? null : () => _read(ImageSource.camera),
+                    onPressed: _reading
+                        ? null
+                        : () => _read(ImageSource.camera),
                     icon: const Icon(Icons.document_scanner_outlined, size: 18),
                     label: const Text('Photograph it'),
                   ),
@@ -605,7 +622,9 @@ class _BillFormScreenState extends ConsumerState<BillFormScreen> {
                 const SizedBox(width: Space.s2),
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: _reading ? null : () => _read(ImageSource.gallery),
+                    onPressed: _reading
+                        ? null
+                        : () => _read(ImageSource.gallery),
                     icon: const Icon(Icons.photo_library_outlined, size: 18),
                     label: const Text('From gallery'),
                   ),
@@ -659,7 +678,9 @@ class _BillFormScreenState extends ConsumerState<BillFormScreen> {
             const SizedBox(height: Space.s3),
             TextFormField(
               controller: _taxable,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               onChanged: (_) => setState(() {}),
               decoration: const InputDecoration(
                 labelText: 'Amount before GST',
@@ -732,7 +753,11 @@ class _BillFormScreenState extends ConsumerState<BillFormScreen> {
                       );
                       if (d != null) setState(() => _due = d);
                     },
-                    child: Text(_due == null ? 'Due (optional)' : 'Due ${shortDate(_due!)}'),
+                    child: Text(
+                      _due == null
+                          ? 'Due (optional)'
+                          : 'Due ${shortDate(_due!)}',
+                    ),
                   ),
                 ),
               ],

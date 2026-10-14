@@ -215,71 +215,68 @@ class _MemberRow extends StatelessWidget {
           border: Border.all(color: c.border),
         ),
         child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        member.displayName,
-                        style: t.bodyStrong.copyWith(color: c.text),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          member.displayName,
+                          style: t.bodyStrong.copyWith(color: c.text),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
-                    ),
-                    if (isMe) ...[
-                      const SizedBox(width: Space.s2),
-                      Text('you', style: t.caption.copyWith(color: c.textDim)),
+                      if (isMe) ...[
+                        const SizedBox(width: Space.s2),
+                        Text(
+                          'you',
+                          style: t.caption.copyWith(color: c.textDim),
+                        ),
+                      ],
                     ],
+                  ),
+                  if (contact.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      contact,
+                      style: t.caption.copyWith(color: c.textMuted).tnum,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ],
-                ),
-                if (contact.isNotEmpty) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    contact,
-                    style: t.caption.copyWith(color: c.textMuted).tnum,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  if (member.grantedAt != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      'Added ${shortDate(member.grantedAt!)}',
+                      style: t.caption.copyWith(color: c.textDim),
+                    ),
+                  ],
                 ],
-                if (member.grantedAt != null) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    'Added ${shortDate(member.grantedAt!)}',
-                    style: t.caption.copyWith(color: c.textDim),
-                  ),
+              ),
+            ),
+            const SizedBox(width: Space.s2),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                _Pill(
+                  label: member.roleLabel,
+                  colour: member.isOutsider ? c.warning : c.primary,
+                ),
+                if (member.isPending) ...[
+                  const SizedBox(height: 4),
+                  Text('Invited', style: t.caption.copyWith(color: c.textDim)),
+                ] else if (!member.isActive) ...[
+                  const SizedBox(height: 4),
+                  Text('No access', style: t.caption.copyWith(color: c.danger)),
                 ],
               ],
             ),
-          ),
-          const SizedBox(width: Space.s2),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              _Pill(
-                label: member.roleLabel,
-                colour: member.isOutsider ? c.warning : c.primary,
-              ),
-              if (member.isPending) ...[
-                const SizedBox(height: 4),
-                Text(
-                  'Invited',
-                  style: t.caption.copyWith(color: c.textDim),
-                ),
-              ] else if (!member.isActive) ...[
-                const SizedBox(height: 4),
-                Text(
-                  'No access',
-                  style: t.caption.copyWith(color: c.danger),
-                ),
-              ],
-            ],
-          ),
-        ],
+          ],
         ),
       ),
     );

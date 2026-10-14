@@ -80,9 +80,9 @@ void main() {
     });
 
     test('putting the count back returns an auto-flagged line to good', () {
-      final restored = AuditItem.fromJson(auditItem(standard: 4, actual: 4))
-          .withActualQty(1)
-          .withActualQty(4);
+      final restored = AuditItem.fromJson(
+        auditItem(standard: 4, actual: 4),
+      ).withActualQty(1).withActualQty(4);
 
       expect(restored.condition, ItemCondition.good);
       expect(restored.lies, isFalse);
@@ -102,10 +102,7 @@ void main() {
     test('a negative count is floored at zero, never sent below it', () {
       // `actual_qty` has `min: 0` on the schema; a -1 is a 500, not a
       // validation message.
-      expect(
-        AuditItem.fromJson(auditItem()).withActualQty(-3).actualQty,
-        0,
-      );
+      expect(AuditItem.fromJson(auditItem()).withActualQty(-3).actualQty, 0);
     });
 
     test('the same rule holds for a handover line', () {
@@ -230,8 +227,13 @@ void main() {
       'total_good': 1,
       'total_needs_replacement': 0,
       'items': [
-        auditItem(id: 'a', standard: 4, actual: 1, condition: 'missing',
-            shortage: 3),
+        auditItem(
+          id: 'a',
+          standard: 4,
+          actual: 1,
+          condition: 'missing',
+          shortage: 3,
+        ),
         auditItem(id: 'b', standard: 1, actual: 1, condition: 'damaged'),
         auditItem(id: 'c', standard: 2, actual: 2),
       ],
@@ -253,26 +255,20 @@ void main() {
 
   group('sorting', () {
     test('worst first, never-audited last, then by plate', () {
-      final rows =
-          [
-            VehicleRegisterRow.fromJson(
-              vehicleRow(id: '1', no: 'AA', compliance: 'green'),
-            ),
-            VehicleRegisterRow.fromJson(
-              vehicleRow(
-                id: '2',
-                no: 'BB',
-                compliance: null,
-                lastAudit: null,
-              ),
-            ),
-            VehicleRegisterRow.fromJson(
-              vehicleRow(id: '3', no: 'CC', compliance: 'red'),
-            ),
-            VehicleRegisterRow.fromJson(
-              vehicleRow(id: '4', no: 'DD', compliance: 'orange'),
-            ),
-          ]..sort(VehicleRegisterRow.compare);
+      final rows = [
+        VehicleRegisterRow.fromJson(
+          vehicleRow(id: '1', no: 'AA', compliance: 'green'),
+        ),
+        VehicleRegisterRow.fromJson(
+          vehicleRow(id: '2', no: 'BB', compliance: null, lastAudit: null),
+        ),
+        VehicleRegisterRow.fromJson(
+          vehicleRow(id: '3', no: 'CC', compliance: 'red'),
+        ),
+        VehicleRegisterRow.fromJson(
+          vehicleRow(id: '4', no: 'DD', compliance: 'orange'),
+        ),
+      ]..sort(VehicleRegisterRow.compare);
 
       expect(rows.map((r) => r.truckNo), ['CC', 'DD', 'AA', 'BB']);
     });
@@ -306,13 +302,13 @@ void main() {
     };
 
     test('the three statuses read as the stage they are', () {
-      expect(
-        DriverHandover.fromJson(handover()).statusLabel,
-        'Not signed',
-      );
+      expect(DriverHandover.fromJson(handover()).statusLabel, 'Not signed');
       expect(
         DriverHandover.fromJson(
-          handover(status: 'outgoing_signed', outgoingAck: '2026-09-25T09:05:00Z'),
+          handover(
+            status: 'outgoing_signed',
+            outgoingAck: '2026-09-25T09:05:00Z',
+          ),
         ).statusLabel,
         'Waiting on the incoming driver',
       );

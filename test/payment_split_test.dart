@@ -5,16 +5,15 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// `POST /payments/split` — one customer payment shared across trips.
 
-Trip trip(String id, {String? party = 'p1', num balance = 0}) =>
-    Trip.fromJson({
-      'trip_id': id,
-      'trip_number': id,
-      'status': 4,
-      'route': {'origin': 'Nagpur', 'destination': 'Raipur'},
-      'amount': 50000,
-      'party': party == null ? null : {'party_id': party, 'name': 'Sharma'},
-      'pnl': {'balance': balance},
-    });
+Trip trip(String id, {String? party = 'p1', num balance = 0}) => Trip.fromJson({
+  'trip_id': id,
+  'trip_number': id,
+  'status': 4,
+  'route': {'origin': 'Nagpur', 'destination': 'Raipur'},
+  'amount': 50000,
+  'party': party == null ? null : {'party_id': party, 'name': 'Sharma'},
+  'pnl': {'balance': balance},
+});
 
 Money rs(num r) => Money.fromPaise((r * 100).round());
 
@@ -63,7 +62,11 @@ void main() {
 
     test('a matching split is fine', () {
       expect(
-        splitProblem(total: rs(70000), trips: [a, b], shares: [rs(45000), rs(25000)]),
+        splitProblem(
+          total: rs(70000),
+          trips: [a, b],
+          shares: [rs(45000), rs(25000)],
+        ),
         isNull,
       );
     });
@@ -77,25 +80,41 @@ void main() {
 
     test('says how much is left to share out', () {
       expect(
-        splitProblem(total: rs(70000), trips: [a, b], shares: [rs(45000), rs(20000)]),
+        splitProblem(
+          total: rs(70000),
+          trips: [a, b],
+          shares: [rs(45000), rs(20000)],
+        ),
         contains('5,000'),
       );
       expect(
-        splitProblem(total: rs(70000), trips: [a, b], shares: [rs(45000), rs(20000)]),
+        splitProblem(
+          total: rs(70000),
+          trips: [a, b],
+          shares: [rs(45000), rs(20000)],
+        ),
         contains('still to share out'),
       );
     });
 
     test('says when the shares come to more than was received', () {
       expect(
-        splitProblem(total: rs(70000), trips: [a, b], shares: [rs(50000), rs(25000)]),
+        splitProblem(
+          total: rs(70000),
+          trips: [a, b],
+          shares: [rs(50000), rs(25000)],
+        ),
         contains('more than received'),
       );
     });
 
     test('a zero line is refused', () {
       expect(
-        splitProblem(total: rs(100), trips: [a, b], shares: [rs(100), Money.zero]),
+        splitProblem(
+          total: rs(100),
+          trips: [a, b],
+          shares: [rs(100), Money.zero],
+        ),
         'Every trip needs an amount',
       );
     });
@@ -103,7 +122,11 @@ void main() {
     test('another customer\'s trip is refused before the server does', () {
       final other = trip('c', party: 'p2', balance: 100);
       expect(
-        splitProblem(total: rs(200), trips: [a, other], shares: [rs(100), rs(100)]),
+        splitProblem(
+          total: rs(200),
+          trips: [a, other],
+          shares: [rs(100), rs(100)],
+        ),
         'Every trip has to be for the same customer',
       );
     });
@@ -111,7 +134,11 @@ void main() {
     test('a trip with no customer cannot anchor a split', () {
       final orphan = trip('d', party: null);
       expect(
-        splitProblem(total: rs(200), trips: [orphan, a], shares: [rs(100), rs(100)]),
+        splitProblem(
+          total: rs(200),
+          trips: [orphan, a],
+          shares: [rs(100), rs(100)],
+        ),
         contains('no customer'),
       );
     });

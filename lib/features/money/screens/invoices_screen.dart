@@ -322,7 +322,10 @@ class _InvoiceSheetState extends ConsumerState<_InvoiceSheet> {
     await _run(
       () => ref
           .read(booksRepositoryProvider)
-          .voidInvoice(widget.invoice.id, why.isEmpty ? 'Voided from the app' : why),
+          .voidInvoice(
+            widget.invoice.id,
+            why.isEmpty ? 'Voided from the app' : why,
+          ),
       '${widget.invoice.label} voided.',
     );
   }
@@ -357,13 +360,20 @@ class _InvoiceSheetState extends ConsumerState<_InvoiceSheet> {
         const SizedBox(height: Space.s4),
         KeyValueLine('Freight', i.freight.format()),
         if (i.charges.paise != 0) KeyValueLine('Charges', i.charges.format()),
-        if (i.gst.paise != 0)
-          KeyValueLine('GST ${i.gstRate}%', i.gst.format()),
+        if (i.gst.paise != 0) KeyValueLine('GST ${i.gstRate}%', i.gst.format()),
         KeyValueLine('Total', i.total.format(), strong: true),
         if (i.advance.paise != 0)
-          KeyValueLine('Advance', '−${i.advance.format()}', colour: c.textMuted),
+          KeyValueLine(
+            'Advance',
+            '−${i.advance.format()}',
+            colour: c.textMuted,
+          ),
         if (i.received.paise != 0)
-          KeyValueLine('Received', '−${i.received.format()}', colour: c.success),
+          KeyValueLine(
+            'Received',
+            '−${i.received.format()}',
+            colour: c.success,
+          ),
         Divider(height: Space.s5, color: c.border),
         KeyValueLine(
           'Outstanding',

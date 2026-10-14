@@ -56,10 +56,7 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
   }
 
   bool get _canSave =>
-      _from != null &&
-      _to != null &&
-      _from!.id != _to!.id &&
-      _amount.paise > 0;
+      _from != null && _to != null && _from!.id != _to!.id && _amount.paise > 0;
 
   String get _missing {
     if (_from == null) return 'Choose where it came from';
@@ -74,8 +71,13 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
 
     final messenger = ScaffoldMessenger.of(context);
     final attempt = _retry.attempt(
-      [_from!.id, _to!.id, _amount.paise, _mode.wire, _notes.text.trim()]
-          .join('|'),
+      [
+        _from!.id,
+        _to!.id,
+        _amount.paise,
+        _mode.wire,
+        _notes.text.trim(),
+      ].join('|'),
     );
     final err = await ref
         .read(captureControllerProvider)
@@ -128,7 +130,8 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
         // not help, so it gets no button.
         error: (e, _) => e is ApiError && e.status == 403
             ? const _Message(
-                text: "Your role can't use the company's bank accounts. "
+                text:
+                    "Your role can't use the company's bank accounts. "
                     'Ask the owner if you need to move money.',
               )
             : _Message(
@@ -145,8 +148,8 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
               )
             : _form(context, list, c, t),
       ),
-      bottomNavigationBar: accounts.valueOrNull == null ||
-              accounts.valueOrNull!.length < 2
+      bottomNavigationBar:
+          accounts.valueOrNull == null || accounts.valueOrNull!.length < 2
           ? null
           : SafeArea(
               child: Container(
@@ -326,9 +329,7 @@ class _AccountField extends StatelessWidget {
                   ListTile(
                     enabled: a.id != disabledId,
                     title: Text(a.label),
-                    subtitle: a.holderName == null
-                        ? null
-                        : Text(a.holderName!),
+                    subtitle: a.holderName == null ? null : Text(a.holderName!),
                     trailing: a.id == disabledId
                         ? Text(
                             'Moving from',
@@ -396,7 +397,10 @@ class _Message extends StatelessWidget {
             ),
             if (onRetry != null) ...[
               const SizedBox(height: Space.s4),
-              OutlinedButton(onPressed: onRetry, child: const Text('Try again')),
+              OutlinedButton(
+                onPressed: onRetry,
+                child: const Text('Try again'),
+              ),
             ],
           ],
         ),

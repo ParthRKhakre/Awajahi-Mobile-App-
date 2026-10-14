@@ -182,7 +182,9 @@ class _InviteMemberScreenState extends ConsumerState<InviteMemberScreen> {
                   controller: _email,
                   keyboardType: TextInputType.emailAddress,
                   autocorrect: false,
-                  decoration: const InputDecoration(hintText: 'name@company.in'),
+                  decoration: const InputDecoration(
+                    hintText: 'name@company.in',
+                  ),
                 ),
               ),
               const SizedBox(height: Space.s2),
@@ -380,10 +382,7 @@ class _EntityPicker extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Which ${kind.one}',
-          style: t.label.copyWith(color: c.textMuted),
-        ),
+        Text('Which ${kind.one}', style: t.label.copyWith(color: c.textMuted)),
         const SizedBox(height: 4),
         Text(
           'This login is tied to one record, and the server will not create it '

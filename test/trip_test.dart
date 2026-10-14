@@ -23,30 +23,30 @@ Map<String, dynamic> tripJson({
   Object? ownership,
   Object? weight,
   bool invoice = false,
-}) =>
-    {
-      'trip_id': id,
-      'trip_number': number,
-      'status': status,
-      'route': {'origin': origin, 'destination': destination},
-      'amount': amount,
-      'pnl': pnl ??
-          {
-            'charges_to_bill': 4500,
-            'charges_not_to_bill': 0,
-            'total_payments': 40000,
-            'balance': 32500,
-          },
-      'party': party,
-      'driver': driver,
-      'supplier': supplier,
-      'truck_no': truckNo,
-      'lr': lr,
-      'start_date': start,
-      'ownership_mode': ownership,
-      'guaranteed_weight': weight,
-      'invoice': invoice,
-    };
+}) => {
+  'trip_id': id,
+  'trip_number': number,
+  'status': status,
+  'route': {'origin': origin, 'destination': destination},
+  'amount': amount,
+  'pnl':
+      pnl ??
+      {
+        'charges_to_bill': 4500,
+        'charges_not_to_bill': 0,
+        'total_payments': 40000,
+        'balance': 32500,
+      },
+  'party': party,
+  'driver': driver,
+  'supplier': supplier,
+  'truck_no': truckNo,
+  'lr': lr,
+  'start_date': start,
+  'ownership_mode': ownership,
+  'guaranteed_weight': weight,
+  'invoice': invoice,
+};
 
 void main() {
   group('status ladder', () {
@@ -115,7 +115,9 @@ void main() {
     });
 
     test('the four lookups are null when the row is missing', () {
-      final t = Trip.fromJson(tripJson(party: null, driver: null, supplier: null));
+      final t = Trip.fromJson(
+        tripJson(party: null, driver: null, supplier: null),
+      );
       expect(t.party, isNull);
       expect(t.driver, isNull);
       expect(t.supplier, isNull);
@@ -124,7 +126,9 @@ void main() {
     test('a lookup that came back nameless counts as missing', () {
       // An aggregation can produce {party_id: 'x'} with no name; a card
       // rendering an empty string reads as a broken row.
-      final t = Trip.fromJson(tripJson(party: {'party_id': 'p1', 'name': '  '}));
+      final t = Trip.fromJson(
+        tripJson(party: {'party_id': 'p1', 'name': '  '}),
+      );
       expect(t.party, isNull);
     });
 
@@ -155,12 +159,16 @@ void main() {
 
     test('Decimal128 sums arriving as Strings decode the same', () {
       // $sum over a Decimal128 charge amount serialises to a String.
-      final t = Trip.fromJson(tripJson(pnl: {
-        'charges_to_bill': '4500.50',
-        'charges_not_to_bill': '0',
-        'total_payments': '40000.00',
-        'balance': '32500.50',
-      }));
+      final t = Trip.fromJson(
+        tripJson(
+          pnl: {
+            'charges_to_bill': '4500.50',
+            'charges_not_to_bill': '0',
+            'total_payments': '40000.00',
+            'balance': '32500.50',
+          },
+        ),
+      );
       expect(t.pnl.chargesToBill.format(), '₹4,500.50');
       expect(t.pnl.balance.format(), '₹32,500.50');
     });
@@ -174,38 +182,59 @@ void main() {
     test('the receipt adds up: billable minus received minus deducted', () {
       // The detail screen sums what is on screen rather than trusting
       // balance, so the two must agree for a well-formed row.
-      final t = Trip.fromJson(tripJson(pnl: {
-        'charges_to_bill': 4500,
-        'charges_not_to_bill': 2000,
-        'total_payments': 40000,
-        'balance': 30500,
-      }));
+      final t = Trip.fromJson(
+        tripJson(
+          pnl: {
+            'charges_to_bill': 4500,
+            'charges_not_to_bill': 2000,
+            'total_payments': 40000,
+            'balance': 30500,
+          },
+        ),
+      );
       final billable = t.freight.paise + t.pnl.chargesToBill.paise;
-      final due = billable - t.pnl.payments.paise - t.pnl.chargesNotToBill.paise;
+      final due =
+          billable - t.pnl.payments.paise - t.pnl.chargesNotToBill.paise;
       expect(Money.fromPaise(due), t.pnl.balance);
     });
 
     test('a settled trip has no balance', () {
-      final t = Trip.fromJson(tripJson(pnl: {
-        'charges_to_bill': 0, 'charges_not_to_bill': 0,
-        'total_payments': 68000, 'balance': 0,
-      }));
+      final t = Trip.fromJson(
+        tripJson(
+          pnl: {
+            'charges_to_bill': 0,
+            'charges_not_to_bill': 0,
+            'total_payments': 68000,
+            'balance': 0,
+          },
+        ),
+      );
       expect(t.hasBalance, isFalse);
     });
 
     test('an overpaid trip goes negative rather than clamping', () {
-      final t = Trip.fromJson(tripJson(pnl: {
-        'charges_to_bill': 0, 'charges_not_to_bill': 0,
-        'total_payments': 70000, 'balance': -2000,
-      }));
+      final t = Trip.fromJson(
+        tripJson(
+          pnl: {
+            'charges_to_bill': 0,
+            'charges_not_to_bill': 0,
+            'total_payments': 70000,
+            'balance': -2000,
+          },
+        ),
+      );
       expect(t.pnl.balance.paise, lessThan(0));
       expect(t.hasBalance, isTrue);
     });
   });
 
   group('page', () {
-    Map<String, dynamic> page(List rows, {int total = 40, int p = 1}) =>
-        {'trips': rows, 'total': total, 'page': p, 'limit': 20};
+    Map<String, dynamic> page(List rows, {int total = 40, int p = 1}) => {
+      'trips': rows,
+      'total': total,
+      'page': p,
+      'limit': 20,
+    };
 
     test('decodes the envelope the service returns', () {
       final r = TripPage.fromJson(page([tripJson(), tripJson(id: 't2')]));
@@ -215,11 +244,9 @@ void main() {
     });
 
     test('rows with no id are dropped rather than drawn blank', () {
-      final r = TripPage.fromJson(page([
-        tripJson(),
-        tripJson(id: null)..remove('trip_id'),
-        'garbage',
-      ]));
+      final r = TripPage.fromJson(
+        page([tripJson(), tripJson(id: null)..remove('trip_id'), 'garbage']),
+      );
       expect(r.trips.length, 1);
     });
 
@@ -244,21 +271,27 @@ void main() {
   });
 
   group('filters', () {
-    test('each chip maps to exactly one query value the server understands', () {
-      expect(TripFilter.active.wire, 'active');
-      expect(TripFilter.completed.wire, 'completed');
-      expect(TripFilter.inTransit.wire, '2');
-      // All omits the parameter entirely rather than sending an empty string,
-      // which the controller would treat as a status of NaN.
-      expect(TripFilter.all.wire, isNull);
-    });
+    test(
+      'each chip maps to exactly one query value the server understands',
+      () {
+        expect(TripFilter.active.wire, 'active');
+        expect(TripFilter.completed.wire, 'completed');
+        expect(TripFilter.inTransit.wire, '2');
+        // All omits the parameter entirely rather than sending an empty string,
+        // which the controller would treat as a status of NaN.
+        expect(TripFilter.all.wire, isNull);
+      },
+    );
 
-    test('rung-backed chips carry their status so the row reads as one ramp', () {
-      expect(TripFilter.inTransit.rung, TripStatus.inTransit);
-      expect(TripFilter.completed.rung, TripStatus.podReceived);
-      expect(TripFilter.active.rung, isNull);
-      expect(TripFilter.all.rung, isNull);
-    });
+    test(
+      'rung-backed chips carry their status so the row reads as one ramp',
+      () {
+        expect(TripFilter.inTransit.rung, TripStatus.inTransit);
+        expect(TripFilter.completed.rung, TripStatus.podReceived);
+        expect(TripFilter.active.rung, isNull);
+        expect(TripFilter.all.rung, isNull);
+      },
+    );
   });
 
   /// 0.9.10. The create form has always sent `guaranteed_weight` and nothing
@@ -267,7 +300,10 @@ void main() {
   /// `$addFields` with no `$project`, so the document is returned whole.
   group('guaranteed weight', () {
     test('is read back off the trip', () {
-      expect(Trip.fromJson(tripJson(weight: '25 MT')).guaranteedWeight, '25 MT');
+      expect(
+        Trip.fromJson(tripJson(weight: '25 MT')).guaranteedWeight,
+        '25 MT',
+      );
     });
 
     test('stays the text the fleet typed', () {
