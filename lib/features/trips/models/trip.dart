@@ -277,6 +277,8 @@ class Trip {
     this.unloadingException,
     this.slipDriverName,
     this.slipDriverContact,
+    this.ewbNumber,
+    this.ewbValidUntil,
   });
 
   final String id;
@@ -379,6 +381,23 @@ class Trip {
   final String? slipDriverName;
   final String? slipDriverContact;
 
+  /// The 12-digit e-way bill number, typed in or read off an uploaded PDF.
+  final String? ewbNumber;
+
+  /// When the e-way bill stops covering the movement. A lorry stopped with
+  /// an expired one is fined, so the screen counts down to it.
+  final DateTime? ewbValidUntil;
+
+  /// Whole days left on the e-way bill, or null without a validity date.
+  /// Negative once it has run out.
+  int? ewbDaysLeft(DateTime now) {
+    final until = ewbValidUntil;
+    if (until == null) return null;
+    final a = DateTime(now.year, now.month, now.day);
+    final l = until.toLocal();
+    return DateTime(l.year, l.month, l.day).difference(a).inDays;
+  }
+
   /// The last time this trip reached [rung], or null if it never did.
   ///
   /// Last rather than first: a status reverted and re-advanced leaves two
@@ -455,6 +474,10 @@ class Trip {
       ),
       slipDriverName: _slip(j, 'driver_name'),
       slipDriverContact: _slip(j, 'driver_contact'),
+      ewbNumber: _str(j['eway_bill_number']).isEmpty
+          ? null
+          : _str(j['eway_bill_number']),
+      ewbValidUntil: _date(j['ewb_validity_date']),
     );
   }
 

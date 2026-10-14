@@ -125,6 +125,18 @@ void main() {
       expect(t.unloadingException?.shortageQty, 1);
     });
 
+    test('reads the e-way bill and counts the days left on it', () {
+      final t = Trip.fromJson({
+        ...base(),
+        'eway_bill_number': '331009876543',
+        'ewb_validity_date': DateTime(2026, 10, 16, 23, 59).toIso8601String(),
+      });
+      expect(t.ewbNumber, '331009876543');
+      expect(t.ewbDaysLeft(DateTime(2026, 10, 14, 18)), 2);
+      expect(t.ewbDaysLeft(DateTime(2026, 10, 16, 9)), 0);
+      expect(t.ewbDaysLeft(DateTime(2026, 10, 18, 9)), -2);
+    });
+
     test('a trip from before these fields has none of them', () {
       final t = Trip.fromJson({
         ...base(),
@@ -134,6 +146,8 @@ void main() {
       expect(t.units, isNull);
       expect(t.slipDriverName, isNull);
       expect(t.unloadingException, isNull);
+      expect(t.ewbNumber, isNull);
+      expect(t.ewbDaysLeft(DateTime(2026, 10, 14)), isNull);
     });
   });
 }

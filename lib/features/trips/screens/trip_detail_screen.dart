@@ -18,6 +18,7 @@ import '../../documents/models/document.dart';
 import '../models/trip.dart';
 import '../trip_controller.dart';
 import '../widgets/trip_bits.dart';
+import '../widgets/ewb_card.dart';
 import '../widgets/trip_tabs.dart';
 import '../widgets/unloading_sheet.dart';
 
@@ -154,6 +155,8 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                 showClaim: ref.watch(accessProvider).canSeeMoney,
               ),
             ],
+            const SizedBox(height: Space.s3),
+            EwbCard(trip: trip, onChanged: _refresh),
             // Gated on the role, not on the figures. An omitted `amount` and
             // `pnl` decode to a valid zero, so the receipt would otherwise
             // render a complete, confident ₹0 bill.

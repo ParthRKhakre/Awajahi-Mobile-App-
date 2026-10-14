@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/db/database.dart';
@@ -101,6 +103,51 @@ class TripRepository {
   /// role that cannot see money; the server does not.
   Future<TripProfit?> profit(String id) async =>
       TripProfit.fromJson(await _ledger(id, 'pnl'));
+
+  /// `POST /trips/:id/ewb` — file the e-way bill on the trip. The server
+  /// stores it as a document and, for a PDF, reads the number and validity
+  /// off it. A photo is filed but usually yields no number, so the caller
+  /// offers to type it.
+  ///
+  /// Returns the trip as the server left it. The model reads the number and
+  /// validity the same way whatever shape the route comes back in.
+  Future<Trip?> uploadEwb(
+    String id,
+    File file, {
+    required String mimeType,
+    required String idempotencyKey,
+  }) async {
+    final res = await _api.postMultipart<Map<dynamic, dynamic>>(
+      '/trips/${Uri.encodeComponent(id)}/ewb',
+      file: file,
+      fileField: 'file',
+      fields: const {},
+      contentType: mimeType,
+      idempotencyKey: idempotencyKey,
+      // A PDF goes through an LLM to find the number; the default 25 s is
+      // not enough on a slow line.
+      receiveTimeout: const Duration(seconds: 90),
+    );
+    final data = res['data'];
+    final t = data is Map ? data['trip'] : null;
+    return t is Map ? Trip.fromJson(t) : null;
+  }
+
+  /// `PATCH /trips/:id` with only the e-way bill fields. updateTrip copies
+  /// just the keys it is given, so nothing else on the trip is touched.
+  Future<void> setEwb(
+    String id, {
+    required String number,
+    DateTime? validUntil,
+    required String idempotencyKey,
+  }) => _api.patch<dynamic>(
+    '/trips/${Uri.encodeComponent(id)}',
+    body: {
+      'eway_bill_number': number,
+      'ewb_validity_date': validUntil?.toUtc().toIso8601String(),
+    },
+    idempotencyKey: idempotencyKey,
+  );
 
   // ── charges and lorry-hire payments ────────────────────────────────────
   //
