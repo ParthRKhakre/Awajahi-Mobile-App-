@@ -145,6 +145,7 @@ class CaptureController {
     required num amountRupees,
     required PaymentMode mode,
     DateTime? date,
+    String? idempotencyKey,
   }) => _sendNow(
     '/expenses/party-to-driver',
     partyToDriverBody(
@@ -154,6 +155,7 @@ class CaptureController {
       mode: mode,
       date: date ?? DateTime.now(),
     ),
+    idempotencyKey,
   );
 
   /// Money moved between two of the company's own accounts:
@@ -166,6 +168,7 @@ class CaptureController {
     required PaymentMode mode,
     DateTime? date,
     String? notes,
+    String? idempotencyKey,
   }) => _sendNow(
     '/expenses/contra',
     contraBody(
@@ -176,20 +179,32 @@ class CaptureController {
       date: date ?? DateTime.now(),
       notes: notes,
     ),
+    idempotencyKey,
   );
 
   /// Sent once, now, and never queued.
   ///
-  /// Neither pair endpoint is behind the idempotency middleware, so a replay
-  /// is not recognised: the outbox retrying after a timeout that the server
-  /// had in fact committed would book the pair twice. Without signal these
-  /// simply fail and say so.
+  /// [idempotencyKey] comes from the screen's RetryToken, so a second tap
+  /// after a timeout carries the same key and body. A backend with the
+  /// idempotency middleware on these routes (awajahi_v2 fix/route-permissions)
+  /// replays the first answer; an older backend ignores the header. Until every
+  /// deployed backend honours it, these stay off the outbox — a blind replay
+  /// against an older server would book the pair twice — and without signal
+  /// they simply fail and say so.
   ///
   /// A timeout is the one ambiguous outcome — the request may have landed —
   /// so it gets its own message rather than an invitation to tap again.
-  Future<ApiError?> _sendNow(String path, Map<String, dynamic> body) async {
+  Future<ApiError?> _sendNow(
+    String path,
+    Map<String, dynamic> body, [
+    String? idempotencyKey,
+  ]) async {
     try {
-      await _api.post<dynamic>(path, body: body);
+      await _api.post<dynamic>(
+        path,
+        body: body,
+        idempotencyKey: idempotencyKey,
+      );
       return null;
     } on ApiError catch (e) {
       if (e.code == ApiErrorCode.timeout) {

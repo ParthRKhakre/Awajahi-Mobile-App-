@@ -3,7 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/error/api_error.dart';
 import '../../../core/money/money.dart';
+import '../../../core/net/retry_token.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/tokens.dart';
 import '../../money/models/money_overview.dart';
@@ -19,7 +21,9 @@ import '../models/expense_draft.dart';
 /// two ordinary entries.
 ///
 /// Online only. The account list is not cached (it carries full numbers) and
-/// the endpoint has no idempotency, so it is never queued for a retry.
+/// the entry is never queued. A second tap after a timeout reuses the first
+/// tap's idempotency key and date ([RetryToken]), so a backend that honours
+/// the key does not book the move twice.
 class TransferScreen extends ConsumerStatefulWidget {
   const TransferScreen({super.key});
 
@@ -41,6 +45,7 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
   Money _amount = Money.zero;
   PaymentMode _mode = PaymentMode.bank;
   bool _saving = false;
+  final _retry = RetryToken();
 
   final _notes = TextEditingController();
 
@@ -68,6 +73,10 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
     setState(() => _saving = true);
 
     final messenger = ScaffoldMessenger.of(context);
+    final attempt = _retry.attempt(
+      [_from!.id, _to!.id, _amount.paise, _mode.wire, _notes.text.trim()]
+          .join('|'),
+    );
     final err = await ref
         .read(captureControllerProvider)
         .recordContra(
@@ -75,7 +84,9 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
           toAccountId: _to!.id,
           amountRupees: _amount.paise / 100,
           mode: _mode,
+          date: attempt.at,
           notes: _notes.text,
+          idempotencyKey: attempt.key,
         );
 
     if (!mounted) return;
@@ -113,10 +124,17 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
       ),
       body: accounts.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, _) => _Message(
-          text: "Couldn't load your bank accounts. This needs signal.",
-          onRetry: () => ref.invalidate(_accountsProvider),
-        ),
+        // A 403 is the server's role check, not the network: retrying will
+        // not help, so it gets no button.
+        error: (e, _) => e is ApiError && e.status == 403
+            ? const _Message(
+                text: "Your role can't use the company's bank accounts. "
+                    'Ask the owner if you need to move money.',
+              )
+            : _Message(
+                text: "Couldn't load your bank accounts. This needs signal.",
+                onRetry: () => ref.invalidate(_accountsProvider),
+              ),
         data: (list) => list.length < 2
             ? _Message(
                 text: list.isEmpty

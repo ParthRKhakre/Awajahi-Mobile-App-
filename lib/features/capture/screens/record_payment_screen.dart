@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/money/money.dart';
+import '../../../core/net/retry_token.dart';
 import '../../../core/providers.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/tokens.dart';
@@ -65,6 +66,10 @@ class _RecordPaymentScreenState extends ConsumerState<RecordPaymentScreen> {
   Money _amount = Money.zero;
   PaymentMode _mode = PaymentMode.cash;
   bool _saving = false;
+
+  /// Party-to-driver goes straight to the wire; a re-tap after a timeout
+  /// reuses this key and date so it is not booked twice.
+  final _retry = RetryToken();
 
   final _amountCtrl = TextEditingController();
   final _ref = TextEditingController();
@@ -199,6 +204,11 @@ class _RecordPaymentScreenState extends ConsumerState<RecordPaymentScreen> {
     final onAccount = _target == _Target.onAccount;
     // Every endpoint here takes a plain number in rupees.
     final rupees = _amount.paise / 100;
+    final toDriver = _target == _Target.driver
+        ? _retry.attempt(
+            [_party!.id, _driver!.id, _amount.paise, _mode.wire].join('|'),
+          )
+        : null;
     final err = _isSplit
         ? await capture.recordSplitPayment(
             splitPaymentBody(
@@ -220,6 +230,8 @@ class _RecordPaymentScreenState extends ConsumerState<RecordPaymentScreen> {
             driverId: _driver!.id,
             amountRupees: rupees,
             mode: _mode,
+            date: toDriver!.at,
+            idempotencyKey: toDriver.key,
           )
         : await capture.recordPayment(
             tripId: onAccount ? null : _trip!.id,
