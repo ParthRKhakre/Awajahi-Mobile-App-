@@ -1,5 +1,6 @@
 import 'package:awajahi/core/money/money.dart';
 import 'package:awajahi/features/khata/models/shop.dart';
+import 'package:awajahi/features/khata/screens/entry_sheet.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Phase 12. The shop khata's balance runs the opposite way from a customer's,
@@ -33,6 +34,9 @@ Map<String, Object?> entryJson({
   String? lorry,
   String? mode,
   String settlement = 'unsettled',
+  num settled = 0,
+  String? expenseId,
+  String? settles,
 }) => {
   'account_id': id,
   'shop_id': 'SHP-abc123',
@@ -43,7 +47,9 @@ Map<String, Object?> entryJson({
   'lorry_number': lorry,
   'payment_mode': mode,
   'settlement_status': settlement,
-  'settled_amount': 0,
+  'settled_amount': settled,
+  'expense_id': expenseId,
+  'related_settlement_id': settles,
 };
 
 void main() {
@@ -241,6 +247,69 @@ void main() {
       expect(page.entries, isEmpty);
       expect(page.page, 1);
       expect(page.limit, 50);
+    });
+  });
+
+  group('the expense the server mirrored', () {
+    test('expense_id makes it definite, with or without a lorry', () {
+      // Since 782e2fa every payment is mirrored, and the id is written back.
+      final e = ShopEntry.fromJson(
+        entryJson(payment: 3000, expenseId: 'EXP-1'),
+      );
+      expect(e.expenseId, 'EXP-1');
+      expect(e.bookedAsExpense, isTrue);
+      expect(e.mayHaveBookedExpense, isTrue);
+    });
+
+    test('a credit never counts as booked, even carrying an id', () {
+      final e = ShopEntry.fromJson(entryJson(credit: 3000, expenseId: 'X'));
+      expect(e.bookedAsExpense, isFalse);
+    });
+  });
+
+  group('deleting a line', () {
+    test('a credit with something paid against it is refused up front', () {
+      final e = ShopEntry.fromJson(
+        entryJson(credit: 5000, settled: 2000, settlement: 'partial'),
+      );
+      expect(e.deleteBlockedReason, isNotNull);
+    });
+
+    test('an unpaid credit and any payment can be deleted', () {
+      expect(
+        ShopEntry.fromJson(entryJson(credit: 5000)).deleteBlockedReason,
+        isNull,
+      );
+      expect(
+        ShopEntry.fromJson(entryJson(payment: 5000)).deleteBlockedReason,
+        isNull,
+      );
+    });
+
+    test('the confirm names every side effect a payment has', () {
+      final e = ShopEntry.fromJson(
+        entryJson(payment: 3000, expenseId: 'EXP-1', settles: 'TXN-c'),
+      );
+      final text = deleteConsequences(e);
+      expect(text, contains('back onto what you owe'));
+      expect(text, contains('marked unpaid again'));
+      expect(text, contains('expense in your books is voided'));
+    });
+
+    test('an old lorry payment hedges about the expense', () {
+      final text = deleteConsequences(
+        ShopEntry.fromJson(entryJson(payment: 3000, lorry: 'MH12AB1234')),
+      );
+      expect(text, contains('If it was also booked'));
+      expect(text, isNot(contains('marked unpaid')));
+    });
+
+    test('a credit says what comes off', () {
+      final text = deleteConsequences(
+        ShopEntry.fromJson(entryJson(credit: 3000)),
+      );
+      expect(text, contains('comes off what you owe'));
+      expect(text, isNot(contains('expense')));
     });
   });
 }

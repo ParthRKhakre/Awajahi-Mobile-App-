@@ -397,13 +397,14 @@ class _ModeChip extends StatelessWidget {
 
 /// What the lorry field really does.
 ///
-/// It is not a note. `postTransaction` mirrors a payment carrying a
-/// `lorry_number` into an `Expense` against that truck — fire and forget, no
-/// rollback, no report — so an owner who does not know that will find a truck
-/// expense they did not type and assume something is double-counting.
+/// Since backend 782e2fa `postTransaction` mirrors **every** payment into
+/// Expenses: a truck expense when the plate matches a lorry in the fleet, an
+/// office expense otherwise. So the lorry field decides which kind, not
+/// whether — and an owner who does not know will find an expense they did not
+/// type and assume something is double-counting.
 ///
-/// The wording hedges on purpose: the mirror only happens if a truck with that
-/// plate exists, and the app cannot see whether one does.
+/// The wording hedges on the plate because the app cannot see whether it
+/// matches.
 class _LorryWarning extends StatelessWidget {
   const _LorryWarning({required this.active});
 
@@ -423,10 +424,10 @@ class _LorryWarning extends StatelessWidget {
         Expanded(
           child: Text(
             active
-                ? 'This payment will also be booked as a truck expense against '
-                      'that lorry, if the plate matches one in your fleet.'
-                : 'Naming a lorry also books this payment as a truck expense '
-                      'against it.',
+                ? 'This payment is also recorded in Expenses, against that '
+                      'lorry if the plate matches one in your fleet.'
+                : 'This payment is also recorded in Expenses, as an office '
+                      'expense. Name a lorry to book it against that lorry.',
             style: t.caption.copyWith(color: colour, height: 1.4),
           ),
         ),

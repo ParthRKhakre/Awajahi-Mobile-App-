@@ -10,6 +10,7 @@ import '../../auth/auth_controller.dart';
 import '../../auth/session.dart';
 import '../khata_controller.dart';
 import '../models/shop.dart';
+import 'entry_sheet.dart';
 
 /// One shop's account, newest line first.
 class ShopLedgerScreen extends ConsumerWidget {
@@ -132,7 +133,7 @@ class ShopLedgerScreen extends ConsumerWidget {
           ),
 
         for (final e in ledger.entries) ...[
-          _EntryRow(entry: e),
+          _EntryRow(entry: e, onTap: () => showShopEntrySheet(context, e)),
           const SizedBox(height: Space.s2),
         ],
 
@@ -248,9 +249,10 @@ class _Half extends StatelessWidget {
 }
 
 class _EntryRow extends StatelessWidget {
-  const _EntryRow({required this.entry});
+  const _EntryRow({required this.entry, required this.onTap});
 
   final ShopEntry entry;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -262,94 +264,109 @@ class _EntryRow extends StatelessWidget {
     // has to keep meaning "something is wrong".
     final colour = entry.isPayment ? c.success : c.text;
 
-    return Container(
-      padding: const EdgeInsets.all(Space.s3 + 2),
-      decoration: BoxDecoration(
-        color: c.card,
+    return Material(
+      color: c.card,
+      shape: RoundedRectangleBorder(
         borderRadius: Radii.cardBorder,
-        border: Border.all(color: c.border),
+        side: BorderSide(color: c.border),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(
-            entry.isPayment ? Icons.south_west : Icons.north_east,
-            size: 16,
-            color: entry.isPayment ? c.success : c.textMuted,
-          ),
-          const SizedBox(width: Space.s3),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  entry.reason ?? entry.kind.label,
-                  style: t.bodyStrong.copyWith(color: c.text),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  [
-                    if (entry.date != null) shortDate(entry.date!),
-                    if (entry.paymentMode != null && entry.isPayment)
-                      entry.paymentMode!.label,
-                    if (entry.referenceNo != null) entry.referenceNo!,
-                  ].join(' · '),
-                  style: t.caption.copyWith(color: c.textMuted),
-                ),
-                if (entry.lorryNumber != null) ...[
-                  const SizedBox(height: 4),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.local_shipping_outlined,
-                        size: 12,
-                        color: c.textDim,
-                      ),
-                      const SizedBox(width: 4),
-                      Flexible(
-                        child: Text(
-                          // Says what the lorry field actually did. A payment
-                          // against a lorry is mirrored into Expenses by the
-                          // server, so an owner seeing it there has an
-                          // explanation here rather than a duplicate.
-                          entry.mayHaveBookedExpense
-                              ? '${entry.lorryNumber} · also booked as a truck '
-                                    'expense'
-                              : entry.lorryNumber!,
-                          style: t.caption.copyWith(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(Space.s3 + 2),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                entry.isPayment ? Icons.south_west : Icons.north_east,
+                size: 16,
+                color: entry.isPayment ? c.success : c.textMuted,
+              ),
+              const SizedBox(width: Space.s3),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      entry.reason ?? entry.kind.label,
+                      style: t.bodyStrong.copyWith(color: c.text),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      [
+                        if (entry.date != null) shortDate(entry.date!),
+                        if (entry.paymentMode != null && entry.isPayment)
+                          entry.paymentMode!.label,
+                        if (entry.referenceNo != null) entry.referenceNo!,
+                      ].join(' · '),
+                      style: t.caption.copyWith(color: c.textMuted),
+                    ),
+                    if (_footnote(entry) case final note?) ...[
+                      const SizedBox(height: 4),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            entry.lorryNumber != null
+                                ? Icons.local_shipping_outlined
+                                : Icons.receipt_outlined,
+                            size: 12,
                             color: c.textDim,
-                            fontSize: 11,
                           ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              note,
+                              style: t.caption.copyWith(
+                                color: c.textDim,
+                                fontSize: 11,
+                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
                       ),
                     ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: Space.s2),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    entry.amount.format(),
+                    style: t.bodyStrong.copyWith(color: colour).tnum,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    entry.kind.shortLabel,
+                    style: t.caption.copyWith(color: c.textMuted, fontSize: 11),
                   ),
                 ],
-              ],
-            ),
-          ),
-          const SizedBox(width: Space.s2),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                entry.amount.format(),
-                style: t.bodyStrong.copyWith(color: colour).tnum,
-              ),
-              const SizedBox(height: 2),
-              Text(
-                entry.kind.shortLabel,
-                style: t.caption.copyWith(color: c.textMuted, fontSize: 11),
               ),
             ],
           ),
-        ],
+        ),
       ),
     );
   }
+}
+
+/// The small line under a ledger row: the lorry, and whether the server also
+/// booked the payment in Expenses. A payment is mirrored there, so an owner
+/// seeing it in the books has the explanation here rather than a duplicate.
+String? _footnote(ShopEntry e) {
+  final lorry = e.lorryNumber;
+  if (e.bookedAsExpense) {
+    return lorry != null
+        ? '$lorry · also booked as an expense'
+        : 'Also booked as an expense';
+  }
+  if (e.mayHaveBookedExpense) return '$lorry · also booked as a truck expense';
+  return lorry;
 }

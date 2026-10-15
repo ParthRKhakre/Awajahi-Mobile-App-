@@ -183,6 +183,26 @@ class KhataRepository {
     );
   }
 
+  /// `DELETE /api/shop-khata/:shop_id/transactions/:account_id`, gated on
+  /// `shop_khata:delete`.
+  ///
+  /// Direct, not queued, for the same reason as [deleteShop]: the server can
+  /// refuse it (`CREDIT_HAS_SETTLEMENTS`) and the person deleting needs that
+  /// answer now, not as a failed row in Pending an hour later.
+  ///
+  /// It does more than remove the line. Deleting a payment rolls back what it
+  /// settled on its credit line and voids the expense it was mirrored into;
+  /// both balances are then recomputed. So the shop list, the ledger and the
+  /// books are all stale afterwards, and the caller refreshes all three.
+  Future<void> deleteEntry(String shopId, String accountId) async {
+    await _api.delete<dynamic>(
+      '/shop-khata/${Uri.encodeComponent(shopId)}/transactions/'
+      '${Uri.encodeComponent(accountId)}',
+    );
+    await _db.evictCache(ledgerKeyFor(shopId), _tenantId);
+    await _db.evictCache(shopsKey, _tenantId);
+  }
+
   /// `DELETE /api/shop-khata/:shop_id`, gated on `shop_khata:delete`.
   ///
   /// Refused with 409 `SHOP_HAS_LEDGER` once the shop has a single line

@@ -207,6 +207,8 @@ class ShopEntry {
     this.referenceNo,
     this.settledAmount = Money.zero,
     this.invoiceUrl,
+    this.expenseId,
+    this.relatedSettlementId,
   });
 
   final String accountId;
@@ -232,6 +234,14 @@ class ShopEntry {
   final Money settledAmount;
   final String? invoiceUrl;
 
+  /// The `Expense` the server mirrored this payment into, when it recorded
+  /// one. Set by `postTransaction` since backend `main` 782e2fa; older rows
+  /// never carry it.
+  final String? expenseId;
+
+  /// On a payment: the credit line it settled, if it settled one.
+  final String? relatedSettlementId;
+
   bool get isCredit => kind == EntryKind.credit;
   bool get isPayment => kind == EntryKind.payment;
 
@@ -239,13 +249,34 @@ class ShopEntry {
   /// takes away from it.
   Money get signedAmount => isCredit ? amount : -amount;
 
-  /// Whether this line also produced a truck expense on the server.
+  /// The server says it booked this payment in Expenses as well.
   ///
-  /// The controller mirrors a payment as an `Expense` when `lorry_number` is
-  /// set **and** a truck with that plate exists. The app cannot see the second
-  /// condition, so this is "probably", and the wording on screen says so.
+  /// Since 782e2fa `postTransaction` mirrors **every** payment — as a truck
+  /// expense when the lorry plate matches the fleet, as an office expense
+  /// otherwise — and writes the new `expense_id` back onto the line.
+  bool get bookedAsExpense => isPayment && expenseId != null;
+
+  /// Whether this line also produced an expense on the server.
+  ///
+  /// Definite when [bookedAsExpense]. A payment from before 782e2fa carries no
+  /// `expense_id`; those were mirrored only when they named a lorry whose
+  /// plate existed, which the app cannot see, so that case stays a "probably".
   bool get mayHaveBookedExpense =>
-      isPayment && (lorryNumber?.isNotEmpty ?? false);
+      bookedAsExpense || (isPayment && (lorryNumber?.isNotEmpty ?? false));
+
+  /// Why the server will refuse to delete this line, or null if it will not.
+  ///
+  /// `deleteTransaction` refuses a credit line that anything has been paid
+  /// against (`CREDIT_HAS_SETTLEMENTS`). `settled_amount` is the half of that
+  /// rule visible on the row; a linked payment on a page not yet loaded is the
+  /// half that is not, and the server's message covers it.
+  String? get deleteBlockedReason {
+    if (isCredit && settledAmount.paise > 0) {
+      return 'Something has been paid against this credit. Delete those '
+          'payments first.';
+    }
+    return null;
+  }
 
   factory ShopEntry.fromJson(Map<dynamic, dynamic> j) {
     final credit = Money.from(j['credit']);
@@ -269,6 +300,8 @@ class ShopEntry {
       referenceNo: _strOrNull(j['reference_no']),
       settledAmount: Money.from(j['settled_amount']),
       invoiceUrl: _strOrNull(j['invoice_url']),
+      expenseId: _strOrNull(j['expense_id']),
+      relatedSettlementId: _strOrNull(j['related_settlement_id']),
     );
   }
 
