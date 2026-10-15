@@ -221,11 +221,17 @@ class VendorBill {
     this.truckNo,
     this.gst = Money.zero,
     this.description,
+    this.shopId,
   });
 
   final String id;
   final String number;
   final String vendor;
+
+  /// The shop khata account this bill is filed under, when it is. Backend
+  /// 782e2fa added the field; it also reads a `SHP-` id sent as `supplier_id`
+  /// as a shop.
+  final String? shopId;
   final BillCategory category;
   final BillStatus status;
   final Money total;
@@ -260,6 +266,12 @@ class VendorBill {
       truckNo: _str(j['truck_no']),
       gst: Money.from(j['gst_amount']),
       description: _str(j['description']),
+      shopId:
+          _str(j['shop_id']) ??
+          switch (_str(j['supplier_id'])) {
+            final s? when s.startsWith('SHP-') => s,
+            _ => null,
+          },
     );
   }
 

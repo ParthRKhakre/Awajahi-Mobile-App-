@@ -51,10 +51,13 @@ class BooksRepository {
 
   // ── vendor bills (invoices:* on /purchase-invoices) ────────────────────
 
-  Future<List<VendorBill>> bills({BillStatus? status}) async {
+  /// [shopId] narrows to one shop khata account. The server matches it
+  /// against `shop_id` or `supplier_id`, so bills filed before the field
+  /// existed still come back.
+  Future<List<VendorBill>> bills({BillStatus? status, String? shopId}) async {
     final res = await _api.get<Map<dynamic, dynamic>>(
       '/purchase-invoices',
-      query: {'status': ?status?.wire},
+      query: {'status': ?status?.wire, 'shop_id': ?shopId},
     );
     return VendorBill.decodeAll(res['data']);
   }

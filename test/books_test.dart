@@ -140,4 +140,26 @@ void main() {
     expect(it.needsWeb, isFalse);
     expect(it.summary.map((e) => e.$1), ['From', 'Amount', 'Date', 'Lorry']);
   });
+
+  group('VendorBill shop link', () {
+    Map<String, Object?> bill({String? shopId, String? supplierId}) => {
+      'purchase_invoice_id': 'pi_1',
+      'vendor_name': 'Sharma Tyre House',
+      'shop_id': shopId,
+      'supplier_id': supplierId,
+    };
+
+    test('shop_id is read when the server sends it', () {
+      expect(VendorBill.fromJson(bill(shopId: 'SHP-1'))!.shopId, 'SHP-1');
+    });
+
+    test('a SHP- supplier_id counts as a shop, as the server reads it', () {
+      expect(VendorBill.fromJson(bill(supplierId: 'SHP-9'))!.shopId, 'SHP-9');
+    });
+
+    test('an ordinary supplier is not a shop', () {
+      expect(VendorBill.fromJson(bill(supplierId: 'SUP-3'))!.shopId, isNull);
+      expect(VendorBill.fromJson(bill())!.shopId, isNull);
+    });
+  });
 }

@@ -8,6 +8,7 @@ import '../../../core/time/ist.dart';
 import '../../../ui/widgets/states.dart';
 import '../../auth/auth_controller.dart';
 import '../../auth/session.dart';
+import '../../money/screens/bills_screen.dart';
 import '../khata_controller.dart';
 import '../models/shop.dart';
 import 'entry_sheet.dart';
@@ -118,6 +119,10 @@ class ShopLedgerScreen extends ConsumerWidget {
         if (shop != null) ...[
           _ShopHeader(shop: shop),
           const SizedBox(height: Space.s3),
+          if (ref.watch(accessProvider).canRead(Res.invoices)) ...[
+            _BillsLink(shop: shop),
+            const SizedBox(height: Space.s3),
+          ],
         ],
 
         if (!ledger.hasData)
@@ -222,6 +227,56 @@ class _ShopHeader extends StatelessWidget {
             Text(shop.address!, style: t.caption.copyWith(color: c.textDim)),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// The vendor bills filed under this shop. Backend 782e2fa links purchase
+/// invoices to a shop khata account, so a bill and the credit it explains can
+/// be read side by side.
+class _BillsLink extends StatelessWidget {
+  const _BillsLink({required this.shop});
+
+  final Shop shop;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = context.text;
+    return Material(
+      color: c.card,
+      shape: RoundedRectangleBorder(
+        borderRadius: Radii.cardBorder,
+        side: BorderSide(color: c.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) =>
+                BillsScreen(shopId: shop.shopId, shopName: shop.name),
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: Space.s4,
+            vertical: Space.s3,
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.receipt_long_outlined, size: 18, color: c.textMuted),
+              const SizedBox(width: Space.s3),
+              Expanded(
+                child: Text(
+                  'Bills from this shop',
+                  style: t.body.copyWith(color: c.text),
+                ),
+              ),
+              Icon(Icons.chevron_right, size: 20, color: c.textDim),
+            ],
+          ),
+        ),
       ),
     );
   }

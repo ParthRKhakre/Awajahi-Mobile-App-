@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -21,14 +20,22 @@ import '../books_repository.dart';
 import '../models/books.dart';
 import '../widgets/sheet_frame.dart';
 
-final _billsProvider = FutureProvider.autoDispose<List<VendorBill>>(
-  (ref) => ref.watch(booksRepositoryProvider).bills(),
-);
+/// Keyed by shop: null is every bill, a shop id is that shop's.
+final _billsProvider = FutureProvider.autoDispose
+    .family<List<VendorBill>, String?>(
+      (ref, shopId) => ref.watch(booksRepositoryProvider).bills(shopId: shopId),
+    );
 
 /// Vendor bills (purchase invoices, new on the web): what the fleet owes a
 /// lorry owner, a pump or a garage, and what has been paid against each.
+///
+/// Opened from a shop khata account with [shopId] and [shopName], it lists
+/// that shop's bills and a new bill is filed under the shop.
 class BillsScreen extends ConsumerStatefulWidget {
-  const BillsScreen({super.key});
+  const BillsScreen({super.key, this.shopId, this.shopName});
+
+  final String? shopId;
+  final String? shopName;
 
   @override
   ConsumerState<BillsScreen> createState() => _BillsScreenState();
@@ -37,11 +44,17 @@ class BillsScreen extends ConsumerStatefulWidget {
 class _BillsScreenState extends ConsumerState<BillsScreen> {
   bool _unpaidOnly = true;
 
+  AutoDisposeFutureProvider<List<VendorBill>> get _bills =>
+      _billsProvider(widget.shopId);
+
   Future<void> _add() async {
-    final saved = await Navigator.of(
-      context,
-    ).push<bool>(MaterialPageRoute(builder: (_) => const BillFormScreen()));
-    if (saved == true) ref.invalidate(_billsProvider);
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) =>
+            BillFormScreen(shopId: widget.shopId, shopName: widget.shopName),
+      ),
+    );
+    if (saved == true) ref.invalidate(_bills);
   }
 
   Future<void> _open(VendorBill b) async {
@@ -51,14 +64,14 @@ class _BillsScreenState extends ConsumerState<BillsScreen> {
       backgroundColor: Colors.transparent,
       builder: (_) => _BillSheet(bill: b),
     );
-    if (changed == true) ref.invalidate(_billsProvider);
+    if (changed == true) ref.invalidate(_bills);
   }
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final t = context.text;
-    final bills = ref.watch(_billsProvider);
+    final bills = ref.watch(_bills);
     final canCreate = ref
         .watch(permissionsProvider)
         .can(Res.invoices, Act.create);
@@ -69,9 +82,15 @@ class _BillsScreenState extends ConsumerState<BillsScreen> {
         leading: IconButton(
           tooltip: 'Back',
           icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.pop(),
+          // maybePop rather than the router's pop: from a shop account this
+          // screen is pushed on the Navigator, not routed.
+          onPressed: () => Navigator.of(context).maybePop(),
         ),
-        title: const Text('Vendor bills'),
+        title: Text(
+          widget.shopName == null
+              ? 'Vendor bills'
+              : 'Bills · ${widget.shopName}',
+        ),
       ),
       floatingActionButton: canCreate
           ? FloatingActionButton.extended(
@@ -83,7 +102,7 @@ class _BillsScreenState extends ConsumerState<BillsScreen> {
       body: RefreshIndicator(
         color: c.primary,
         backgroundColor: c.surface2,
-        onRefresh: () => ref.refresh(_billsProvider.future),
+        onRefresh: () => ref.refresh(_bills.future),
         child: bills.when(
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (e, _) => ListView(
@@ -94,7 +113,7 @@ class _BillsScreenState extends ConsumerState<BillsScreen> {
                     ? const DeniedState(what: 'vendor bills')
                     : ErrorState(
                         message: "Couldn't load bills",
-                        onRetry: () => ref.invalidate(_billsProvider),
+                        onRetry: () => ref.invalidate(_bills),
                       ),
               ),
             ],
@@ -175,6 +194,9 @@ class _BillsScreenState extends ConsumerState<BillsScreen> {
                                   Text(
                                     [
                                       b.category.label,
+                                      if (widget.shopId == null &&
+                                          b.shopId != null)
+                                        'Shop khata',
                                       'Bill ${b.number}',
                                       if (b.date != null) shortDate(b.date!),
                                       if (b.truckNo != null) b.truckNo!,
@@ -432,7 +454,11 @@ class _BillSheetState extends ConsumerState<_BillSheet> {
 /// LLM reads the vendor, number, dates, lorry and amounts, and the form opens
 /// filled in for a person to check.
 class BillFormScreen extends ConsumerStatefulWidget {
-  const BillFormScreen({super.key});
+  const BillFormScreen({super.key, this.shopId, this.shopName});
+
+  /// Files the bill under this shop khata account (`shop_id`).
+  final String? shopId;
+  final String? shopName;
 
   @override
   ConsumerState<BillFormScreen> createState() => _BillFormScreenState();
@@ -455,6 +481,12 @@ class _BillFormScreenState extends ConsumerState<BillFormScreen> {
   final _retry = RetryToken();
 
   static const _rates = [0, 5, 12, 18, 28];
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.shopName case final name?) _vendor.text = name;
+  }
 
   @override
   void dispose() {
@@ -547,6 +579,7 @@ class _BillFormScreenState extends ConsumerState<BillFormScreen> {
     final rupees = _base!.paise / 100;
     final body = <String, dynamic>{
       'vendor_name': _vendor.text.trim(),
+      'shop_id': ?widget.shopId,
       if (_number.text.trim().isNotEmpty) 'invoice_no': _number.text.trim(),
       'invoice_date': _date.toUtc().toIso8601String(),
       'due_date': ?_due?.toUtc().toIso8601String(),
