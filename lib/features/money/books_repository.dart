@@ -42,6 +42,54 @@ class BooksRepository {
     idempotencyKey: ApiClient.newIdempotencyKey(),
   );
 
+  /// The customer's on-account payments with money left to apply, oldest
+  /// first. `GET /payments/party/:id` pages at most 100 rows, newest first,
+  /// so an old unapplied payment can sit a few pages back.
+  Future<List<OpenPayment>> openPayments(String partyId) async {
+    final rows = <Object?>[];
+    for (var page = 1; page <= maxPaymentPages; page++) {
+      final res = await _api.get<Map<dynamic, dynamic>>(
+        '/payments/party/${Uri.encodeComponent(partyId)}',
+        query: {'page': page, 'limit': 100},
+      );
+      final data = res['data'];
+      if (data is! List) break;
+      rows.addAll(data);
+      final total = res['total'];
+      if (data.length < 100 || (total is num && rows.length >= total)) break;
+    }
+    return OpenPayment.decodeAll(rows);
+  }
+
+  static const maxPaymentPages = 5;
+
+  /// An on-account receipt, sent now rather than queued: the settlement that
+  /// follows needs its `payment_id`. Returns that id.
+  Future<String> recordOnAccount(
+    Map<String, dynamic> body, {
+    required String idempotencyKey,
+  }) async {
+    final res = await _api.post<Map<dynamic, dynamic>>(
+      '/payments',
+      body: body,
+      idempotencyKey: idempotencyKey,
+    );
+    final data = res['data'];
+    final id = data is Map ? data['payment_id']?.toString() : null;
+    if (id == null || id.isEmpty) {
+      throw const FormatException('The server did not return a payment id');
+    }
+    return id;
+  }
+
+  /// Applies a payment to an invoice. [body] comes from `settlementBody`.
+  Future<void> settleInvoice(String invoiceId, Map<String, dynamic> body) =>
+      _api.post<dynamic>(
+        '/invoices/${Uri.encodeComponent(invoiceId)}/settle',
+        body: body,
+        idempotencyKey: body['idempotency_key'] as String?,
+      );
+
   /// Unlocks the invoice's trips so they can be billed again.
   Future<void> voidInvoice(String id, String reason) => _api.post<dynamic>(
     '/invoices/${Uri.encodeComponent(id)}/void',

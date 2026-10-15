@@ -42,10 +42,18 @@ enum InvoiceStatus {
 
 /// `Invoice` — a bill to a customer covering one or more trips.
 ///
-/// `balance` on the document is what was billed less any advance, fixed when
-/// the invoice was raised. Money received since arrives as party payments on
-/// the invoice's trips, which the list sums as `payments_received`; what is
-/// still owed is the one minus the other, and is what the screen leads with.
+/// Money reaches an invoice two ways, and the server keeps them apart:
+///
+/// * party payments on the invoice's trips, which the list sums as
+///   `payments_received` without touching the invoice itself;
+/// * settlements (`POST /invoices/:id/settle`), which apply a payment to the
+///   invoice and move its stored `amount_received` and `balance`.
+///
+/// `balance` is therefore what was billed less the advance and anything
+/// settled, and what is still owed is `balance` less `payments_received`.
+/// Only payments that are not on one of the invoice's trips may be settled
+/// against it — a trip payment is already in `payments_received`, and
+/// settling it as well would count it twice.
 class Invoice {
   const Invoice({
     required this.id,
@@ -67,6 +75,7 @@ class Invoice {
     this.gst = Money.zero,
     this.gstRate = 0,
     this.notes,
+    this.amountReceived = Money.zero,
   });
 
   final String id;
@@ -76,11 +85,15 @@ class Invoice {
   final InvoiceStatus status;
   final Money total;
 
-  /// `balance`: billed less advance, as raised.
+  /// `balance`: billed less the advance and everything settled.
   final Money billed;
 
   /// `payments_received`: everything paid against the invoice's trips.
   final Money received;
+
+  /// `amount_received`: the advance plus every settlement, write-offs
+  /// included.
+  final Money amountReceived;
   final List<String> tripIds;
   final String? partyName;
   final String? partyId;
@@ -99,6 +112,23 @@ class Invoice {
     final p = billed.paise - received.paise;
     return Money.fromPaise(p < 0 ? 0 : p);
   }
+
+  /// Applied by settlement, beyond the advance the invoice was raised with.
+  /// Invoices raised before the server tracked `amount_received` read zero.
+  Money get settled {
+    final p = amountReceived.paise - advance.paise;
+    return Money.fromPaise(p < 0 ? 0 : p);
+  }
+
+  /// Due or part paid with something still owed. A pro forma is not settled
+  /// until it is approved and numbered.
+  bool get canSettle => status.isOpen && outstanding.paise > 0;
+
+  /// Closing for less than what is owed writes the gap off. The server works
+  /// that gap out from `balance` alone, so with trip payments on the invoice
+  /// it would write off money that was in fact received — the app offers it
+  /// only when there are none.
+  bool get canCloseShort => received.paise == 0;
 
   /// Open, past its due date, with money still owed.
   bool overdue(DateTime now) =>
@@ -144,6 +174,7 @@ class Invoice {
       gst: Money.from(j['gst_amount']),
       gstRate: _num(j['gst_rate']) ?? 0,
       notes: _str(j['notes']),
+      amountReceived: Money.from(j['amount_received']),
     );
   }
 
@@ -152,6 +183,122 @@ class Invoice {
       for (final r in data) ?Invoice.fromJson(r),
   ];
 }
+
+/// Why an invoice was closed for less than it was owed. The server's
+/// `Settlement.SHORT_PAYMENT_REASONS`, in its order.
+enum ShortPaymentReason {
+  tds('TDS', 'TDS deducted'),
+  damage('DAMAGE_SHORTAGE', 'Damage or shortage'),
+  lateDelivery('LATE_DELIVERY_PENALTY', 'Late delivery penalty'),
+  rateDispute('RATE_DISPUTE', 'Rate dispute'),
+  rounding('ROUNDING', 'Rounding'),
+  other('OTHER', 'Other');
+
+  const ShortPaymentReason(this.wire, this.label);
+
+  final String wire;
+  final String label;
+}
+
+/// A customer payment that still has money left to apply to an invoice.
+///
+/// Read from `GET /payments/party/:party_id`, which also lists the
+/// customer's expense credits (party-to-driver and the like) dressed as
+/// payments; those are not PartyPayments and cannot be settled, so
+/// [fromJson] drops them.
+class OpenPayment {
+  const OpenPayment({
+    required this.id,
+    required this.amount,
+    required this.settledAmount,
+    this.txnNo,
+    this.tripId,
+    this.date,
+    this.mode,
+    this.refNo,
+    this.notes,
+  });
+
+  final String id;
+  final Money amount;
+
+  /// `settled_amount`: already applied to invoices.
+  final Money settledAmount;
+  final String? txnNo;
+
+  /// Set for a payment against a trip, which can never be settled here.
+  final String? tripId;
+  final DateTime? date;
+  final String? mode;
+  final String? refNo;
+  final String? notes;
+
+  Money get unapplied {
+    final p = amount.paise - settledAmount.paise;
+    return Money.fromPaise(p < 0 ? 0 : p);
+  }
+
+  /// A live, on-account PartyPayment with money left — anything else the
+  /// server would refuse, or would count twice.
+  static OpenPayment? fromJson(Object? j) {
+    if (j is! Map) return null;
+    final id = _str(j['payment_id']);
+    if (id == null || id.startsWith('EXP-')) return null;
+    if (j['status'] == 'voided' || _str(j['deleted_at']) != null) return null;
+    if (_str(j['reverses_id']) != null) return null;
+    if (_str(j['trip_id']) != null) return null;
+    final p = OpenPayment(
+      id: id,
+      amount: Money.from(j['amount']),
+      settledAmount: Money.from(j['settled_amount']),
+      txnNo: _str(j['txn_no']),
+      date: _date(j['date']),
+      mode: _str(j['payment_type']),
+      refNo: _str(j['ref_no']),
+      notes: _str(j['notes']),
+    );
+    return p.unapplied.paise > 0 ? p : null;
+  }
+
+  /// Oldest first: the money that has waited longest is applied first.
+  static List<OpenPayment> decodeAll(Object? data) {
+    final list = [
+      if (data is List)
+        for (final r in data) ?OpenPayment.fromJson(r),
+    ];
+    list.sort((a, b) {
+      final ad = a.date, bd = b.date;
+      if (ad == null || bd == null) return ad == null ? 1 : -1;
+      return ad.compareTo(bd);
+    });
+    return list;
+  }
+}
+
+/// The body of `POST /invoices/:id/settle`.
+///
+/// [writeOffReason] closes the invoice: what is applied plus the gap the
+/// server writes off clears it. Without one the invoice stays part paid if
+/// [amount] does not cover it.
+Map<String, dynamic> settlementBody({
+  required String paymentId,
+  required Money amount,
+  required String idempotencyKey,
+  bool closesInvoice = false,
+  ShortPaymentReason? writeOffReason,
+  String? note,
+}) => {
+  'payment_id': paymentId,
+  'amount': amount.toJson(),
+  'closes_invoice': closesInvoice,
+  if (closesInvoice && writeOffReason != null)
+    'short_payment_reason': writeOffReason.wire,
+  if (closesInvoice && note != null && note.trim().isNotEmpty)
+    'short_payment_note': note.trim(),
+  // The service de-duplicates on this as well as the middleware on the
+  // header, and its replay returns the settlement already made.
+  'idempotency_key': idempotencyKey,
+};
 
 // ── vendor bills ─────────────────────────────────────────────────────────
 

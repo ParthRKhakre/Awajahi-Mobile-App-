@@ -13,6 +13,7 @@ import '../../auth/session.dart';
 import '../books_repository.dart';
 import '../models/books.dart';
 import '../widgets/sheet_frame.dart';
+import 'settle_invoice_screen.dart';
 
 /// Which slice of the invoice list is showing.
 enum _Filter {
@@ -40,10 +41,11 @@ final _invoicesProvider = FutureProvider.autoDispose<List<Invoice>>(
 
 /// Customer invoices: who owes what, and which are overdue.
 ///
-/// Raising an invoice and settling payments against one stay on the web,
-/// where the trip picker and the allocation rules live. Money received on a
-/// trip from this app already counts here: an invoice's outstanding figure is
-/// its billed amount less every payment on its trips.
+/// Raising an invoice stays on the web, where the trip picker lives. Money
+/// received on a trip from this app already counts here: an invoice's
+/// outstanding figure is its balance less every payment on its trips. Money
+/// held on the customer's account is applied from the invoice's sheet
+/// ([SettleInvoiceScreen]).
 class InvoicesScreen extends ConsumerStatefulWidget {
   const InvoicesScreen({super.key});
 
@@ -283,6 +285,18 @@ class _InvoiceSheetState extends ConsumerState<_InvoiceSheet> {
     }
   }
 
+  /// Over the sheet, which closes with `true` once money was applied so the
+  /// list reloads.
+  Future<void> _settle() async {
+    final navigator = Navigator.of(context);
+    final applied = await navigator.push<bool>(
+      MaterialPageRoute(
+        builder: (_) => SettleInvoiceScreen(invoice: widget.invoice),
+      ),
+    );
+    if (applied == true && mounted) navigator.pop(true);
+  }
+
   Future<void> _void() async {
     final reason = TextEditingController();
     final ok = await showDialog<bool>(
@@ -368,9 +382,11 @@ class _InvoiceSheetState extends ConsumerState<_InvoiceSheet> {
             '−${i.advance.format()}',
             colour: c.textMuted,
           ),
+        if (i.settled.paise != 0)
+          KeyValueLine('Settled', '−${i.settled.format()}', colour: c.success),
         if (i.received.paise != 0)
           KeyValueLine(
-            'Received',
+            'Received on trips',
             '−${i.received.format()}',
             colour: c.success,
           ),
@@ -416,6 +432,18 @@ class _InvoiceSheetState extends ConsumerState<_InvoiceSheet> {
             i.status != InvoiceStatus.voided &&
             i.status != InvoiceStatus.paid) ...[
           const SizedBox(height: Space.s5),
+          if (i.canSettle)
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: _busy ? null : _settle,
+                icon: Icon(Icons.payments_outlined, color: c.onPrimary),
+                label: Text(
+                  'Record payment',
+                  style: t.bodyStrong.copyWith(color: c.onPrimary),
+                ),
+              ),
+            ),
           if (i.status == InvoiceStatus.proForma)
             SizedBox(
               width: double.infinity,
