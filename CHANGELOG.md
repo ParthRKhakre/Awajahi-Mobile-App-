@@ -3,6 +3,28 @@
 Versions are `major.minor.patch+build`. The build number is what Android uses
 to decide an upgrade, so it only ever increases.
 
+## 0.10.0+25 — 16 Oct 2026
+
+**Settle customer invoices from the phone.** Works with backend `main` as it
+is; no server change needed.
+
+- **Record payment** on a due or part-paid invoice (needs `invoices:update`).
+  Apply money the customer already paid on account, or record a new payment
+  and apply it in one go (needs `party_payments:create`). Part of a payment
+  can be applied; the rest stays on account. A new payment bigger than the
+  invoice applies what is owed and leaves the rest on account.
+- **Close for less** with a reason — TDS deducted, damage or shortage, late
+  delivery penalty, rate dispute, rounding, or other with a note — and the
+  gap is written off. Not offered on invoices that have payments on their
+  trips; close those on the web.
+- The invoice sheet now shows **Settled** separately from **Received on
+  trips**.
+
+Payments made against a trip are never offered for settling: the invoice
+already counts them, and settling them too would count them twice. If a new
+payment is saved but applying it fails, it stays on the customer's account
+and the next tap only retries applying it.
+
 ## 0.9.20+24 — 15 Oct 2026
 
 **Catching up with backend `main` at 58587c8.** None of this needs the
