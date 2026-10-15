@@ -194,14 +194,23 @@ class KhataRepository {
   /// settled on its credit line and voids the expense it was mirrored into;
   /// both balances are then recomputed. So the shop list, the ledger and the
   /// books are all stale afterwards, and the caller refreshes all three.
-  Future<void> deleteEntry(String shopId, String accountId) async {
-    await _api.delete<dynamic>(
+  ///
+  /// Returns true when the line went but its expense was left alone: for a
+  /// line older than `expense_id`, a fixed server matches the expense by
+  /// lorry, day, amount and notes, and voids none when two match equally
+  /// (`expense_unresolved`). Older servers never send the flag.
+  Future<bool> deleteEntry(String shopId, String accountId) async {
+    final res = await _api.delete<dynamic>(
       '/shop-khata/${Uri.encodeComponent(shopId)}/transactions/'
       '${Uri.encodeComponent(accountId)}',
     );
     await _db.evictCache(ledgerKeyFor(shopId), _tenantId);
     await _db.evictCache(shopsKey, _tenantId);
+    return expenseUnresolved(res);
   }
+
+  static bool expenseUnresolved(Object? body) =>
+      body is Map && body['expense_unresolved'] == true;
 
   /// `DELETE /api/shop-khata/:shop_id`, gated on `shop_khata:delete`.
   ///

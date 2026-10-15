@@ -25,6 +25,10 @@ already counts them, and settling them too would count them twice. If a new
 payment is saved but applying it fails, it stays on the customer's account
 and the next tap only retries applying it.
 
+Deleting an old shop khata payment now says so when the server could not
+tell which expense to void, instead of a plain "Deleted." (needs the backend
+fix on `fix/khata-delete-expense`; older servers behave as before).
+
 ## 0.9.20+24 — 15 Oct 2026
 
 **Catching up with backend `main` at 58587c8.** None of this needs the

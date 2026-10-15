@@ -87,8 +87,9 @@ class _EntrySheetState extends ConsumerState<_EntrySheet> {
     setState(() => _deleting = true);
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
+    final bool expenseLeft;
     try {
-      await ref
+      expenseLeft = await ref
           .read(khataRepositoryProvider)
           .deleteEntry(e.shopId, e.accountId);
     } on ApiError catch (err) {
@@ -101,7 +102,17 @@ class _EntrySheetState extends ConsumerState<_EntrySheet> {
     // A deleted payment voids an expense and moves two balances, so every
     // cached read is now known-stale — the same signal a drained outbox sends.
     ref.read(revalidateProvider.notifier).pingAfterWrite();
-    messenger.showSnackBar(const SnackBar(content: Text('Deleted.')));
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          expenseLeft
+              ? 'Deleted. More than one expense matched this payment, so '
+                    'none was voided. Void the right one in Transactions.'
+              : 'Deleted.',
+        ),
+        duration: Duration(seconds: expenseLeft ? 8 : 4),
+      ),
+    );
     navigator.pop(true);
   }
 

@@ -1,4 +1,5 @@
 import 'package:awajahi/core/money/money.dart';
+import 'package:awajahi/features/khata/khata_controller.dart';
 import 'package:awajahi/features/khata/models/shop.dart';
 import 'package:awajahi/features/khata/screens/entry_sheet.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -311,5 +312,18 @@ void main() {
       expect(text, contains('comes off what you owe'));
       expect(text, isNot(contains('expense')));
     });
+  });
+
+  test('a delete that left its expense alone is reported', () {
+    expect(
+      KhataRepository.expenseUnresolved({
+        'success': true,
+        'expense_unresolved': true,
+      }),
+      isTrue,
+    );
+    // An older server never sends the flag.
+    expect(KhataRepository.expenseUnresolved({'success': true}), isFalse);
+    expect(KhataRepository.expenseUnresolved(null), isFalse);
   });
 }
