@@ -5,6 +5,7 @@ import '../../core/net/api_client.dart';
 import '../../core/outbox/outbox.dart';
 import '../../core/providers.dart';
 import '../auth/auth_controller.dart';
+import '../money/models/money_overview.dart';
 import '../trips/models/trip.dart';
 import '../trips/trip_controller.dart';
 import 'models/expense_draft.dart';
@@ -44,6 +45,43 @@ class CaptureController {
       return e;
     }
   }
+
+  /// Add a bill to an expense that already exists.
+  ///
+  /// `PATCH /expenses/:id`, gated on `expenses:update`. Backend 782e2fa added
+  /// `attachments` to what the update accepts and let `/expenses/presign` be
+  /// called with `update` as well as `create`.
+  ///
+  /// Queued like a new expense: the bill is photographed where it is found,
+  /// and the outbox uploads it before sending. The body carries the bills the
+  /// expense already has and the outbox appends the new one, because the
+  /// server replaces the array. The route has no idempotency middleware, but a
+  /// replay sends the same array again and lands on the same result.
+  Future<ApiError?> attachBill(
+    Transaction tx, {
+    required String path,
+    required String mime,
+  }) async {
+    try {
+      await _outbox.enqueue(
+        tenantId: _tenantId,
+        method: 'PATCH',
+        path: '/expenses/${Uri.encodeComponent(tx.id)}',
+        body: attachBillBody(tx),
+        label: 'Bill for ${tx.title} ${tx.amount.format()}',
+        attachmentPath: path,
+        attachmentMime: mime,
+      );
+      return null;
+    } on ApiError catch (e) {
+      return e;
+    }
+  }
+
+  /// The queued body, before the outbox adds the uploaded bill.
+  static Map<String, dynamic> attachBillBody(Transaction tx) => {
+    'attachments': [for (final a in tx.attachments) Map.of(a)],
+  };
 
   /// F5-05 — record money received from a customer.
   ///

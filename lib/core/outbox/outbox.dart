@@ -160,17 +160,27 @@ class Outbox {
         s3Key = await _uploadAttachment(entry);
         if (s3Key != null) await _db.setAttachmentKey(entry.id, s3Key);
       }
-      if (s3Key != null) {
-        body['attachments'] = [
-          {'s3_key': s3Key, 'file_type': entry.attachmentMime ?? 'image/jpeg'},
-        ];
-      }
+      final sent = s3Key == null
+          ? body
+          : withAttachment(body, s3Key, entry.attachmentMime ?? 'image/jpeg');
 
-      await _api.post<dynamic>(
-        entry.path,
-        body: body,
-        idempotencyKey: entry.idempotencyKey,
-      );
+      await switch (entry.method) {
+        'PATCH' => _api.patch<dynamic>(
+          entry.path,
+          body: sent,
+          idempotencyKey: entry.idempotencyKey,
+        ),
+        'PUT' => _api.put<dynamic>(
+          entry.path,
+          body: sent,
+          idempotencyKey: entry.idempotencyKey,
+        ),
+        _ => _api.post<dynamic>(
+          entry.path,
+          body: sent,
+          idempotencyKey: entry.idempotencyKey,
+        ),
+      };
 
       await _db.markStatus(entry.id, OutboxStatus.done);
       await _deleteLocalFile(entry.attachmentPath);
@@ -267,6 +277,27 @@ class Outbox {
       nextAttemptAt: DateTime.now().toUtc().add(delay),
     );
     return false;
+  }
+
+  /// [body] with the uploaded file added to its `attachments`.
+  ///
+  /// Appended, not assigned. A new expense queues no `attachments` and gets a
+  /// list of one; attaching a bill to an existing expense queues the bills it
+  /// already has, because `PATCH /expenses/:id` replaces the whole array and
+  /// assigning would delete them.
+  static Map<String, dynamic> withAttachment(
+    Map<String, dynamic> body,
+    String s3Key,
+    String mime,
+  ) {
+    final existing = body['attachments'];
+    return {
+      ...body,
+      'attachments': [
+        if (existing is List) ...existing,
+        {'s3_key': s3Key, 'file_type': mime},
+      ],
+    };
   }
 
   /// presign → PUT → return the `s3_key`.

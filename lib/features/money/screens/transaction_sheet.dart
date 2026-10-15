@@ -1,6 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../../../core/error/api_error.dart';
 import '../../../core/theme/app_theme.dart';
@@ -8,6 +13,7 @@ import '../../../core/theme/tokens.dart';
 import '../../../core/time/ist.dart';
 import '../../auth/auth_controller.dart';
 import '../../auth/session.dart';
+import '../../capture/capture_controller.dart';
 import '../models/money_overview.dart';
 import '../money_controller.dart';
 
@@ -42,6 +48,76 @@ class _TransactionSheet extends ConsumerStatefulWidget {
 
 class _TransactionSheetState extends ConsumerState<_TransactionSheet> {
   bool _deleting = false;
+
+  /// Set once a bill is queued from this sheet. A second one queued before the
+  /// first is sent would carry the old list and drop the first bill, since the
+  /// server replaces the array — so it waits for a refreshed row.
+  bool _billQueued = false;
+
+  Future<void> _attachBill() async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      backgroundColor: context.colors.surface3,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Take a photo'),
+              onTap: () => Navigator.of(ctx).pop(ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Choose from gallery'),
+              onTap: () => Navigator.of(ctx).pop(ImageSource.gallery),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (source == null) return;
+    final shot = await ImagePicker().pickImage(
+      source: source,
+      imageQuality: 85,
+      maxWidth: 2000,
+    );
+    if (shot == null) return;
+
+    // Compressed before it is queued, as on Add expense.
+    var file = File(shot.path);
+    try {
+      final dir = await getTemporaryDirectory();
+      final out =
+          '${dir.path}/bill_${DateTime.now().millisecondsSinceEpoch}.jpg';
+      final result = await FlutterImageCompress.compressAndGetFile(
+        file.absolute.path,
+        out,
+        quality: 75,
+        minWidth: 1600,
+        minHeight: 1600,
+      );
+      if (result != null) file = File(result.path);
+    } catch (_) {
+      // The original still uploads.
+    }
+
+    final err = await ref
+        .read(captureControllerProvider)
+        .attachBill(widget.tx, path: file.path, mime: 'image/jpeg');
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    if (err != null) {
+      messenger.showSnackBar(SnackBar(content: Text(err.message)));
+      return;
+    }
+    setState(() => _billQueued = true);
+    messenger.showSnackBar(
+      const SnackBar(
+        content: Text('Bill added. It uploads when there is signal.'),
+      ),
+    );
+  }
 
   Future<void> _delete() async {
     final tx = widget.tx;
@@ -109,6 +185,9 @@ class _TransactionSheetState extends ConsumerState<_TransactionSheet> {
     final canDelete = ref
         .watch(accessProvider)
         .can(deleteResourceFor(tx), Act.delete);
+    final canAttach =
+        tx.canAttachBill &&
+        ref.watch(accessProvider).can(Res.expenses, Act.update);
 
     final rows = <(String, String)>[
       if (tx.txnNo != null) ('Ref', tx.txnNo!),
@@ -125,6 +204,8 @@ class _TransactionSheetState extends ConsumerState<_TransactionSheet> {
       if (tx.refNo != null) ('Reference', tx.refNo!),
       if (tx.notes != null) ('Notes', tx.notes!),
       if (tx.splitGroup case final g?) ('Linked', g.describe),
+      if (tx.attachments.isNotEmpty)
+        ('Bills', '${tx.attachments.length} attached'),
     ];
 
     return Container(
@@ -213,8 +294,28 @@ class _TransactionSheetState extends ConsumerState<_TransactionSheet> {
                 ),
               ),
             ),
-            if (canDelete) ...[
+            if (canAttach) ...[
               const SizedBox(height: Space.s4),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: _billQueued ? null : _attachBill,
+                  icon: Icon(
+                    _billQueued ? Icons.schedule : Icons.receipt_long_outlined,
+                    size: 18,
+                  ),
+                  label: Text(
+                    _billQueued
+                        ? 'Bill queued'
+                        : tx.attachments.isEmpty
+                        ? 'Attach bill'
+                        : 'Add another bill',
+                  ),
+                ),
+              ),
+            ],
+            if (canDelete) ...[
+              SizedBox(height: canAttach ? Space.s2 : Space.s4),
               SizedBox(
                 width: double.infinity,
                 child: OutlinedButton.icon(

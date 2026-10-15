@@ -297,6 +297,7 @@ class Transaction {
     this.notes,
     this.hasReceipt = false,
     this.voided = false,
+    this.attachments = const [],
   });
 
   final String id;
@@ -356,6 +357,20 @@ class Transaction {
   final bool hasReceipt;
   final bool voided;
 
+  /// The `attachments` array exactly as the server sent it.
+  ///
+  /// Kept whole, not decoded, because adding a bill means sending the array
+  /// back with one more item — `PATCH /expenses/:id` replaces it outright, so
+  /// anything dropped here would be deleted there.
+  final List<Map<String, dynamic>> attachments;
+
+  /// Whether a bill can be added to this row from the phone.
+  ///
+  /// Plain expenses only. A payment is a PartyPayment with no attachments
+  /// field to patch, and a split line shares its bills with its group through
+  /// a different route.
+  bool get canAttachBill => kind == TxKind.expense && !voided && id.isNotEmpty;
+
   static String? _str(Object? v) {
     final s = v?.toString().trim();
     return (s == null || s.isEmpty) ? null : s;
@@ -410,6 +425,11 @@ class Transaction {
           _str(j['receipt_url']) != null ||
           (j['attachments'] is List && (j['attachments'] as List).isNotEmpty),
       voided: status == 'voided' || status == 'void',
+      attachments: [
+        if (j['attachments'] case final List list)
+          for (final a in list)
+            if (a is Map) a.map((k, v) => MapEntry(k.toString(), v)),
+      ],
     );
   }
 }
