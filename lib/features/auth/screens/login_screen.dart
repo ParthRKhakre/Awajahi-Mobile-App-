@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -7,6 +6,7 @@ import '../../../core/error/api_error.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/tokens.dart';
 import '../auth_controller.dart';
+import '../mobile_number.dart';
 
 /// Boards 06 and 07 (step one).
 class LoginScreen extends ConsumerStatefulWidget {
@@ -64,7 +64,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   void _submitPhone() {
-    final digits = _phone.text.replaceAll(RegExp(r'\D'), '');
+    final digits = indianMobileDigits(_phone.text);
     if (digits.length != 10) {
       setState(
         () => _error = ApiError(
@@ -257,10 +257,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       keyboardType: TextInputType.phone,
       textInputAction: TextInputAction.done,
       onSubmitted: (_) => _submitPhone(),
-      inputFormatters: [
-        FilteringTextInputFormatter.digitsOnly,
-        LengthLimitingTextInputFormatter(10),
-      ],
+      inputFormatters: const [IndianMobileFormatter()],
       style: t.body.copyWith(color: c.text).tnum,
       decoration: InputDecoration(
         labelText: 'Mobile number',
