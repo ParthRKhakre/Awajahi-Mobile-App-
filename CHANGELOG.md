@@ -3,6 +3,31 @@
 Versions are `major.minor.patch+build`. The build number is what Android uses
 to decide an upgrade, so it only ever increases.
 
+## 0.9.20+24 — 15 Oct 2026
+
+**Catching up with backend `main` at 58587c8.** None of this needs the
+unmerged `fix/route-permissions` branch. Each change is its own commit.
+
+- **Delete a shop khata line.** Tap a line on a shop's ledger for the detail
+  and, with `shop_khata:delete`, Delete. The confirm says what else moves:
+  deleting a payment puts the amount back on the balance, marks the credit
+  it paid off as unpaid again, and voids its expense. A credit with anything
+  paid against it cannot be deleted; delete those payments first.
+- **Every shop payment now reaches Expenses.** The server books each one, as
+  a truck expense when the lorry plate matches and an office expense
+  otherwise. The entry form and ledger rows say so.
+- **Attach a bill to an existing expense** from its transaction sheet, by
+  photo or from the gallery. Queued, so it works with no signal. Bills
+  already on the expense are kept.
+- **Bills from a shop.** A shop's ledger links to the vendor bills filed
+  under it, and a bill added from there is filed under the shop.
+- **Login fix:** pasting `+91 98765 43210` into the phone field used to give
+  `9198765432` and send the OTP to the wrong number. It now gives
+  `9876543210`.
+
+The outbox now sends queued PATCH and PUT rows as what they are; every row
+went out as POST before, which did not matter until something queued a PATCH.
+
 ## 0.9.19+23 — 15 Oct 2026
 
 **Fix: editing a lorry's papers wiped the rest of them.** Saving one expiry
