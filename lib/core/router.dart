@@ -57,6 +57,7 @@ import '../features/trips/screens/trip_create_screen.dart';
 import '../features/trips/screens/trip_detail_screen.dart';
 import '../features/trips/screens/trip_list_screen.dart';
 import '../features/shell/app_shell.dart';
+import '../features/company/screens/company_settings_screen.dart';
 import '../features/team/screens/invite_member_screen.dart';
 import '../features/team/screens/team_screen.dart';
 import '../features/shell/phase_stubs.dart';
@@ -201,6 +202,17 @@ final routerProvider = Provider<GoRouter>((ref) {
           allow: (a) => a.can(Res.expenses, Act.create) && a.canSeeBankDetails,
           what: 'moving money between accounts',
           child: const TransferScreen(),
+        ),
+      ),
+
+      // F-135. Reached from More. The screen adds its own check on top of
+      // this one — see CompanyAccess for why a grant alone is not enough.
+      GoRoute(
+        path: '/company',
+        builder: (_, _) => _Guard(
+          allow: (a) => a.canRead(Res.companySettings),
+          what: 'company settings',
+          child: const CompanySettingsScreen(),
         ),
       ),
 
@@ -679,7 +691,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                   title: 'More',
                   phase: 'Everything so far',
                   delivers:
-                      'Profile and company settings are still to come. '
+                      'Profile settings are still to come. '
                       'Challans, Compliance, Documents and Contacts live on '
                       'the Home screen.',
                   showDiagnostics: true,

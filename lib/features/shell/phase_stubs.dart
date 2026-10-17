@@ -10,6 +10,7 @@ import '../../core/time/ist.dart';
 import '../../ui/widgets/states.dart';
 import '../auth/auth_controller.dart';
 import '../auth/session.dart';
+import '../company/company_controller.dart';
 import '../munshi/munshi_controller.dart';
 
 /// Phase 0 ships the shell, not the screens. These four stand in for Home,
@@ -126,6 +127,7 @@ class PhaseStub extends ConsumerWidget {
           ),
           if (showDiagnostics) ...[
             const SizedBox(height: Space.s3),
+            const _CompanyTile(),
             const _TeamTile(),
             const SizedBox(height: Space.s3),
             const _InventoryTile(),
@@ -192,6 +194,61 @@ class _QueueCard extends ConsumerWidget {
               orElse: () => const SizedBox.shrink(),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The way into company settings (F-135).
+///
+/// Shown only in the owner's own company — the server's `/company` is the
+/// signed-in user's record, not the active tenant's (see `CompanyAccess`).
+/// Carries its own bottom gap so a hidden tile leaves none behind.
+class _CompanyTile extends ConsumerWidget {
+  const _CompanyTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(companyAccessProvider).canView) {
+      return const SizedBox.shrink();
+    }
+
+    final c = context.colors;
+    final t = context.text;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: Space.s3),
+      child: Card(
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => context.push('/company'),
+          child: Padding(
+            padding: const EdgeInsets.all(Space.s4),
+            child: Row(
+              children: [
+                Icon(Icons.business_outlined, size: 20, color: c.primary),
+                const SizedBox(width: Space.s3),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Company',
+                        style: t.bodyStrong.copyWith(color: c.text),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'GSTIN, address, bank details, logo and stamp',
+                        style: t.caption.copyWith(color: c.textMuted),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(Icons.chevron_right, size: 20, color: c.textDim),
+              ],
+            ),
+          ),
         ),
       ),
     );

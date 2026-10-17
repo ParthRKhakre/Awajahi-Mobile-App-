@@ -3,6 +3,17 @@
 Versions are `major.minor.patch+build`. The build number is what Android uses
 to decide an upgrade, so it only ever increases.
 
+## Unreleased — 0.11.0 (invoicing)
+
+- **Company settings** (More → Company): name, legal name, GSTIN, PAN, phone,
+  email, address and the bank details printed on invoices, plus the logo,
+  signature and stamp. Says which images are still missing before invoices
+  can be made, as the web does. Edits send only the fields that changed, as
+  dotted paths, so saving the city cannot blank the rest of the address.
+  Signature and stamp photos are converted to PNG under 500 KB on the phone.
+  Shown only in the owner's own company: the server's `/company` is the
+  signed-in user's record, not the active company's (BE-24).
+
 ## 0.10.0+25 — 16 Oct 2026
 
 **Settle customer invoices from the phone.** Works with backend `main` as it
