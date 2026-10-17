@@ -18,6 +18,14 @@ to decide an upgrade, so it only ever increases.
   from the same sheet. Shared with the web's templates, key for key. The
   server keeps templates per person, not per company (BE-28), so the owner
   and staff each see their own.
+- **Read the e-way bill from a photo** (New trip → More details → Read it
+  from a photo or PDF): the server's AI reads the number and validity and
+  fills them in where the form is still empty, saying so and asking for a
+  check when it is unsure. The paper is filed on the trip once it is made,
+  as the web does. On a trip's e-way bill card, a photo the server could not
+  read is now read by the AI too, and the typed form opens filled in for
+  the person to check and save. Each paper read is one AI call on the
+  server.
 
 ## 0.11.0+26 — 18 Oct 2026
 

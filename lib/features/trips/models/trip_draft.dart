@@ -203,6 +203,8 @@ class TripDraft {
     this.ewbValidityDate,
     this.guaranteedWeight = '',
     this.notes = '',
+    this.ewbFilePath,
+    this.ewbFileMime,
   });
 
   final String origin;
@@ -255,6 +257,12 @@ class TripDraft {
 
   /// Capped at 2000 by the model.
   final String notes;
+
+  /// F-142. The e-way bill paper picked on the form, filed on the trip with
+  /// `POST /trips/:id/ewb` once the trip exists, as the web does. Never part
+  /// of the create body.
+  final String? ewbFilePath;
+  final String? ewbFileMime;
 
   static const notesLimit = 2000;
   static const ewbDigits = 12;
@@ -344,6 +352,9 @@ class TripDraft {
     bool clearEwbDate = false,
     String? guaranteedWeight,
     String? notes,
+    String? ewbFilePath,
+    String? ewbFileMime,
+    bool clearEwbFile = false,
   }) => TripDraft(
     origin: origin ?? this.origin,
     destination: destination ?? this.destination,
@@ -373,6 +384,8 @@ class TripDraft {
         : (ewbValidityDate ?? this.ewbValidityDate),
     guaranteedWeight: guaranteedWeight ?? this.guaranteedWeight,
     notes: notes ?? this.notes,
+    ewbFilePath: clearEwbFile ? null : (ewbFilePath ?? this.ewbFilePath),
+    ewbFileMime: clearEwbFile ? null : (ewbFileMime ?? this.ewbFileMime),
   );
 
   /// The POST body. Money goes over as a plain decimal string in **rupees**,

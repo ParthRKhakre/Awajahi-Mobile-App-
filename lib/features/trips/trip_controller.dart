@@ -9,6 +9,7 @@ import '../../core/net/api_client.dart';
 import '../../core/providers.dart';
 import '../auth/auth_controller.dart';
 import 'models/bilty.dart';
+import 'models/ewb_reading.dart';
 import 'models/trip.dart';
 import 'models/trip_draft.dart';
 import 'models/trip_ledger.dart';
@@ -133,6 +134,25 @@ class TripRepository {
     final data = res['data'];
     final t = data is Map ? data['trip'] : null;
     return t is Map ? Trip.fromJson(t) : null;
+  }
+
+  /// F-142. `POST /tools/ocr/ewb` — the AI reads the number and validity off
+  /// an e-way bill photo or PDF. Stateless on the server: nothing is filed.
+  /// Needs only a login (no RBAC gate), and costs one AI call per paper.
+  ///
+  /// [EwbReading.nothing] when the AI found nothing or failed — the server
+  /// answers its own failures as `{confidence: 0, error}` rather than an
+  /// error status, and a reading is never worth stopping the form for.
+  Future<EwbReading> readEwb(File file, {required String mimeType}) async {
+    final res = await _api.postMultipart<Map<dynamic, dynamic>>(
+      '/tools/ocr/ewb',
+      file: file,
+      fileField: 'file',
+      fields: const {},
+      contentType: mimeType,
+      receiveTimeout: const Duration(seconds: 90),
+    );
+    return EwbReading.fromJson(res['data']);
   }
 
   /// `PATCH /trips/:id` with only the e-way bill fields. updateTrip copies

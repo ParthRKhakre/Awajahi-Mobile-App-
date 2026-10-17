@@ -1,12 +1,6 @@
-import 'dart:io';
-
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:image_picker/image_picker.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/error/api_error.dart';
@@ -15,8 +9,10 @@ import '../../../core/theme/tokens.dart';
 import '../../../core/time/ist.dart';
 import '../../auth/auth_controller.dart';
 import '../../auth/session.dart';
+import '../models/ewb_reading.dart';
 import '../models/trip.dart';
 import '../trip_controller.dart';
+import 'ewb_pick.dart';
 
 /// The trip's e-way bill: its number, how long it has left, and the two ways
 /// to put one on the trip — file the paper, or type the number.
@@ -38,81 +34,12 @@ class EwbCard extends ConsumerStatefulWidget {
 class _EwbCardState extends ConsumerState<EwbCard> {
   bool _busy = false;
 
-  /// The server's ceiling for this route (multer, 10 MB).
-  static const _maxBytes = 10 * 1024 * 1024;
-
   Future<void> _attach() async {
-    final source = await showModalBottomSheet<String>(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.photo_camera_outlined),
-              title: const Text('Take a photo'),
-              onTap: () => Navigator.of(ctx).pop('camera'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.picture_as_pdf_outlined),
-              title: const Text('Choose the PDF'),
-              subtitle: const Text('Best: the number is read off it'),
-              onTap: () => Navigator.of(ctx).pop('file'),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (source == null || !mounted) return;
-
-    late File file;
-    var mime = 'image/jpeg';
-    if (source == 'camera') {
-      final shot = await ImagePicker().pickImage(
-        source: ImageSource.camera,
-        imageQuality: 85,
-        maxWidth: 2000,
-      );
-      if (shot == null) return;
-      file = File(shot.path);
-      try {
-        final dir = await getTemporaryDirectory();
-        final result = await FlutterImageCompress.compressAndGetFile(
-          file.absolute.path,
-          '${dir.path}/ewb_${DateTime.now().millisecondsSinceEpoch}.jpg',
-          quality: 78,
-          minWidth: 1600,
-          minHeight: 1600,
-        );
-        if (result != null) file = File(result.path);
-      } catch (_) {
-        // Compression is an optimisation; the original still uploads.
-      }
-    } else {
-      final picked = await FilePicker.pickFile(
-        type: FileType.custom,
-        allowedExtensions: const ['pdf', 'jpg', 'jpeg', 'png'],
-      );
-      final path = picked?.path;
-      if (path == null) return;
-      file = File(path);
-      final lower = path.toLowerCase();
-      mime = lower.endsWith('.pdf')
-          ? 'application/pdf'
-          : lower.endsWith('.png')
-          ? 'image/png'
-          : 'image/jpeg';
-    }
-    if (!mounted) return;
+    final picked = await pickEwbFile(context);
+    if (picked == null || !mounted) return;
+    final (:file, :mime) = picked;
 
     final messenger = ScaffoldMessenger.of(context);
-    if (await file.length() > _maxBytes) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('That file is over 10 MB.')),
-      );
-      return;
-    }
-
     setState(() => _busy = true);
     try {
       final after = await ref
@@ -132,14 +59,28 @@ class _EwbCardState extends ConsumerState<EwbCard> {
           SnackBar(content: Text('E-way bill $read filed.')),
         );
       } else {
-        // Filed, but nothing to show for it on the card. Asking now beats a
-        // card that still says "none" under a paper that was just uploaded.
+        // Filed, but the server reads the number off a PDF only. F-142: let
+        // the AI read the photo, and open the typed form already filled for
+        // the person to check — never saved without them seeing it.
+        var reading = EwbReading.nothing;
+        if (mime != 'application/pdf') {
+          try {
+            reading = await ref
+                .read(tripRepositoryProvider)
+                .readEwb(file, mimeType: mime);
+          } catch (_) {}
+        }
+        if (!mounted) return;
         messenger.showSnackBar(
-          const SnackBar(
-            content: Text("Filed. The number couldn't be read; type it in."),
+          SnackBar(
+            content: Text(
+              reading.isEmpty
+                  ? "Filed. The number couldn't be read; type it in."
+                  : 'Filed. Check what was read off the photo, then save.',
+            ),
           ),
         );
-        await _type();
+        await _type(reading: reading);
       }
     } on ApiError catch (e) {
       if (!mounted) return;
@@ -155,12 +96,12 @@ class _EwbCardState extends ConsumerState<EwbCard> {
     }
   }
 
-  Future<void> _type() async {
+  Future<void> _type({EwbReading reading = EwbReading.nothing}) async {
     final result = await showModalBottomSheet<(String, DateTime?)>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _EwbForm(trip: widget.trip),
+      builder: (_) => _EwbForm(trip: widget.trip, reading: reading),
     );
     if (result == null || !mounted) return;
 
@@ -305,17 +246,23 @@ class _EwbCardState extends ConsumerState<EwbCard> {
 
 /// Number and validity, typed. Pops `(number, validUntil)`.
 class _EwbForm extends StatefulWidget {
-  const _EwbForm({required this.trip});
+  const _EwbForm({required this.trip, this.reading = EwbReading.nothing});
 
   final Trip trip;
+
+  /// What the AI read off a photo, used where the trip has nothing yet.
+  final EwbReading reading;
 
   @override
   State<_EwbForm> createState() => _EwbFormState();
 }
 
 class _EwbFormState extends State<_EwbForm> {
-  late final _number = TextEditingController(text: widget.trip.ewbNumber);
-  late DateTime? _until = widget.trip.ewbValidUntil?.toLocal();
+  late final _number = TextEditingController(
+    text: widget.trip.ewbNumber ?? widget.reading.number,
+  );
+  late DateTime? _until =
+      widget.trip.ewbValidUntil?.toLocal() ?? widget.reading.validUntil;
 
   @override
   void dispose() {

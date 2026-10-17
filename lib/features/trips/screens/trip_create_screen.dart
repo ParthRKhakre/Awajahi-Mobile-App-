@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -12,8 +13,10 @@ import '../../../core/theme/tokens.dart';
 import '../../../core/time/ist.dart';
 import '../models/cities.dart';
 import '../models/trip_draft.dart';
+import '../models/ewb_reading.dart';
 import '../models/trip_template.dart';
 import '../trip_controller.dart';
+import '../widgets/ewb_pick.dart';
 import '../widgets/template_sheet.dart';
 
 /// F4-08, 09, 10 — three steps, not the web's six.
@@ -96,6 +99,39 @@ class _TripCreateScreenState extends ConsumerState<TripCreateScreen> {
 
   /// True while a template's names are being looked up.
   bool _applying = false;
+
+  bool _readingEwb = false;
+
+  /// F-142. The paper is kept on the draft (to file on the trip once it is
+  /// made) and read by the server's AI; what it reads fills only the fields
+  /// still empty, as the web does, so nothing typed is overwritten.
+  Future<void> _readEwb() async {
+    final picked = await pickEwbFile(context);
+    if (picked == null || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    _set(
+      _draft.copyWith(ewbFilePath: picked.file.path, ewbFileMime: picked.mime),
+    );
+    setState(() => _readingEwb = true);
+    EwbReading reading;
+    try {
+      reading = await ref
+          .read(tripRepositoryProvider)
+          .readEwb(picked.file, mimeType: picked.mime);
+    } catch (_) {
+      reading = EwbReading.nothing;
+    }
+    if (!mounted) return;
+    final (next, said) = fillFromEwb(_draft, reading);
+    if (next.ewayBillNumber != _draft.ewayBillNumber) {
+      _ewb.text = next.ewayBillNumber;
+    }
+    setState(() {
+      _draft = next;
+      _readingEwb = false;
+    });
+    messenger.showSnackBar(SnackBar(content: Text(said)));
+  }
 
   Future<void> _openTemplates() async {
     final tpl = await showModalBottomSheet<TripTemplate>(
@@ -194,10 +230,33 @@ class _TripCreateScreenState extends ConsumerState<TripCreateScreen> {
             // must reuse it or a flaky connection books the trip twice.
             idempotencyKey: const Uuid().v4(),
           );
+      var filed = true;
+      final path = _draft.ewbFilePath;
+      if (trip != null && path != null && File(path).existsSync()) {
+        try {
+          await ref
+              .read(tripRepositoryProvider)
+              .uploadEwb(
+                trip.id,
+                File(path),
+                mimeType: _draft.ewbFileMime ?? ewbMimeOf(path),
+                idempotencyKey: const Uuid().v4(),
+              );
+        } catch (_) {
+          filed = false;
+        }
+      }
       await ref.read(tripListProvider.notifier).refresh();
       if (!mounted) return;
       messenger.showSnackBar(
-        SnackBar(content: Text('Trip ${trip?.reference ?? "created"}.')),
+        SnackBar(
+          content: Text(
+            filed
+                ? 'Trip ${trip?.reference ?? "created"}.'
+                : 'Trip ${trip?.reference ?? "created"}. The e-way bill '
+                      "paper wasn't filed — attach it from the trip.",
+          ),
+        ),
       );
       router.pop();
     } catch (e) {
@@ -272,6 +331,8 @@ class _TripCreateScreenState extends ConsumerState<TripCreateScreen> {
                     weight: _weight,
                     notes: _notes,
                     onChanged: _set,
+                    onReadEwb: _readEwb,
+                    readingEwb: _readingEwb,
                   ),
                 },
                 if (_error != null) ...[
@@ -834,9 +895,13 @@ class _StepMoney extends StatelessWidget {
     required this.weight,
     required this.notes,
     required this.onChanged,
+    this.onReadEwb,
+    this.readingEwb = false,
   });
 
   final TripDraft draft;
+  final VoidCallback? onReadEwb;
+  final bool readingEwb;
   final TextEditingController freight;
   final TextEditingController units;
   final TextEditingController rate;
@@ -928,6 +993,8 @@ class _StepMoney extends StatelessWidget {
           weight: weight,
           notes: notes,
           onChanged: onChanged,
+          onReadEwb: onReadEwb,
+          readingEwb: readingEwb,
         ),
         const SizedBox(height: Space.s5),
         Container(
@@ -1079,7 +1146,13 @@ class _MoreDetails extends StatefulWidget {
     required this.weight,
     required this.notes,
     required this.onChanged,
+    this.onReadEwb,
+    this.readingEwb = false,
   });
+
+  /// F-142: photograph or pick the e-way bill and fill the two fields below.
+  final VoidCallback? onReadEwb;
+  final bool readingEwb;
 
   final TripDraft draft;
   final TextEditingController ewb;
@@ -1145,6 +1218,35 @@ class _MoreDetailsState extends State<_MoreDetails> {
         ),
         if (_open) ...[
           const SizedBox(height: Space.s3),
+          if (widget.onReadEwb != null) ...[
+            OutlinedButton.icon(
+              onPressed: widget.readingEwb ? null : widget.onReadEwb,
+              icon: widget.readingEwb
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.document_scanner_outlined, size: 18),
+              label: Text(
+                widget.readingEwb
+                    ? 'Reading the e-way bill…'
+                    : d.ewbFilePath == null
+                    ? 'Read it from a photo or PDF'
+                    : 'Paper attached — read another',
+              ),
+            ),
+            if (d.ewbFilePath != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: () =>
+                      widget.onChanged(d.copyWith(clearEwbFile: true)),
+                  child: const Text("Don't file the paper on the trip"),
+                ),
+              ),
+            const SizedBox(height: Space.s3),
+          ],
           _Label('E-Way Bill number', optional: true),
           TextField(
             controller: widget.ewb,
