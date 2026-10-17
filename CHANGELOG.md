@@ -3,7 +3,17 @@
 Versions are `major.minor.patch+build`. The build number is what Android uses
 to decide an upgrade, so it only ever increases.
 
-## Unreleased — 0.11.0 (invoicing)
+## 0.11.0+26 — 18 Oct 2026
+
+**Invoicing from the phone.** Company details, making an invoice from
+trips, and the invoice and bilty as PDFs — plus the two web changes of 17
+Oct (phone + password login, lorry purchase value). Works with backend
+`main` as of PR #72 (f88743a); no server change needed.
+
+Two things are owner-only until the backend is fixed: company settings
+(BE-24: `/company` is the signed-in user's record, not the active
+company's) and making an invoice (BE-26: an invoice made from a staff login
+is saved under that person). PDFs work from any login.
 
 - **Company settings** (More → Company): name, legal name, GSTIN, PAN, phone,
   email, address and the bank details printed on invoices, plus the logo,
@@ -45,6 +55,9 @@ to decide an upgrade, so it only ever increases.
   screen), new on the web on 17 Oct. Company money, so shown, edited and sent
   only for a role that may see money; an edit by anyone else leaves both
   untouched. An empty value clears it.
+- Crash reports now carry the right version. `CrashReporter.appVersion` had
+  stayed at 0.9.17+21 through 0.9.18–0.10.0; a test now fails if it and
+  `pubspec.yaml` disagree.
 
 ## 0.10.0+25 — 16 Oct 2026
 
