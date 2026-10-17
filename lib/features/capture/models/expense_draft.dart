@@ -112,6 +112,7 @@ class ExpenseDraft {
   const ExpenseDraft({
     this.amount = Money.zero,
     this.category = ExpenseCategory.trip,
+    this.customCategory,
     this.subCategory,
     this.mode = PaymentMode.cash,
     this.date,
@@ -125,6 +126,14 @@ class ExpenseDraft {
 
   final Money amount;
   final ExpenseCategory category;
+
+  /// F-140. One of the company's own categories (`GET /expenses/categories`,
+  /// added on the web), when that is what was picked; [category] is then
+  /// ignored. The server takes any category string, and only trip, truck and
+  /// driver_advance must name something — so a company category, like
+  /// Office, stands alone.
+  final String? customCategory;
+
   final String? subCategory;
   final PaymentMode mode;
   final DateTime? date;
@@ -146,12 +155,21 @@ class ExpenseDraft {
 
   bool get hasReceipt => receiptPath != null;
 
+  /// What goes up as `category`.
+  String get categoryWire => customCategory ?? category.wire;
+
+  String get categoryLabel => customCategory ?? category.label;
+
+  /// Whether a trip, lorry or driver must be chosen. Never for a company
+  /// category.
+  bool get needsLink => customCategory == null && category.needsLink;
+
   /// Exactly the schema's requirements: a positive amount, a sub-category,
   /// and the linkage its category demands.
   bool get canSubmit =>
       amount.paise > 0 &&
       (subCategory?.trim().isNotEmpty ?? false) &&
-      (!category.needsLink || (linkId?.isNotEmpty ?? false));
+      (!needsLink || (linkId?.isNotEmpty ?? false));
 
   /// What is still missing, in the order the form asks for it. Drives the
   /// disabled button's helper line so the user is never guessing.
@@ -160,7 +178,7 @@ class ExpenseDraft {
     if (!(subCategory?.trim().isNotEmpty ?? false)) {
       return 'Choose what it was for';
     }
-    if (category.needsLink && !(linkId?.isNotEmpty ?? false)) {
+    if (needsLink && !(linkId?.isNotEmpty ?? false)) {
       return 'Choose a ${category.linkLabel}';
     }
     return null;
@@ -169,6 +187,8 @@ class ExpenseDraft {
   ExpenseDraft copyWith({
     Money? amount,
     ExpenseCategory? category,
+    String? customCategory,
+    bool clearCustomCategory = false,
     String? subCategory,
     bool clearSubCategory = false,
     PaymentMode? mode,
@@ -185,6 +205,9 @@ class ExpenseDraft {
   }) => ExpenseDraft(
     amount: amount ?? this.amount,
     category: category ?? this.category,
+    customCategory: clearCustomCategory
+        ? null
+        : (customCategory ?? this.customCategory),
     subCategory: clearSubCategory ? null : (subCategory ?? this.subCategory),
     mode: mode ?? this.mode,
     date: clearDate ? null : (date ?? this.date),
@@ -203,11 +226,11 @@ class ExpenseDraft {
     // Rupees, as a plain decimal string. z.coerce.number() takes it.
     'amount': amount.toJson(),
     'date': (date ?? DateTime.now()).toUtc().toIso8601String(),
-    'category': category.wire,
+    'category': categoryWire,
     'sub_category': subCategory!.trim(),
     'payment_mode': mode.wire,
     'transaction_type': 'debit',
-    if (category.linkField != null) category.linkField!: linkId,
+    if (needsLink) category.linkField!: linkId,
     if (notes.trim().isNotEmpty) 'notes': notes.trim(),
     'has_bill': hasReceipt,
   };
@@ -215,5 +238,5 @@ class ExpenseDraft {
   /// "Diesel / Fuel ₹14,200" — what the pending-writes list shows while this
   /// is still queued.
   String get outboxLabel =>
-      '${subCategory ?? category.label} ${amount.format()}';
+      '${subCategory ?? categoryLabel} ${amount.format()}';
 }

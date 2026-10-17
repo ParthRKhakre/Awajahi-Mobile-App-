@@ -3,6 +3,15 @@
 Versions are `major.minor.patch+build`. The build number is what Android uses
 to decide an upgrade, so it only ever increases.
 
+## Unreleased — 0.12.0 (faster entry)
+
+- **Expense heads** (Add expense): the company's own heads and categories,
+  added on the web, sit beside the built-in ones; "yours" marks them. **Add a
+  head** types a new one, uses it at once and saves it to the company's list
+  for the web and the next expense. A company category needs no trip, lorry
+  or driver, like Office. Both lists are cached, so the form still offers
+  them with no signal.
+
 ## 0.11.0+26 — 18 Oct 2026
 
 **Invoicing from the phone.** Company details, making an invoice from

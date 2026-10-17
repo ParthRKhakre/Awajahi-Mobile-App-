@@ -16,6 +16,7 @@ import '../../../core/time/ist.dart';
 import '../../compliance/compliance_controller.dart';
 import '../../trips/trip_controller.dart';
 import '../capture_controller.dart';
+import '../expense_heads.dart';
 import '../models/expense_draft.dart';
 
 /// Boards 17, 18 and 19 — F5-01 … F5-04.
@@ -65,6 +66,20 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
   }
 
   void _set(ExpenseDraft d) => setState(() => _draft = d);
+
+  /// A head typed in the picker is used for this expense at once, and saved
+  /// to the company's list so the web and the next expense offer it too.
+  /// Saving needs signal; without it the expense still goes up with the head
+  /// written on it, and the list simply does not learn it this time.
+  Future<void> _addHead(String name) async {
+    _set(_draft.copyWith(subCategory: name));
+    try {
+      await ref
+          .read(expenseHeadsRepositoryProvider)
+          .addHead(_draft.categoryWire, name);
+      ref.invalidate(expenseHeadsProvider);
+    } catch (_) {}
+  }
 
   Future<void> _shoot(ImageSource source) async {
     final shot = await ImagePicker().pickImage(
@@ -245,6 +260,9 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
   // ── Board 18 ─────────────────────────────────────────────────────────
   Widget _form(AppColors c) {
     final t = context.text;
+    // Built-in heads straight away; the company's join them when they load.
+    final heads =
+        ref.watch(expenseHeadsProvider).valueOrNull ?? ExpenseHeads.empty;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(
@@ -277,25 +295,40 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
         Divider(height: Space.s5, color: c.border),
 
         _Label('What was it for?'),
-        _Chips(
-          options: [for (final cat in ExpenseCategory.values) (cat.label, cat)],
-          selected: _draft.category,
-          onSelect: (cat) => _set(
-            _draft.copyWith(
-              category: cat,
-              clearSubCategory: true,
-              clearLink: true,
-              inferredTripFromLorry: false,
-            ),
-          ),
+        // Keyed by the wire value, so a company category added on the web
+        // (F-140) sits beside the built-in four.
+        _Chips<String>(
+          options: [
+            for (final cat in ExpenseCategory.values) (cat.label, cat.wire),
+            for (final custom in heads.categories) (custom, custom),
+          ],
+          selected: _draft.categoryWire,
+          onSelect: (key) {
+            final base = ExpenseCategory.values
+                .where((c) => c.wire == key)
+                .firstOrNull;
+            _set(
+              _draft.copyWith(
+                category: base,
+                customCategory: base == null ? key : null,
+                clearCustomCategory: base != null,
+                clearSubCategory: true,
+                clearLink: true,
+                inferredTripFromLorry: false,
+              ),
+            );
+          },
         ),
         const SizedBox(height: Space.s4),
+        _Label('Expense head'),
         _SubCategoryField(
           draft: _draft,
+          heads: heads,
           onPicked: (s) => _set(_draft.copyWith(subCategory: s)),
+          onAdded: _addHead,
         ),
 
-        if (_draft.category.needsLink) ...[
+        if (_draft.needsLink) ...[
           const SizedBox(height: Space.s5),
           _Label('Attach to which ${_draft.category.linkLabel}?'),
           _LinkPicker(
@@ -686,10 +719,17 @@ class _Chips<T> extends StatelessWidget {
 }
 
 class _SubCategoryField extends StatelessWidget {
-  const _SubCategoryField({required this.draft, required this.onPicked});
+  const _SubCategoryField({
+    required this.draft,
+    required this.heads,
+    required this.onPicked,
+    required this.onAdded,
+  });
 
   final ExpenseDraft draft;
+  final ExpenseHeads heads;
   final ValueChanged<String> onPicked;
+  final ValueChanged<String> onAdded;
 
   @override
   Widget build(BuildContext context) {
@@ -699,13 +739,19 @@ class _SubCategoryField extends StatelessWidget {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () async {
-        final picked = await showModalBottomSheet<String>(
+        final picked = await showModalBottomSheet<(String, bool)>(
           context: context,
           isScrollControlled: true,
           backgroundColor: Colors.transparent,
-          builder: (_) => _SubCategorySheet(category: draft.category),
+          builder: (_) => _SubCategorySheet(
+            title: draft.categoryLabel,
+            rows: heads.headsFor(draft.categoryWire),
+            isCompany: (h) => heads.isCompanyHead(draft.categoryWire, h),
+          ),
         );
-        if (picked != null) onPicked(picked);
+        if (picked == null) return;
+        final (name, isNew) = picked;
+        isNew ? onAdded(name) : onPicked(name);
       },
       child: Container(
         height: 52,
@@ -735,16 +781,55 @@ class _SubCategoryField extends StatelessWidget {
   }
 }
 
+/// Pops `(head, isNew)`: a head from the list, or one just typed.
 class _SubCategorySheet extends StatelessWidget {
-  const _SubCategorySheet({required this.category});
+  const _SubCategorySheet({
+    required this.title,
+    required this.rows,
+    required this.isCompany,
+  });
 
-  final ExpenseCategory category;
+  final String title;
+  final List<String> rows;
+  final bool Function(String) isCompany;
+
+  Future<void> _type(BuildContext context) async {
+    final ctl = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('New expense head'),
+        content: TextField(
+          controller: ctl,
+          autofocus: true,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: const InputDecoration(hintText: 'e.g. Adblue'),
+          onSubmitted: (v) => Navigator.of(ctx).pop(v),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(ctl.text),
+            child: const Text('Add'),
+          ),
+        ],
+      ),
+    );
+    final n = name?.trim() ?? '';
+    if (n.isEmpty || !context.mounted) return;
+    final existing = rows.where((r) => r.toLowerCase() == n.toLowerCase());
+    Navigator.of(
+      context,
+    ).pop(existing.isEmpty ? (n, true) : (existing.first, false));
+  }
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final t = context.text;
-    final rows = category.subCategories;
 
     return Container(
       height: MediaQuery.sizeOf(context).height * 0.6,
@@ -762,7 +847,14 @@ class _SubCategorySheet extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text('What was it for?', style: t.titleM),
+              Expanded(
+                child: Text(
+                  'Expense head · $title',
+                  style: t.titleM,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
               const Spacer(),
               IconButton(
                 tooltip: 'Close',
@@ -774,15 +866,50 @@ class _SubCategorySheet extends StatelessWidget {
           const SizedBox(height: Space.s2),
           Expanded(
             child: ListView.separated(
-              itemCount: rows.length,
+              itemCount: rows.length + 1,
               separatorBuilder: (_, _) => Divider(height: 1, color: c.border),
-              itemBuilder: (context, i) => InkWell(
-                onTap: () => Navigator.of(context).pop(rows[i]),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: Space.s3 + 2),
-                  child: Text(rows[i], style: t.body.copyWith(color: c.text)),
-                ),
-              ),
+              itemBuilder: (context, i) => i == rows.length
+                  ? InkWell(
+                      onTap: () => _type(context),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: Space.s3 + 2,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(Icons.add, size: 18, color: c.primary),
+                            const SizedBox(width: Space.s2),
+                            Text(
+                              'Add a head',
+                              style: t.bodyStrong.copyWith(color: c.primary),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : InkWell(
+                      onTap: () => Navigator.of(context).pop((rows[i], false)),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: Space.s3 + 2,
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                rows[i],
+                                style: t.body.copyWith(color: c.text),
+                              ),
+                            ),
+                            if (isCompany(rows[i]))
+                              Text(
+                                'yours',
+                                style: t.caption.copyWith(color: c.textDim),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
             ),
           ),
         ],
