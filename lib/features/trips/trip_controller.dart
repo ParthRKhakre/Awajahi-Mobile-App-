@@ -10,6 +10,7 @@ import '../../core/providers.dart';
 import '../auth/auth_controller.dart';
 import 'models/bilty.dart';
 import 'models/ewb_reading.dart';
+import 'models/saved_trip_draft.dart';
 import 'models/trip.dart';
 import 'models/trip_draft.dart';
 import 'models/trip_ledger.dart';
@@ -259,6 +260,33 @@ class TripRepository {
     final res = await _api.get<Map<dynamic, dynamic>>('/suppliers');
     return PickOption.suppliers(res['data']);
   }
+
+  // ── drafts (F-144) ─────────────────────────────────────────────────────
+
+  /// `GET /trips/drafts`, newest first. Per company, gated on `trips:read`.
+  Future<List<SavedTripDraft>> drafts() async {
+    final res = await _api.get<Map<dynamic, dynamic>>('/trips/drafts');
+    return SavedTripDraft.decodeAll(res['data']);
+  }
+
+  /// `POST /trips/drafts`, gated on `trips:create`. With [draftId] it
+  /// overwrites that draft (and restarts its 30 days); without, it makes a
+  /// new one. Returns the draft's id.
+  Future<String?> saveDraft(
+    Map<String, Object?> formData, {
+    String? draftId,
+  }) async {
+    final res = await _api.post<Map<dynamic, dynamic>>(
+      '/trips/drafts',
+      body: {'draft_id': ?draftId, 'form_data': formData},
+    );
+    final data = res['data'];
+    return data is Map ? data['draft_id']?.toString() : null;
+  }
+
+  /// `DELETE /trips/drafts/:id`, gated on `trips:delete`.
+  Future<void> deleteDraft(String id) =>
+      _api.delete<dynamic>('/trips/drafts/${Uri.encodeComponent(id)}');
 
   // ── templates (F-141) ──────────────────────────────────────────────────
 

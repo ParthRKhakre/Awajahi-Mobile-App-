@@ -33,6 +33,12 @@ to decide an upgrade, so it only ever increases.
   as Unallocated under Office, and the screen says so first); more is
   refused. Queued like any expense, so it works with no signal and the
   photo uploads first.
+- **Trip drafts** (New trip → save icon, or the drafts icon to resume):
+  park an unfinished trip and finish it later, on the phone or the web —
+  same drafts, same fields. Closing a started trip asks "Save as a draft?"
+  as the web does. Resuming and saving again updates the same draft, and
+  making the trip deletes it. The server keeps a draft 30 days after its
+  last save.
 
 ## 0.11.0+26 — 18 Oct 2026
 

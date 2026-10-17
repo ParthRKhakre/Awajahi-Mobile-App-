@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../core/error/api_error.dart';
 import '../../../core/money/money.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/tokens.dart';
@@ -14,8 +15,10 @@ import '../../../core/time/ist.dart';
 import '../models/cities.dart';
 import '../models/trip_draft.dart';
 import '../models/ewb_reading.dart';
+import '../models/saved_trip_draft.dart';
 import '../models/trip_template.dart';
 import '../trip_controller.dart';
+import '../widgets/drafts_sheet.dart';
 import '../widgets/ewb_pick.dart';
 import '../widgets/template_sheet.dart';
 
@@ -100,6 +103,176 @@ class _TripCreateScreenState extends ConsumerState<TripCreateScreen> {
   /// True while a template's names are being looked up.
   bool _applying = false;
 
+  // ── drafts (F-144) ─────────────────────────────────────────────────────
+
+  /// The server draft this form is editing, once it has been saved or
+  /// resumed. Later saves overwrite it; a created trip deletes it.
+  String? _draftId;
+  bool _savingDraft = false;
+
+  /// What was last saved, so leaving after a save does not ask again.
+  String? _savedForm;
+
+  /// Set once the person chose to go, so PopScope lets the pop through.
+  bool _leaving = false;
+
+  bool get _unsaved =>
+      !_submitting &&
+      worthDrafting(_draft) &&
+      _savedForm != draftFormData(_draft).toString();
+
+  Future<bool> _saveDraft() async {
+    setState(() => _savingDraft = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final form = draftFormData(_draft);
+    try {
+      final id = await ref
+          .read(tripRepositoryProvider)
+          .saveDraft(form, draftId: _draftId);
+      if (!mounted) return true;
+      setState(() {
+        _draftId = id ?? _draftId;
+        _savedForm = form.toString();
+      });
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Saved as a draft for 30 days.')),
+      );
+      return true;
+    } on ApiError catch (e) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            e.isTransport ? 'No signal. The draft was not saved.' : e.message,
+          ),
+        ),
+      );
+      return false;
+    } finally {
+      if (mounted) setState(() => _savingDraft = false);
+    }
+  }
+
+  /// Close, asking first if the form holds something unsaved — the web's
+  /// "Save as draft before leaving?".
+  Future<void> _leave() async {
+    if (!_unsaved) {
+      _go();
+      return;
+    }
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Save as a draft?'),
+        content: const Text(
+          'This trip is not finished. Save it to pick up later, here or on '
+          'the web.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop('discard'),
+            child: const Text('Discard'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop('stay'),
+            child: const Text('Keep editing'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop('save'),
+            child: const Text('Save draft'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || choice == null || choice == 'stay') return;
+    if (choice == 'save' && !await _saveDraft()) return;
+    _go();
+  }
+
+  /// PopScope reads `canPop` from the last build, so the pop waits a frame
+  /// for the one that knows the person chose to go.
+  void _go() {
+    setState(() => _leaving = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.pop();
+    });
+  }
+
+  Future<void> _openDrafts() async {
+    final picked = await showModalBottomSheet<SavedTripDraft>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => DraftsSheet(currentId: _draftId),
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _applying = true);
+    final names = await _names(
+      hired: picked.formData['ownership_mode']?.toString() == 'supplier',
+      supplierId: picked.formData['supplier_id']?.toString(),
+    );
+    if (!mounted) return;
+    final next = restoreDraft(const TripDraft(), picked, names: names);
+    _fill(next);
+    setState(() {
+      _draft = next;
+      _draftId = picked.id;
+      _savedForm = draftFormData(next).toString();
+      _applying = false;
+      _error = null;
+      _step = 0;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Draft opened. Saving updates the same draft.'),
+      ),
+    );
+  }
+
+  /// Names for the ids a template or draft carries, from the pickers' own
+  /// lists. Empty when there is no signal; the pickers then ask.
+  Future<Map<String, String>> _names({
+    required bool hired,
+    String? supplierId,
+  }) async {
+    final repo = ref.read(tripRepositoryProvider);
+    final names = <String, String>{};
+    try {
+      final lists = await Future.wait([
+        repo.parties(),
+        if (hired) repo.suppliers(),
+      ]);
+      for (final list in lists) {
+        for (final o in list) {
+          names[o.id] = o.label;
+        }
+      }
+      final avail = await repo.availability(
+        hired: hired,
+        supplierId: supplierId,
+        startDate: _draft.startDate,
+      );
+      for (final o in avail.drivers) {
+        names[o.id] = o.label;
+      }
+    } catch (_) {}
+    return names;
+  }
+
+  /// Every text box from [d], for a draft or template laid over the form.
+  void _fill(TripDraft d) {
+    _origin.text = d.origin;
+    _destination.text = d.destination;
+    _rate.text = d.rate.paise > 0 ? d.rate.toJson() : '';
+    _hire.text = d.hireCost.paise > 0 ? d.hireCost.toJson() : '';
+    _units.text = d.units.isZero ? '' : d.units.label;
+    _freight.text = d.freight.paise > 0 ? d.freight.toJson() : '';
+    _lr.text = d.lr;
+    _fm.text = d.fmNo;
+    _ewb.text = d.ewayBillNumber;
+    _weight.text = d.guaranteedWeight;
+    _notes.text = d.notes;
+  }
+
   bool _readingEwb = false;
 
   /// F-142. The paper is kept on the draft (to file on the trip once it is
@@ -150,37 +323,12 @@ class _TripCreateScreenState extends ConsumerState<TripCreateScreen> {
     setState(() => _applying = true);
     final repo = ref.read(tripRepositoryProvider);
     final messenger = ScaffoldMessenger.of(context);
-    final names = <String, String>{};
-    try {
-      final lists = await Future.wait([
-        repo.parties(),
-        if (tpl.hired) repo.suppliers(),
-      ]);
-      for (final list in lists) {
-        for (final o in list) {
-          names[o.id] = o.label;
-        }
-      }
-      final avail = await repo.availability(
-        hired: tpl.hired,
-        supplierId: tpl.supplierId,
-        startDate: _draft.startDate,
-      );
-      for (final o in avail.drivers) {
-        names[o.id] = o.label;
-      }
-    } catch (_) {
-      // Without signal the ids cannot be named; the route, rate and notes
-      // still fill, and the pickers ask for the rest.
-    }
+    // Without signal the ids cannot be named; the route, rate and notes
+    // still fill, and the pickers ask for the rest.
+    final names = await _names(hired: tpl.hired, supplierId: tpl.supplierId);
     if (!mounted) return;
     final next = applyTemplate(_draft, tpl, names: names);
-    _origin.text = next.origin;
-    _destination.text = next.destination;
-    _rate.text = next.rate.paise > 0 ? next.rate.toJson() : '';
-    _hire.text = next.hireCost.paise > 0 ? next.hireCost.toJson() : '';
-    _weight.text = next.guaranteedWeight;
-    _notes.text = next.notes;
+    _fill(next);
     setState(() {
       _draft = next;
       _applying = false;
@@ -246,8 +394,18 @@ class _TripCreateScreenState extends ConsumerState<TripCreateScreen> {
           filed = false;
         }
       }
+      final draftId = _draftId;
+      if (draftId != null) {
+        unawaited(
+          ref
+              .read(tripRepositoryProvider)
+              .deleteDraft(draftId)
+              .catchError((_) {}),
+        );
+      }
       await ref.read(tripListProvider.notifier).refresh();
       if (!mounted) return;
+      _leaving = true;
       messenger.showSnackBar(
         SnackBar(
           content: Text(
@@ -283,154 +441,178 @@ class _TripCreateScreenState extends ConsumerState<TripCreateScreen> {
   Widget build(BuildContext context) {
     final c = context.colors;
 
-    return Scaffold(
-      backgroundColor: c.bg,
-      appBar: AppBar(
-        leading: IconButton(
-          icon: Icon(_step == 0 ? Icons.close : Icons.arrow_back),
-          onPressed: () =>
-              _step == 0 ? context.pop() : setState(() => _step -= 1),
-        ),
-        title: const Text('New trip'),
-        actions: [
-          IconButton(
-            tooltip: 'Templates',
-            icon: const Icon(Icons.bookmark_border),
-            onPressed: _submitting || _applying ? null : _openTemplates,
+    return PopScope(
+      canPop: _leaving || !_unsaved,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _leave();
+      },
+      child: Scaffold(
+        backgroundColor: c.bg,
+        appBar: AppBar(
+          leading: IconButton(
+            icon: Icon(_step == 0 ? Icons.close : Icons.arrow_back),
+            onPressed: () => _step == 0 ? _leave() : setState(() => _step -= 1),
           ),
-        ],
-      ),
-      body: Column(
-        children: [
-          _Progress(step: _step),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(
-                Space.gutter,
-                Space.s4,
-                Space.gutter,
-                Space.s8,
-              ),
-              children: [
-                switch (_step) {
-                  0 => _StepRoute(
-                    draft: _draft,
-                    origin: _origin,
-                    destination: _destination,
-                    onChanged: _set,
-                  ),
-                  1 => _StepLorry(draft: _draft, hire: _hire, onChanged: _set),
-                  _ => _StepMoney(
-                    draft: _draft,
-                    freight: _freight,
-                    units: _units,
-                    rate: _rate,
-                    lr: _lr,
-                    fm: _fm,
-                    ewb: _ewb,
-                    weight: _weight,
-                    notes: _notes,
-                    onChanged: _set,
-                    onReadEwb: _readEwb,
-                    readingEwb: _readingEwb,
-                  ),
-                },
-                if (_error != null) ...[
-                  const SizedBox(height: Space.s4),
-                  Container(
-                    padding: const EdgeInsets.all(Space.s3 + 1),
-                    decoration: BoxDecoration(
-                      color: c.tint(c.danger),
-                      borderRadius: Radii.controlBorder,
-                      border: Border.all(
-                        color: c.danger.withValues(alpha: 0.30),
-                      ),
+          title: const Text('New trip'),
+          actions: [
+            IconButton(
+              tooltip: 'Drafts',
+              icon: const Icon(Icons.edit_note),
+              onPressed: _submitting || _applying ? null : _openDrafts,
+            ),
+            IconButton(
+              tooltip: 'Save as draft',
+              icon: const Icon(Icons.save_outlined),
+              onPressed: _submitting || _savingDraft || !worthDrafting(_draft)
+                  ? null
+                  : () => _saveDraft(),
+            ),
+            IconButton(
+              tooltip: 'Templates',
+              icon: const Icon(Icons.bookmark_border),
+              onPressed: _submitting || _applying ? null : _openTemplates,
+            ),
+          ],
+        ),
+        body: Column(
+          children: [
+            _Progress(step: _step),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(
+                  Space.gutter,
+                  Space.s4,
+                  Space.gutter,
+                  Space.s8,
+                ),
+                children: [
+                  switch (_step) {
+                    0 => _StepRoute(
+                      draft: _draft,
+                      origin: _origin,
+                      destination: _destination,
+                      onChanged: _set,
                     ),
-                    child: Row(
-                      children: [
-                        Icon(Icons.error_outline, size: 17, color: c.danger),
-                        const SizedBox(width: 9),
-                        Expanded(
-                          child: Text(
-                            _error!,
-                            style: context.text.label.copyWith(
-                              color: c.danger,
-                              height: 1.45,
+                    1 => _StepLorry(
+                      draft: _draft,
+                      hire: _hire,
+                      onChanged: _set,
+                    ),
+                    _ => _StepMoney(
+                      draft: _draft,
+                      freight: _freight,
+                      units: _units,
+                      rate: _rate,
+                      lr: _lr,
+                      fm: _fm,
+                      ewb: _ewb,
+                      weight: _weight,
+                      notes: _notes,
+                      onChanged: _set,
+                      onReadEwb: _readEwb,
+                      readingEwb: _readingEwb,
+                    ),
+                  },
+                  if (_error != null) ...[
+                    const SizedBox(height: Space.s4),
+                    Container(
+                      padding: const EdgeInsets.all(Space.s3 + 1),
+                      decoration: BoxDecoration(
+                        color: c.tint(c.danger),
+                        borderRadius: Radii.controlBorder,
+                        border: Border.all(
+                          color: c.danger.withValues(alpha: 0.30),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.error_outline, size: 17, color: c.danger),
+                          const SizedBox(width: 9),
+                          Expanded(
+                            child: Text(
+                              _error!,
+                              style: context.text.label.copyWith(
+                                color: c.danger,
+                                height: 1.45,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ),
-      bottomNavigationBar: SafeArea(
-        child: Container(
-          decoration: BoxDecoration(
-            color: c.bg,
-            border: Border(top: BorderSide(color: c.border)),
-          ),
-          padding: const EdgeInsets.fromLTRB(
-            Space.gutter,
-            Space.s3,
-            Space.gutter,
-            Space.s3,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // A disabled button that does not say why is indistinguishable
-              // from a broken one — which is exactly how it gets reported.
-              if (_step == 2 && !_stepDone && _draft.step3Blocker != null) ...[
-                Row(
-                  children: [
-                    Icon(
-                      Icons.info_outline,
-                      size: 14,
-                      color: context.colors.textDim,
-                    ),
-                    const SizedBox(width: 7),
-                    Expanded(
-                      child: Text(
-                        _draft.step3Blocker!,
-                        style: context.text.caption.copyWith(
-                          color: context.colors.textDim,
-                        ),
+                        ],
                       ),
                     ),
                   ],
-                ),
-                const SizedBox(height: Space.s2),
-              ],
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: !_stepDone || _submitting
-                      ? null
-                      : () =>
-                            _step < 2 ? setState(() => _step += 1) : _submit(),
-                  child: _submitting
-                      ? SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: c.onPrimary,
-                          ),
-                        )
-                      : Text(
-                          _step < 2 ? 'Next' : 'Create trip',
-                          style: context.text.bodyStrong.copyWith(
-                            color: c.onPrimary,
+                ],
+              ),
+            ),
+          ],
+        ),
+        bottomNavigationBar: SafeArea(
+          child: Container(
+            decoration: BoxDecoration(
+              color: c.bg,
+              border: Border(top: BorderSide(color: c.border)),
+            ),
+            padding: const EdgeInsets.fromLTRB(
+              Space.gutter,
+              Space.s3,
+              Space.gutter,
+              Space.s3,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // A disabled button that does not say why is indistinguishable
+                // from a broken one — which is exactly how it gets reported.
+                if (_step == 2 &&
+                    !_stepDone &&
+                    _draft.step3Blocker != null) ...[
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.info_outline,
+                        size: 14,
+                        color: context.colors.textDim,
+                      ),
+                      const SizedBox(width: 7),
+                      Expanded(
+                        child: Text(
+                          _draft.step3Blocker!,
+                          style: context.text.caption.copyWith(
+                            color: context.colors.textDim,
                           ),
                         ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: Space.s2),
+                ],
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: !_stepDone || _submitting
+                        ? null
+                        : () => _step < 2
+                              ? setState(() => _step += 1)
+                              : _submit(),
+                    child: _submitting
+                        ? SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: c.onPrimary,
+                            ),
+                          )
+                        : Text(
+                            _step < 2 ? 'Next' : 'Create trip',
+                            style: context.text.bodyStrong.copyWith(
+                              color: c.onPrimary,
+                            ),
+                          ),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
