@@ -3,7 +3,13 @@
 Versions are `major.minor.patch+build`. The build number is what Android uses
 to decide an upgrade, so it only ever increases.
 
-## Unreleased — 0.12.0 (faster entry)
+## 0.12.0+27 — 18 Oct 2026
+
+**Faster trip and expense entry.** The company's own expense heads, trip
+templates, reading the e-way bill from a photo, splitting a bill, and trip
+drafts — all shared with the web. Works with backend `main` as of PR #72
+(f88743a); no server change needed. Templates are per person on the server
+(BE-28); drafts are per company.
 
 - **Expense heads** (Add expense): the company's own heads and categories,
   added on the web, sit beside the built-in ones; "yours" marks them. **Add a
