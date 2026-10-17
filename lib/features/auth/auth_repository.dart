@@ -24,6 +24,30 @@ class AuthRepository {
     return _user(res);
   }
 
+  /// F-145. `POST /auth/register` — a new owner and their company in one
+  /// call, logged straight in: the server answers exactly as a login does
+  /// (`user` plus the csrf token, cookies set), so the session is adopted the
+  /// same way.
+  Future<SessionUser> register({
+    required String name,
+    required String companyName,
+    required String email,
+    required String phone,
+    required String password,
+  }) async {
+    final res = await _api.post<Map<dynamic, dynamic>>(
+      '/auth/register',
+      body: {
+        'name': name.trim(),
+        'company_name': companyName.trim(),
+        'email': email.trim(),
+        'phone': phone,
+        'password': password,
+      },
+    );
+    return _user(res);
+  }
+
   /// Phone must be E.164 — `+919822041567`.
   Future<OtpSession> sendOtp(String phoneE164) async {
     final res = await _api.post<Map<dynamic, dynamic>>(

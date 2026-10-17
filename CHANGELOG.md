@@ -3,6 +3,15 @@
 Versions are `major.minor.patch+build`. The build number is what Android uses
 to decide an upgrade, so it only ever increases.
 
+## Unreleased — 0.13.0 (onboarding and money admin)
+
+- **Create an account** (login → New to Awajahi?): a new transporter signs
+  up with their name, company name, email, mobile and a password (10+
+  characters, a capital and a number, as the server requires), and is
+  logged straight in as the owner. The login screen also tells invited staff
+  how to accept: log in with the email and temporary password from the
+  invitation, then set their own (the app already asked for that).
+
 ## 0.12.0+27 — 18 Oct 2026
 
 **Faster trip and expense entry.** The company's own expense heads, trip

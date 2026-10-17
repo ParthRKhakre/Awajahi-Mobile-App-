@@ -194,7 +194,21 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ),
                   ),
                   if (!keyboardUp) ...[
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 10),
+                    // F-145. An invitation email carries a temporary
+                    // password, not a link: logging in with it is how an
+                    // invitation is accepted, and the app then asks for a
+                    // password of their own.
+                    Text(
+                      'Invited by your company? Log in with the email and '
+                      'temporary password in the invitation.',
+                      textAlign: TextAlign.center,
+                      style: t.caption.copyWith(color: c.textMuted),
+                    ),
+                    TextButton(
+                      onPressed: _busy ? null : () => context.go('/register'),
+                      child: const Text('New to Awajahi? Create an account'),
+                    ),
                     Text(
                       'Trouble logging in? Call 1800 419 2020',
                       style: t.caption.copyWith(color: c.textDim).tnum,

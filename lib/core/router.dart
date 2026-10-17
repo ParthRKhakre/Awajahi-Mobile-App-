@@ -6,6 +6,7 @@ import '../features/auth/auth_controller.dart';
 import '../features/auth/session.dart';
 import '../features/auth/screens/force_password_screen.dart';
 import '../features/auth/screens/login_screen.dart';
+import '../features/auth/screens/register_screen.dart';
 import '../features/auth/screens/otp_verify_screen.dart';
 import '../features/auth/screens/splash_screen.dart';
 import '../features/challan/screens/challan_list_screen.dart';
@@ -71,6 +72,7 @@ const _splash = '/splash';
 const _login = '/login';
 const _otp = '/otp';
 const _setPassword = '/set-password';
+const _register = '/register';
 
 /// Where a signed-in session belongs, or null to leave it where it is.
 ///
@@ -88,7 +90,11 @@ const _setPassword = '/set-password';
 /// to this role catches that, and catches a deep link into a hidden tab on the
 /// way past.
 String? signedInRedirect(SessionAccess access, String loc) {
-  if (loc == _splash || loc == _login || loc == _otp || loc == _setPassword) {
+  if (loc == _splash ||
+      loc == _login ||
+      loc == _otp ||
+      loc == _register ||
+      loc == _setPassword) {
     return landingPath(access);
   }
   final tab = tabFor(loc);
@@ -146,7 +152,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       final auth = ref.read(authControllerProvider);
       final loc = state.matchedLocation;
 
-      final atAuth = loc == _login || loc == _otp;
+      final atAuth = loc == _login || loc == _otp || loc == _register;
 
       return switch (auth) {
         AuthRestoring() => loc == _splash ? null : _splash,
@@ -160,6 +166,8 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(path: '/splash', builder: (_, _) => const SplashScreen()),
       GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
+      // F-145. A new transporter's account and company.
+      GoRoute(path: '/register', builder: (_, _) => const RegisterScreen()),
       GoRoute(
         path: '/otp',
         builder: (_, state) => OtpVerifyScreen(args: state.extra! as OtpArgs),

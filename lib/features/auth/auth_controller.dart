@@ -164,6 +164,24 @@ class AuthController extends Notifier<AuthState> {
     await _adopt(user);
   }
 
+  /// F-145. A new owner's account and company, signed in at once.
+  Future<void> register({
+    required String name,
+    required String companyName,
+    required String email,
+    required String phone,
+    required String password,
+  }) async {
+    final user = await _repo.register(
+      name: name,
+      companyName: companyName,
+      email: email,
+      phone: phone,
+      password: password,
+    );
+    await _adopt(user);
+  }
+
   Future<OtpSession> sendOtp(String phoneE164) => _repo.sendOtp(phoneE164);
 
   Future<void> verifyOtp({
