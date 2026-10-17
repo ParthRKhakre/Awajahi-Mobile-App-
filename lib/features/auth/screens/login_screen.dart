@@ -59,7 +59,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     _run(
       () => ref
           .read(authControllerProvider.notifier)
-          .loginWithPassword(_email.text, _password.text),
+          .loginWithPassword(loginIdentifier(_email.text), _password.text),
     );
   }
 
@@ -215,9 +215,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       keyboardType: TextInputType.emailAddress,
       autocorrect: false,
       textInputAction: TextInputAction.next,
+      // An email or a mobile number, as the web takes since 17 Oct 2026.
       decoration: const InputDecoration(
-        labelText: 'Email',
-        prefixIcon: Icon(Icons.mail_outline, size: 20),
+        labelText: 'Email or mobile number',
+        prefixIcon: Icon(Icons.person_outline, size: 20),
       ),
     ),
     const SizedBox(height: Space.s4),
@@ -278,6 +279,20 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         () => _error = ApiError(
           code: ApiErrorCode.unknown,
           message: 'Enter your email first, then tap Forgot password.',
+        ),
+      );
+      return;
+    }
+    // /auth/forgot-password looks the account up by email only, and a reset
+    // link sent "to" a phone number would say it was on its way and never
+    // arrive.
+    if (!email.contains('@')) {
+      setState(
+        () => _error = ApiError(
+          code: ApiErrorCode.unknown,
+          message:
+              'Reset links go by email. Type your email, or log in with a '
+              'code sent to your mobile instead.',
         ),
       );
       return;

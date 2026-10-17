@@ -28,4 +28,30 @@ void main() {
       expect(indianMobileDigits(''), '');
     });
   });
+
+  group('the password login takes an email or a mobile number', () {
+    test('an email goes up as typed', () {
+      expect(loginIdentifier('  owner@example.com '), 'owner@example.com');
+      expect(isPhoneLogin('owner@example.com'), isFalse);
+    });
+
+    test('a number, however it was written, goes up as +91 and ten digits', () {
+      for (final typed in [
+        '9876543210',
+        '98765 43210',
+        '+91 98765 43210',
+        '091-98765-43210',
+        '(+91) 98765-43210',
+      ]) {
+        expect(loginIdentifier(typed), '+919876543210', reason: typed);
+      }
+      expect(isPhoneLogin('98765 43210'), isTrue);
+    });
+
+    test('anything else is left for the server to judge', () {
+      expect(loginIdentifier('EMP042'), 'EMP042');
+      // Too short to be a mobile number.
+      expect(loginIdentifier('12345'), '12345');
+    });
+  });
 }

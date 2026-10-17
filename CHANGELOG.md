@@ -35,6 +35,12 @@ to decide an upgrade, so it only ever increases.
   not see money prints TO BE BILLED.
 - Adds the `pdf` package and two small static Inter fonts for PDFs (the
   release APK grows by about 1.8 MB).
+- **Log in with a mobile number and password**: the password login's box is
+  now "Email or mobile number", as on the web since 17 Oct. A number however
+  it is written (`98765 43210`, `+91 98765 43210`, `091-…`) goes up as
+  `+91` and ten digits. Needs the server from backend PR #72; an older one
+  answers a number with "invalid credentials". Forgot password still needs
+  the email.
 
 ## 0.10.0+25 — 16 Oct 2026
 
