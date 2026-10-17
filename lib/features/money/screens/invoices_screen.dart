@@ -13,6 +13,7 @@ import '../../auth/session.dart';
 import '../books_repository.dart';
 import '../models/books.dart';
 import '../models/new_invoice.dart';
+import '../../print/print_actions.dart';
 import '../widgets/sheet_frame.dart';
 import 'new_invoice_screen.dart';
 import 'settle_invoice_screen.dart';
@@ -449,6 +450,17 @@ class _InvoiceSheetState extends ConsumerState<_InvoiceSheet> {
                   },
                 ),
             ],
+          ),
+        ],
+        if (i.status != InvoiceStatus.voided && i.tripIds.isNotEmpty) ...[
+          const SizedBox(height: Space.s4),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: _busy ? null : () => shareInvoicePdf(context, ref, i),
+              icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+              label: const Text('Share as PDF'),
+            ),
           ),
         ],
         if (canUpdate &&

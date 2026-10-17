@@ -15,6 +15,7 @@ import '../../auth/auth_controller.dart';
 import '../../auth/session.dart';
 import '../../documents/document_controller.dart';
 import '../../documents/models/document.dart';
+import '../../print/screens/bilty_screen.dart';
 import '../models/trip.dart';
 import '../trip_controller.dart';
 import '../widgets/trip_bits.dart';
@@ -111,6 +112,13 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
           style: context.text.titleM.copyWith(fontSize: 15).tnum,
         ),
         actions: [
+          IconButton(
+            tooltip: 'Bilty',
+            icon: const Icon(Icons.receipt_long_outlined),
+            onPressed: () => Navigator.of(context, rootNavigator: true).push(
+              MaterialPageRoute<void>(builder: (_) => BiltyScreen(trip: trip)),
+            ),
+          ),
           if (canUpdate && trip.status.wire > 0)
             PopupMenuButton<String>(
               tooltip: 'More',

@@ -61,6 +61,9 @@ dependencies:
   # signed link is shared as text instead, which is a different action and a
   # different server signing window.
   share_plus: ^13.3.0
+  # Bilty and invoice PDFs, drawn on the phone (the web draws them in the
+  # browser with html2canvas + jsPDF; nothing on the server makes them).
+  pdf: ^3.13.1
 
 dev_dependencies:
   flutter_test:
@@ -99,3 +102,9 @@ flutter:
     - family: Inter
       fonts:
         - asset: assets/fonts/Inter.ttf
+
+  # Static Regular and Bold cuts of Inter for PDFs, subset to Latin plus ₹, →
+  # and ✓ (~32 KB each). The pdf package cannot pick a weight out of the
+  # variable font above, and its built-in Helvetica has no ₹.
+  assets:
+    - assets/fonts/pdf/

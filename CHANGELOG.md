@@ -21,6 +21,20 @@ to decide an upgrade, so it only ever increases.
   takes a number. A retry after a dropped connection cannot make it twice.
   Owner's own company only for now: the server saves an invoice made from a
   staff login under that person instead of the company (BE-26).
+- **Invoice as PDF** (open an invoice → Share as PDF): the web's freight
+  invoice layout — logo, company and customer details, a line per trip, bank
+  details beside the totals (IGST, or CGST + SGST within a state), the amount
+  in words, signature and stamp — shared to WhatsApp or anywhere. Works from
+  a staff login too: the company details come from the trip's invoice
+  preview, which reads the active company.
+- **Bilty** (trip → receipt icon): the lorry receipt, filled from the trip,
+  the customer and the company, editable, as four landscape copies
+  (consignor, consignee, office, driver). Share it, or save it under the
+  trip's documents. Blank fields print blank — the web prints another
+  transporter's sample details in any empty field (BE-27). A role that may
+  not see money prints TO BE BILLED.
+- Adds the `pdf` package and two small static Inter fonts for PDFs (the
+  release APK grows by about 1.8 MB).
 
 ## 0.10.0+25 — 16 Oct 2026
 
