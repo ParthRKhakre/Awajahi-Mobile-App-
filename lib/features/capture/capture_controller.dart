@@ -9,6 +9,7 @@ import '../money/models/money_overview.dart';
 import '../trips/models/trip.dart';
 import '../trips/trip_controller.dart';
 import 'models/expense_draft.dart';
+import 'models/split_draft.dart';
 
 /// F5-01 … F5-07.
 ///
@@ -35,6 +36,28 @@ class CaptureController {
         tenantId: _tenantId,
         method: 'POST',
         path: '/expenses',
+        body: draft.toJson(),
+        label: draft.outboxLabel,
+        attachmentPath: draft.receiptPath,
+        attachmentMime: draft.receiptMime,
+      );
+      return null;
+    } on ApiError catch (e) {
+      return e;
+    }
+  }
+
+  /// F-143 — queue a split bill. `POST /expenses/split`, which requires an
+  /// idempotency key (every outbox row carries one) and is gated on
+  /// `expenses:create`. Queued like a single expense, the bill photo uploaded
+  /// first and added to the shared `attachments`, because the bill is split
+  /// where it is paid — at the pump.
+  Future<ApiError?> logSplit(SplitDraft draft) async {
+    try {
+      await _outbox.enqueue(
+        tenantId: _tenantId,
+        method: 'POST',
+        path: '/expenses/split',
         body: draft.toJson(),
         label: draft.outboxLabel,
         attachmentPath: draft.receiptPath,

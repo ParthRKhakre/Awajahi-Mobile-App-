@@ -26,6 +26,13 @@ to decide an upgrade, so it only ever increases.
   read is now read by the AI too, and the typed form opens filled in for
   the person to check and save. Each paper read is one AI call on the
   server.
+- **Split a bill** (+ → Split a bill): one bill — total, how it was paid,
+  date, photo — shared across 2 to 20 lorries, trips, office heads or
+  company categories. "Share the rest equally" does the common case in a
+  tap. Lines that add up to less than the bill are fine (the rest is booked
+  as Unallocated under Office, and the screen says so first); more is
+  refused. Queued like any expense, so it works with no signal and the
+  photo uploads first.
 
 ## 0.11.0+26 — 18 Oct 2026
 

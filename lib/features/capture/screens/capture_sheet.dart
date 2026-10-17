@@ -39,6 +39,13 @@ class CaptureSheet extends ConsumerWidget {
           route: '/capture/expense',
           promoted: true,
         ),
+      if (perms.can(Res.expenses, Act.create))
+        _Action(
+          icon: Icons.call_split,
+          title: 'Split a bill',
+          body: 'One diesel bill for three lorries',
+          route: '/capture/split',
+        ),
       if (perms.can(Res.partyPayments, Act.create))
         _Action(
           icon: Icons.south_west,

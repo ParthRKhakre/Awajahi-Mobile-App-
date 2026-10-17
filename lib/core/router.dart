@@ -57,6 +57,7 @@ import '../features/trips/screens/trip_create_screen.dart';
 import '../features/trips/screens/trip_detail_screen.dart';
 import '../features/trips/screens/trip_list_screen.dart';
 import '../features/shell/app_shell.dart';
+import '../features/capture/screens/split_expense_screen.dart';
 import '../features/company/screens/company_settings_screen.dart';
 import '../features/team/screens/invite_member_screen.dart';
 import '../features/team/screens/team_screen.dart';
@@ -175,6 +176,16 @@ final routerProvider = Provider<GoRouter>((ref) {
       // Challans, so it opens instantly and works offline from first launch.
       // Capture. These sit outside the tab shell so the sheet's targets open
       // full-screen over whatever tab the FAB was tapped from.
+      // F-143. One bill shared across lorries, trips or heads; queued like an
+      // expense, so the same grant.
+      GoRoute(
+        path: '/capture/split',
+        builder: (_, _) => _Guard(
+          allow: (a) => a.can(Res.expenses, Act.create),
+          what: 'recording expenses',
+          child: const SplitExpenseScreen(),
+        ),
+      ),
       GoRoute(
         path: '/capture/expense',
         builder: (_, s) => _Guard(

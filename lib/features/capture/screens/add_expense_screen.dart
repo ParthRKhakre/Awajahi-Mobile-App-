@@ -743,7 +743,7 @@ class _SubCategoryField extends StatelessWidget {
           context: context,
           isScrollControlled: true,
           backgroundColor: Colors.transparent,
-          builder: (_) => _SubCategorySheet(
+          builder: (_) => ExpenseHeadSheet(
             title: draft.categoryLabel,
             rows: heads.headsFor(draft.categoryWire),
             isCompany: (h) => heads.isCompanyHead(draft.categoryWire, h),
@@ -782,8 +782,9 @@ class _SubCategoryField extends StatelessWidget {
 }
 
 /// Pops `(head, isNew)`: a head from the list, or one just typed.
-class _SubCategorySheet extends StatelessWidget {
-  const _SubCategorySheet({
+class ExpenseHeadSheet extends StatelessWidget {
+  const ExpenseHeadSheet({
+    super.key,
     required this.title,
     required this.rows,
     required this.isCompany,
@@ -993,14 +994,14 @@ class _LinkPicker extends ConsumerWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _LinkSheet(category: draft.category),
+      builder: (_) => ExpenseLinkSheet(category: draft.category),
     );
     if (picked != null) onPicked(picked.$1, picked.$2, picked.$3);
   }
 }
 
-class _LinkSheet extends ConsumerWidget {
-  const _LinkSheet({required this.category});
+class ExpenseLinkSheet extends ConsumerWidget {
+  const ExpenseLinkSheet({super.key, required this.category});
 
   final ExpenseCategory category;
 
