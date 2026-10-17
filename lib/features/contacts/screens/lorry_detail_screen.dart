@@ -11,6 +11,7 @@ import '../../auth/auth_controller.dart';
 import '../../auth/session.dart';
 import '../contacts_controller.dart';
 import '../models/contact.dart';
+import '../models/lorry_purchase.dart';
 import '../models/telemetry.dart';
 
 final _telemetryProvider = FutureProvider.autoDispose
@@ -105,6 +106,8 @@ class LorryDetailScreen extends ConsumerWidget {
                   style: t.body.copyWith(color: c.textMuted),
                 ),
               ),
+            if (access.canSeeMoney && row != null)
+              _PurchasePanel(purchase: LorryPurchase.of(row.raw)),
             _LivePanel(truckNo: truckNo),
             const SizedBox(height: Space.s3),
             _TodayPanel(truckNo: truckNo),
@@ -134,6 +137,43 @@ class LorryDetailScreen extends ConsumerWidget {
                 label: const Text('Papers and expiry dates'),
               ),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// F-139 — what the lorry cost. Money, so only for a role that may see it;
+/// absent when neither figure is on the record.
+class _PurchasePanel extends StatelessWidget {
+  const _PurchasePanel({required this.purchase});
+
+  final LorryPurchase purchase;
+
+  @override
+  Widget build(BuildContext context) {
+    if (purchase.isEmpty) return const SizedBox.shrink();
+    final c = context.colors;
+    final t = context.text;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: Space.s3),
+      child: _Panel(
+        title: 'Purchase',
+        child: Row(
+          children: [
+            if (purchase.value != null)
+              Expanded(
+                child: Text(
+                  purchase.value!.format(),
+                  style: t.titleM.copyWith(color: c.text).tnum,
+                ),
+              ),
+            if (purchase.date != null)
+              Text(
+                'Bought ${longDate(purchase.date!)}',
+                style: t.body.copyWith(color: c.textMuted),
+              ),
           ],
         ),
       ),

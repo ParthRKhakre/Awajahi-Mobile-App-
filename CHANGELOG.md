@@ -41,6 +41,10 @@ to decide an upgrade, so it only ever increases.
   `+91` and ten digits. Needs the server from backend PR #72; an older one
   answers a number with "invalid credentials". Forgot password still needs
   the email.
+- **Lorry purchase value and date** (lorry → Edit; shown on the lorry
+  screen), new on the web on 17 Oct. Company money, so shown, edited and sent
+  only for a role that may see money; an edit by anyone else leaves both
+  untouched. An empty value clears it.
 
 ## 0.10.0+25 — 16 Oct 2026
 

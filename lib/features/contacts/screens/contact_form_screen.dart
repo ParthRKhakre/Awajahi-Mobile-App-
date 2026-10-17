@@ -7,8 +7,10 @@ import '../../../core/error/api_error.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/time/ist.dart';
+import '../../auth/auth_controller.dart';
 import '../contacts_controller.dart';
 import '../models/contact.dart';
+import '../models/lorry_purchase.dart';
 
 /// The server's own patterns (`models/_common.js`), checked here so a typo is
 /// caught under the field rather than as a 400 after the tap.
@@ -63,6 +65,19 @@ class _ContactFormScreenState extends ConsumerState<ContactFormScreen> {
     _raw('license_validity_date') ?? '',
   )?.toLocal();
 
+  /// F-139. Seeded from the record; the value lives in a controller like the
+  /// other text fields.
+  late final LorryPurchase _purchase = LorryPurchase.of(
+    widget.existing?.raw ?? const {},
+  );
+  late DateTime? _purchaseDate = _purchase.date;
+
+  /// A lorry's price is company money, so it is shown, edited and sent only
+  /// for a role that may see money. Left out of the body otherwise, so an
+  /// edit by anyone else cannot clear it.
+  bool get _withPurchase =>
+      _kind == ContactKind.lorries && ref.read(accessProvider).canSeeMoney;
+
   ContactKind get _kind => widget.kind;
   bool get _isEdit => widget.existing != null;
 
@@ -71,8 +86,12 @@ class _ContactFormScreenState extends ConsumerState<ContactFormScreen> {
     return (v == null || v.isEmpty || v == 'null') ? null : v;
   }
 
-  TextEditingController _ctl(String key) =>
-      _c.putIfAbsent(key, () => TextEditingController(text: _raw(key) ?? ''));
+  TextEditingController _ctl(String key) => _c.putIfAbsent(
+    key,
+    () => TextEditingController(
+      text: key == 'purchase_value' ? _purchase.typed : (_raw(key) ?? ''),
+    ),
+  );
 
   String _val(String key) => _ctl(key).text.trim();
 
@@ -126,6 +145,10 @@ class _ContactFormScreenState extends ConsumerState<ContactFormScreen> {
         'chassis_last5': opt('chassis_last5', upper: true, compact: true),
         'ownership': _ownership,
         'supplier_id': _ownership == 'Market' ? _supplierId : null,
+        if (_withPurchase) ...{
+          'purchase_value': purchaseValueBody(_val('purchase_value')),
+          'purchase_date': purchaseDateBody(_purchaseDate),
+        },
       },
     };
     if (!_isEdit) fields.removeWhere((_, v) => v == null);
@@ -362,6 +385,50 @@ class _ContactFormScreenState extends ConsumerState<ContactFormScreen> {
               onChanged: (v) => setState(() => _supplierId = v),
               validator: (v) => v == null ? 'Choose the supplier' : null,
             ),
+          ],
+          if (_withPurchase) ...[
+            const SizedBox(height: Space.s4),
+            _text(
+              'purchase_value',
+              'Purchase value (₹)',
+              hint: '2500000',
+              keyboard: const TextInputType.numberWithOptions(decimal: true),
+              check: (v) {
+                try {
+                  purchaseValueBody(v);
+                  return null;
+                } on FormatException {
+                  return 'Not an amount';
+                }
+              },
+            ),
+            OutlinedButton.icon(
+              onPressed: () async {
+                final now = DateTime.now();
+                final d = await showDatePicker(
+                  context: context,
+                  initialDate: _purchaseDate ?? now,
+                  firstDate: DateTime(1980),
+                  lastDate: now,
+                  helpText: 'Bought on',
+                );
+                if (d != null) setState(() => _purchaseDate = d);
+              },
+              icon: const Icon(Icons.event_outlined, size: 18),
+              label: Text(
+                _purchaseDate == null
+                    ? 'Purchase date (optional)'
+                    : 'Bought on ${longDate(_purchaseDate!)}',
+              ),
+            ),
+            if (_purchaseDate != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: () => setState(() => _purchaseDate = null),
+                  child: const Text('Clear the date'),
+                ),
+              ),
           ],
         ];
     }
