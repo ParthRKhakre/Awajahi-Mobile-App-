@@ -13,6 +13,14 @@ to decide an upgrade, so it only ever increases.
   Signature and stamp photos are converted to PNG under 500 KB on the phone.
   Shown only in the owner's own company: the server's `/company` is the
   signed-in user's record, not the active company's (BE-24).
+- **Make an invoice from trips** (Invoices → +): pick the customer, one of
+  the routes their unloaded, uninvoiced trips ran on, and the trips; choose
+  pro forma or tax invoice, GST (0–28%), due date (15 days by default) and
+  notes. Freight, charges, GST, total and advances are worked out the way the
+  server works them before anything is saved. A tax invoice asks before it
+  takes a number. A retry after a dropped connection cannot make it twice.
+  Owner's own company only for now: the server saves an invoice made from a
+  staff login under that person instead of the company (BE-26).
 
 ## 0.10.0+25 — 16 Oct 2026
 

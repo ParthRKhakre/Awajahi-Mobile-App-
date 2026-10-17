@@ -12,7 +12,9 @@ import '../../auth/auth_controller.dart';
 import '../../auth/session.dart';
 import '../books_repository.dart';
 import '../models/books.dart';
+import '../models/new_invoice.dart';
 import '../widgets/sheet_frame.dart';
+import 'new_invoice_screen.dart';
 import 'settle_invoice_screen.dart';
 
 /// Which slice of the invoice list is showing.
@@ -77,6 +79,16 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
     if (changed == true) ref.invalidate(_invoicesProvider);
   }
 
+  /// Full screen, over the tab bar, like settling. Comes back `true` once an
+  /// invoice was made, and the list reloads to show it.
+  Future<void> _newInvoice() async {
+    final made = await Navigator.of(
+      context,
+      rootNavigator: true,
+    ).push<bool>(MaterialPageRoute(builder: (_) => const NewInvoiceScreen()));
+    if (made == true && mounted) ref.invalidate(_invoicesProvider);
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -92,6 +104,17 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
           onPressed: () => context.pop(),
         ),
         title: const Text('Customer invoices'),
+        actions: [
+          if (canCreateInvoice(
+            ref.watch(sessionProvider),
+            ref.watch(accessProvider),
+          ))
+            IconButton(
+              tooltip: 'New invoice',
+              icon: const Icon(Icons.add),
+              onPressed: _newInvoice,
+            ),
+        ],
       ),
       body: RefreshIndicator(
         color: c.primary,

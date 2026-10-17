@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/net/api_client.dart';
 import '../../core/providers.dart';
 import 'models/books.dart';
+import 'models/new_invoice.dart';
 
 /// Customer invoices, vendor bills, statements and the AI inbox.
 ///
@@ -96,6 +97,35 @@ class BooksRepository {
     body: {'reason': reason},
     idempotencyKey: ApiClient.newIdempotencyKey(),
   );
+
+  /// `GET /trips/invoiceable?party_id=` — the customer's unloaded, ACTIVE
+  /// trips not yet on a tax invoice, each with the server's freight, charges
+  /// and advance figures. Gated on `trips:read`.
+  Future<List<InvoiceableTrip>> invoiceableTrips(String partyId) async {
+    final res = await _api.get<Map<dynamic, dynamic>>(
+      '/trips/invoiceable',
+      query: {'party_id': partyId},
+    );
+    return InvoiceableTrip.decodeAll(res['data']);
+  }
+
+  /// `POST /invoices`, gated on `invoices:create`; the server requires an
+  /// idempotency key. Answers with the saved invoice.
+  ///
+  /// Sent directly, not queued: the server numbers a tax invoice from a
+  /// counter when it is saved, and a number the phone could not show until
+  /// later is no use to the person printing it.
+  Future<Invoice?> createInvoice(
+    Map<String, Object?> body, {
+    required String idempotencyKey,
+  }) async {
+    final res = await _api.post<Map<dynamic, dynamic>>(
+      '/invoices',
+      body: body,
+      idempotencyKey: idempotencyKey,
+    );
+    return Invoice.fromJson(res['data']);
+  }
 
   // ── vendor bills (invoices:* on /purchase-invoices) ────────────────────
 
