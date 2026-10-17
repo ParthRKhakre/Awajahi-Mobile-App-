@@ -12,6 +12,7 @@ import 'models/bilty.dart';
 import 'models/trip.dart';
 import 'models/trip_draft.dart';
 import 'models/trip_ledger.dart';
+import 'models/trip_template.dart';
 
 /// F4-01 … F4-10.
 class TripRepository {
@@ -237,6 +238,48 @@ class TripRepository {
   Future<List<PickOption>> suppliers() async {
     final res = await _api.get<Map<dynamic, dynamic>>('/suppliers');
     return PickOption.suppliers(res['data']);
+  }
+
+  // ── templates (F-141) ──────────────────────────────────────────────────
+
+  /// `GET /trips/templates`, most used first. Gated on `trips:read`.
+  ///
+  /// Kept per signed-in person on the server, not per company
+  /// (TripTemplateController reads `req.user.user_id`; BE-28): a template the
+  /// owner saved is not in an accountant's list, or the other way round.
+  Future<List<TripTemplate>> templates() async {
+    final res = await _api.get<Map<dynamic, dynamic>>('/trips/templates');
+    return TripTemplate.decodeAll(res['data']);
+  }
+
+  /// `POST /trips/templates`, gated on `trips:create`. The server keeps only
+  /// the template fields of [formData] and refuses a name already used.
+  Future<void> saveTemplate({
+    required String name,
+    String description = '',
+    required Map<String, Object?> formData,
+  }) => _api.post<dynamic>(
+    '/trips/templates',
+    body: {
+      'name': name.trim(),
+      'description': description.trim(),
+      'form_data': formData,
+    },
+  );
+
+  /// `DELETE /trips/templates/:id`, gated on `trips:delete`.
+  Future<void> deleteTemplate(String id) =>
+      _api.delete<dynamic>('/trips/templates/${Uri.encodeComponent(id)}');
+
+  /// `POST /trips/templates/:id/use` — bumps the count the list is sorted by.
+  /// Best effort, as on the web.
+  Future<void> recordTemplateUse(String id) async {
+    try {
+      await _api.post<dynamic>(
+        '/trips/templates/${Uri.encodeComponent(id)}/use',
+        body: const <String, dynamic>{},
+      );
+    } catch (_) {}
   }
 
   /// `GET /trips/availability` — every lorry and driver, each flagged busy if

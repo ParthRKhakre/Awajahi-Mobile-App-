@@ -11,6 +11,13 @@ to decide an upgrade, so it only ever increases.
   for the web and the next expense. A company category needs no trip, lorry
   or driver, like Office. Both lists are cached, so the form still offers
   them with no signal.
+- **Trip templates** (New trip → bookmark): pick a saved template and the
+  customer, route, own or hired lorry, supplier and hire cost, driver,
+  billing type and rate, weight and notes fill in; the date and the FM, LR
+  and e-way bill numbers stay for you to type. Save the form as a template
+  from the same sheet. Shared with the web's templates, key for key. The
+  server keeps templates per person, not per company (BE-28), so the owner
+  and staff each see their own.
 
 ## 0.11.0+26 — 18 Oct 2026
 

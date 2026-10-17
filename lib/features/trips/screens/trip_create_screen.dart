@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,7 +12,9 @@ import '../../../core/theme/tokens.dart';
 import '../../../core/time/ist.dart';
 import '../models/cities.dart';
 import '../models/trip_draft.dart';
+import '../models/trip_template.dart';
 import '../trip_controller.dart';
+import '../widgets/template_sheet.dart';
 
 /// F4-08, 09, 10 — three steps, not the web's six.
 ///
@@ -90,6 +94,82 @@ class _TripCreateScreenState extends ConsumerState<TripCreateScreen> {
     _error = null;
   });
 
+  /// True while a template's names are being looked up.
+  bool _applying = false;
+
+  Future<void> _openTemplates() async {
+    final tpl = await showModalBottomSheet<TripTemplate>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => TemplateSheet(draft: _draft),
+    );
+    if (tpl != null && mounted) await _applyTemplate(tpl);
+  }
+
+  /// Fills the form from [tpl] (F-141). The template holds ids only, so the
+  /// names are read from the same lists the pickers use; anything that no
+  /// longer exists is left for the user to choose again.
+  Future<void> _applyTemplate(TripTemplate tpl) async {
+    setState(() => _applying = true);
+    final repo = ref.read(tripRepositoryProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    final names = <String, String>{};
+    try {
+      final lists = await Future.wait([
+        repo.parties(),
+        if (tpl.hired) repo.suppliers(),
+      ]);
+      for (final list in lists) {
+        for (final o in list) {
+          names[o.id] = o.label;
+        }
+      }
+      final avail = await repo.availability(
+        hired: tpl.hired,
+        supplierId: tpl.supplierId,
+        startDate: _draft.startDate,
+      );
+      for (final o in avail.drivers) {
+        names[o.id] = o.label;
+      }
+    } catch (_) {
+      // Without signal the ids cannot be named; the route, rate and notes
+      // still fill, and the pickers ask for the rest.
+    }
+    if (!mounted) return;
+    final next = applyTemplate(_draft, tpl, names: names);
+    _origin.text = next.origin;
+    _destination.text = next.destination;
+    _rate.text = next.rate.paise > 0 ? next.rate.toJson() : '';
+    _hire.text = next.hireCost.paise > 0 ? next.hireCost.toJson() : '';
+    _weight.text = next.guaranteedWeight;
+    _notes.text = next.notes;
+    setState(() {
+      _draft = next;
+      _applying = false;
+      _error = null;
+      _step = 0;
+    });
+    unawaited(repo.recordTemplateUse(tpl.id));
+    final missing = [
+      if (tpl.partyId != null && next.partyId == null) 'customer',
+      if (tpl.driverId != null && next.driverId == null) 'driver',
+      if (tpl.hired && tpl.supplierId != null && next.supplierId == null)
+        'supplier',
+    ];
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          missing.isEmpty
+              ? '"${tpl.name}" filled in. Add the date and the FM number.'
+              : '"${tpl.name}" filled in. Choose the ${missing.join(' and ')} '
+                    'again, then the date and the FM number.',
+        ),
+      ),
+    );
+  }
+
   bool get _stepDone => switch (_step) {
     0 => _draft.step1Done,
     1 => _draft.step2Done,
@@ -153,6 +233,13 @@ class _TripCreateScreenState extends ConsumerState<TripCreateScreen> {
               _step == 0 ? context.pop() : setState(() => _step -= 1),
         ),
         title: const Text('New trip'),
+        actions: [
+          IconButton(
+            tooltip: 'Templates',
+            icon: const Icon(Icons.bookmark_border),
+            onPressed: _submitting || _applying ? null : _openTemplates,
+          ),
+        ],
       ),
       body: Column(
         children: [
