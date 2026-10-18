@@ -116,7 +116,7 @@ class _BulkImportScreenState extends ConsumerState<BulkImportScreen> {
     final t = context.text;
     final a = _analysis;
     final r = _result;
-    final missing = missingRequired(_kind, _mapping);
+    final missing = missingRequired(_kind.fields, _mapping);
 
     return PopScope(
       canPop: !_busy,
@@ -197,7 +197,15 @@ class _BulkImportScreenState extends ConsumerState<BulkImportScreen> {
                 style: t.bodyStrong.copyWith(color: c.text),
               ),
               const SizedBox(height: Space.s2),
-              for (final f in _kind.fields) _fieldRow(f, a),
+              for (final f in _kind.fields)
+                ColumnMatch(
+                  field: f,
+                  analysis: a,
+                  column: _mapping[f.key],
+                  enabled: !_busy,
+                  onChanged: (v) =>
+                      setState(() => _mapping = {..._mapping, f.key: v}),
+                ),
               const SizedBox(height: Space.s3),
               if (missing.isNotEmpty)
                 Text(
@@ -215,11 +223,33 @@ class _BulkImportScreenState extends ConsumerState<BulkImportScreen> {
       ),
     );
   }
+}
 
-  Widget _fieldRow(BulkField f, BulkAnalysis a) {
+/// One field and the column it is read from, with an example value from
+/// the file so a wrong match shows. Shared with the bulk trip upload.
+class ColumnMatch extends StatelessWidget {
+  const ColumnMatch({
+    super.key,
+    required this.field,
+    required this.analysis,
+    required this.column,
+    required this.onChanged,
+    this.enabled = true,
+  });
+
+  final BulkField field;
+  final BulkAnalysis analysis;
+  final String? column;
+  final ValueChanged<String?> onChanged;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
     final c = context.colors;
     final t = context.text;
-    final col = _mapping[f.key];
+    final f = field;
+    final a = analysis;
+    final col = column;
     final example = col == null || a.sample.isEmpty
         ? null
         : a.sample.first[col]?.toString().trim();
@@ -243,9 +273,7 @@ class _BulkImportScreenState extends ConsumerState<BulkImportScreen> {
               for (final h in a.headers)
                 DropdownMenuItem<String?>(value: h, child: Text(h)),
             ],
-            onChanged: _busy
-                ? null
-                : (v) => setState(() => _mapping = {..._mapping, f.key: v}),
+            onChanged: enabled ? onChanged : null,
           ),
           if (example != null && example.isNotEmpty)
             Padding(

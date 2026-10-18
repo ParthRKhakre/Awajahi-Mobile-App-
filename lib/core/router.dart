@@ -56,6 +56,7 @@ import '../features/money/screens/reports_screen.dart';
 import '../features/money/screens/statement_screen.dart';
 import '../features/money/screens/transactions_screen.dart';
 import '../features/trips/screens/bilty_list_screen.dart';
+import '../features/trips/screens/bulk_trips_screen.dart';
 import '../features/trips/screens/trip_create_screen.dart';
 import '../features/trips/screens/trip_detail_screen.dart';
 import '../features/trips/screens/trip_list_screen.dart';
@@ -677,6 +678,15 @@ final routerProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: 'bilties',
                     builder: (_, _) => const BiltyListScreen(),
+                  ),
+                  // F-159. Also before ':id'.
+                  GoRoute(
+                    path: 'upload',
+                    builder: (_, _) => _Guard(
+                      allow: (a) => a.can(Res.trips, Act.create),
+                      what: 'uploading trips',
+                      child: const BulkTripsScreen(),
+                    ),
                   ),
                   GoRoute(
                     path: ':id',

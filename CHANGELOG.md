@@ -18,6 +18,13 @@ to decide an upgrade, so it only ever increases.
   lists every row left out and why. **Delete several lorries** (Lorries →
   ⋮) removes the ticked ones at once; any with an active trip or expenses
   are kept, and the app says so.
+- **Upload trips** (Trips → upload): many trips from a spreadsheet (check
+  which column is which first) or from a photo or PDF of the trip register.
+  Each row is checked against the company's customers, lorries, drivers and
+  suppliers and marked ready, warning or to fix, with the reason. Tap a row
+  to correct it and it is checked again; **Add** creates the ready trips.
+  Uploads wait on the server, shared with the web, until every row is done,
+  and adding again never makes a trip twice.
 
 ## 0.14.0+29 — 18 Oct 2026
 

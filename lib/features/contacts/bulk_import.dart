@@ -103,7 +103,10 @@ class BulkAnalysis {
   final int totalRows;
   final String? dateFormat;
 
-  static BulkAnalysis fromJson(Map<dynamic, dynamic> j, BulkKind kind) {
+  static BulkAnalysis fromJson(
+    Map<dynamic, dynamic> j,
+    List<BulkField> fields,
+  ) {
     final headers = [
       if (j['headers'] case final List h)
         for (final x in h) x.toString(),
@@ -119,7 +122,7 @@ class BulkAnalysis {
       ],
       // Only a column that is really in the file counts as a match.
       mapping: {
-        for (final f in kind.fields)
+        for (final f in fields)
           f.key: headers.contains(raw[f.key]?.toString())
               ? raw[f.key].toString()
               : null,
@@ -127,13 +130,17 @@ class BulkAnalysis {
       totalRows: (j['totalRows'] as num?)?.toInt() ?? 0,
       dateFormat:
           j['dateFormat']?.toString() ??
+          j['detectedDateFormat']?.toString() ??
           raw['detected_date_format']?.toString(),
     );
   }
 }
 
-List<String> missingRequired(BulkKind kind, Map<String, String?> mapping) => [
-  for (final f in kind.fields)
+List<String> missingRequired(
+  List<BulkField> fields,
+  Map<String, String?> mapping,
+) => [
+  for (final f in fields)
     if (f.required && mapping[f.key] == null) f.label,
 ];
 
@@ -186,7 +193,7 @@ class BulkImportRepository {
       contentType: _mime(file.path),
       receiveTimeout: const Duration(minutes: 2),
     );
-    return BulkAnalysis.fromJson(res, kind);
+    return BulkAnalysis.fromJson(res, kind.fields);
   }
 
   /// Creates one record per row. Not idempotent: sending the file twice

@@ -27,7 +27,7 @@ class FakeBulk implements BulkImportRepository {
 
   @override
   Future<BulkAnalysis> analyze(BulkKind kind, File file) async =>
-      BulkAnalysis.fromJson(analysis(), kind);
+      BulkAnalysis.fromJson(analysis(), kind.fields);
 
   @override
   Future<BulkResult> import(
@@ -59,11 +59,13 @@ class FakeBulk implements BulkImportRepository {
 
 void main() {
   test('only columns really in the file count as matches', () {
-    final a = BulkAnalysis.fromJson(analysis(), BulkKind.customers);
+    final a = BulkAnalysis.fromJson(analysis(), BulkKind.customers.fields);
     expect(a.mapping['name'], 'Party');
     expect(a.mapping['email'], isNull);
     expect(a.mapping['contact_number'], isNull);
-    expect(missingRequired(BulkKind.customers, a.mapping), ['Contact number']);
+    expect(missingRequired(BulkKind.customers.fields, a.mapping), [
+      'Contact number',
+    ]);
     expect(BulkKind.drivers.extensions, isNot(contains('pdf')));
   });
 

@@ -80,6 +80,12 @@ class _TripListScreenState extends ConsumerState<TripListScreen> {
           ),
           if (ref.watch(permissionsProvider).can(Res.trips, Act.create))
             IconButton(
+              tooltip: 'Upload trips',
+              icon: const Icon(Icons.upload_file_outlined),
+              onPressed: () => context.push('/trips/upload'),
+            ),
+          if (ref.watch(permissionsProvider).can(Res.trips, Act.create))
+            IconButton(
               tooltip: 'New trip',
               icon: const Icon(Icons.add),
               onPressed: () => context.push('/trips/new'),
