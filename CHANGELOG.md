@@ -3,7 +3,15 @@
 Versions are `major.minor.patch+build`. The build number is what Android uses
 to decide an upgrade, so it only ever increases.
 
-## Unreleased — 0.14.0 (reports and tools)
+## 0.14.0+29 — 18 Oct 2026
+
+**Reports and tools.** The freight memo, report charts and downloads, the
+full activity log, AI decision history with undo, tolls and fuel prices,
+and the loan EMI calculator. Works with backend `main` as of PR #72
+(f88743a); no server change needed. Server issues found on the way:
+BE-32 (the web's report PDF stops at 200 rows), BE-33 (activity search),
+BE-34 (the web's AI undo leaves the expense behind), BE-35 (made-up fuel
+prices — urgent before customers rely on them), BE-36 (saved EMI quotes).
 
 - **Freight memo** (a trip → the memo icon): make the trip's freight memo
   (FM) on the phone. It fills in the company, challan/FM number, route,
