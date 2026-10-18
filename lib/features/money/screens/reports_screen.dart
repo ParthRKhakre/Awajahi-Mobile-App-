@@ -8,7 +8,9 @@ import '../../../ui/widgets/states.dart';
 import '../../auth/auth_controller.dart';
 import '../../auth/session.dart';
 import '../models/report.dart';
+import '../models/report_insights.dart';
 import '../money_controller.dart';
+import '../widgets/report_insights_view.dart';
 
 /// F6-04 — the catalogue.
 ///
@@ -163,6 +165,13 @@ class ReportScreen extends ConsumerStatefulWidget {
 class _ReportScreenState extends ConsumerState<ReportScreen> {
   String? _view;
 
+  /// Null is the report's own default period.
+  String? _period;
+  int _page = 1;
+
+  ({String key, String? view, String? period, int page}) get _arg =>
+      (key: widget.reportKey, view: _view, period: _period, page: _page);
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -182,9 +191,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
       );
     }
 
-    final async = ref.watch(
-      reportProvider((key: widget.reportKey, view: _view)),
-    );
+    final async = ref.watch(reportProvider(_arg));
 
     return Scaffold(
       backgroundColor: c.bg,
@@ -215,9 +222,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
             padding: const EdgeInsets.all(Space.s6),
             child: ErrorState(
               message: "Couldn't run this report",
-              onRetry: () => ref.invalidate(
-                reportProvider((key: widget.reportKey, view: _view)),
-              ),
+              onRetry: () => ref.invalidate(reportProvider(_arg)),
             ),
           ),
         ),
@@ -235,6 +240,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
       return Column(
         children: [
           if (r.views.length > 1) _views(r),
+          if (r.period != null) _periods(r),
           Expanded(
             child: EmptyState(
               icon: Icons.bar_chart,
@@ -246,9 +252,13 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
       );
     }
 
+    final insights = reportInsights(r);
+    final lead = insights.isEmpty ? 0 : 1;
+
     return Column(
       children: [
         if (r.views.length > 1) _views(r),
+        if (r.period != null) _periods(r),
         Expanded(
           child: ListView.separated(
             padding: const EdgeInsets.fromLTRB(
@@ -257,11 +267,13 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
               Space.gutter,
               Space.s8,
             ),
-            itemCount: r.rows.length + (r.totals != null ? 1 : 0),
+            itemCount: lead + r.rows.length + (r.totals != null ? 1 : 0),
             separatorBuilder: (_, _) => const SizedBox(height: Space.s3),
             itemBuilder: (context, i) {
-              if (i >= r.rows.length) return _totals(r, columns);
-              return _card(r.rows[i], columns);
+              if (i < lead) return ReportInsightsView(insights: insights);
+              final at = i - lead;
+              if (at >= r.rows.length) return _totals(r, columns);
+              return _card(r.rows[at], columns);
             },
           ),
         ),
@@ -279,11 +291,28 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                 style: t.caption.copyWith(color: c.textDim).tnum,
               ),
               const Spacer(),
-              if (r.hasMore)
+              if (r.totalPages > 1) ...[
+                IconButton(
+                  tooltip: 'Previous page',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: r.page > 1
+                      ? () => setState(() => _page = r.page - 1)
+                      : null,
+                  icon: const Icon(Icons.chevron_left),
+                ),
                 Text(
                   'Page ${r.page} of ${r.totalPages}',
                   style: t.caption.copyWith(color: c.textDim).tnum,
                 ),
+                IconButton(
+                  tooltip: 'Next page',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: r.hasMore
+                      ? () => setState(() => _page = r.page + 1)
+                      : null,
+                  icon: const Icon(Icons.chevron_right),
+                ),
+              ],
             ],
           ),
         ),
@@ -311,7 +340,10 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                 padding: const EdgeInsets.only(right: Space.s2),
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  onTap: () => setState(() => _view = v),
+                  onTap: () => setState(() {
+                    _view = v;
+                    _page = 1;
+                  }),
                   child: Container(
                     height: 34,
                     padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -342,6 +374,39 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                       ],
                     ),
                   ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// The web's period presets. The server echoes the one it applied, so the
+  /// selected chip is always the truth, default included.
+  Widget _periods(ReportResult r) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        Space.gutter,
+        Space.s3,
+        Space.gutter,
+        0,
+      ),
+      child: SizedBox(
+        height: 36,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          children: [
+            for (final (id, label) in reportPeriods)
+              Padding(
+                padding: const EdgeInsets.only(right: Space.s2),
+                child: ChoiceChip(
+                  label: Text(label),
+                  selected: id == r.period,
+                  onSelected: (_) => setState(() {
+                    _period = id;
+                    _page = 1;
+                  }),
                 ),
               ),
           ],

@@ -308,10 +308,13 @@ final reportsListProvider = FutureProvider<List<ReportMeta>>((ref) {
 });
 
 /// One report, keyed by `key|view`.
+/// A null [period] is the report's own default (this FY for all four).
 final reportProvider =
-    FutureProvider.family<ReportResult, ({String key, String? view})>((
-      ref,
-      arg,
-    ) {
-      return ref.watch(moneyRepositoryProvider).report(arg.key, view: arg.view);
+    FutureProvider.family<
+      ReportResult,
+      ({String key, String? view, String? period, int page})
+    >((ref, arg) {
+      return ref
+          .watch(moneyRepositoryProvider)
+          .report(arg.key, view: arg.view, period: arg.period, page: arg.page);
     });

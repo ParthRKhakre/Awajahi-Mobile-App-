@@ -13,6 +13,15 @@ to decide an upgrade, so it only ever increases.
   web's — with the driver's expense ledger and summary from the trip's
   expenses — and **Finalise** locks it and marks the trip's FM done. Memos
   are shared with the web either way. Only for roles that may see money.
+- **Report charts** (Money → Reports): each report opens with its headline
+  figures and bar charts, as on the web. Receivables shows the total owed,
+  overdue, not yet due and received this period, with ageing and who owes
+  the most; Trip P&L shows revenue, expenses, net, margin and the average
+  per trip, with P&L by trip; Driver advances shows what is still with the
+  drivers; Truck costs charts cost by lorry. Headline figures cover the whole
+  period; charts say when they show only the page on screen. Reports also
+  gained the web's period choice (this month, last month, last 3 months,
+  this FY…) and page arrows.
 
 ## 0.13.0+28 — 18 Oct 2026
 

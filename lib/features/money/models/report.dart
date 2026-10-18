@@ -140,6 +140,8 @@ class ReportResult {
     required this.columns,
     required this.rows,
     this.totals,
+    this.summary,
+    this.period,
     this.page = 1,
     this.totalPages = 1,
     this.totalRows = 0,
@@ -154,6 +156,14 @@ class ReportResult {
 
   /// The totals row, when the report declares one. Keyed by column.
   final Map<String, Object?>? totals;
+
+  /// What a report's own `summary()` adds — receivables has one, the others
+  /// do not. Kept raw; report_insights.dart reads it.
+  final Map<String, Object?>? summary;
+
+  /// The preset the server applied (`thisFY`, `lastMonth`…), or null for a
+  /// report with no period.
+  final String? period;
 
   final int page;
   final int totalPages;
@@ -193,6 +203,12 @@ class ReportResult {
       ],
       totals: res['totals'] is Map
           ? (res['totals'] as Map).map((k, v) => MapEntry(k.toString(), v))
+          : null,
+      summary: res['summary'] is Map
+          ? (res['summary'] as Map).map((k, v) => MapEntry(k.toString(), v))
+          : null,
+      period: res['period'] is Map
+          ? (res['period'] as Map)['preset']?.toString()
           : null,
       page: _int(pagination['page'], 1),
       totalPages: _int(pagination['totalPages'], 1),
