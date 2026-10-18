@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/error/api_error.dart';
 import '../../../core/money/money.dart';
@@ -7,6 +8,8 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/time/ist.dart';
 import '../../../ui/widgets/states.dart';
+import '../../auth/auth_controller.dart';
+import '../../auth/session.dart';
 import '../models/money_overview.dart';
 import '../money_controller.dart';
 
@@ -117,6 +120,19 @@ class _ApprovalsScreenState extends ConsumerState<ApprovalsScreen> {
       appBar: AppBar(
         title: const Text('To approve'),
         actions: [
+          // F-157. A statement's lines arrive here as drafts.
+          if (ref.watch(accessProvider).can(Res.expenses, Act.create) &&
+              ref.watch(accessProvider).canSeeBankDetails)
+            IconButton(
+              tooltip: 'Import a bank statement',
+              icon: const Icon(Icons.upload_file_outlined),
+              onPressed: _busy
+                  ? null
+                  : () async {
+                      await context.push('/money/import');
+                      ref.invalidate(draftsProvider);
+                    },
+            ),
           if (rows.isNotEmpty)
             TextButton(
               onPressed: _busy

@@ -37,6 +37,12 @@ enum ApiErrorCode {
   idempotencyKeyInvalid('IDEMPOTENCY_KEY_INVALID'),
   idempotencyKeyReused('IDEMPOTENCY_KEY_REUSED'),
 
+  // ── files ─────────────────────────────────────────────────────────────
+  /// A locked bank-statement PDF (`/expenses/parse-statement`, a 401). Named
+  /// so the auth interceptor does not mistake it for an expired session and
+  /// retry an upload that cannot be resent.
+  passwordRequired('PASSWORD_REQUIRED'),
+
   // ── throttling ────────────────────────────────────────────────────────
   rateLimited('RATE_LIMITED'),
 

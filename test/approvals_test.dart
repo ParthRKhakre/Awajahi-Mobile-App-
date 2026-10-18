@@ -1,5 +1,7 @@
 import 'package:awajahi/core/money/money.dart';
 import 'package:awajahi/core/theme/app_theme.dart';
+import 'package:awajahi/features/auth/auth_controller.dart';
+import 'package:awajahi/features/auth/session.dart';
 import 'package:awajahi/features/money/models/money_overview.dart';
 import 'package:awajahi/features/money/money_controller.dart';
 import 'package:awajahi/features/money/screens/approvals_screen.dart';
@@ -53,7 +55,10 @@ class FakeMoney implements MoneyRepository {
 Future<void> pump(WidgetTester tester, FakeMoney money) async {
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [moneyRepositoryProvider.overrideWithValue(money)],
+      overrides: [
+        moneyRepositoryProvider.overrideWithValue(money),
+        accessProvider.overrideWithValue(SessionAccess.none),
+      ],
       child: MaterialApp(
         theme: buildAppTheme(Brightness.dark),
         home: const ApprovalsScreen(),

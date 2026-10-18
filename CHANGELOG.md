@@ -3,6 +3,14 @@
 Versions are `major.minor.patch+build`. The build number is what Android uses
 to decide an upgrade, so it only ever increases.
 
+## Unreleased — 0.15.0 (backlog)
+
+- **Import a bank statement** (Money → To approve → import): choose the
+  account and the statement — CSV, Excel or PDF, even a locked PDF (it asks
+  for the password) — and the server reads every line. Untick what is not the
+  business's; the rest arrive in To approve as drafts, money out as expenses
+  and money in as payments, and nothing is on the books until approved.
+
 ## 0.14.0+29 — 18 Oct 2026
 
 **Reports and tools.** The freight memo, report charts and downloads, the

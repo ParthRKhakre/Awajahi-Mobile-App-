@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/db/database.dart';
@@ -9,6 +11,7 @@ import '../auth/auth_controller.dart';
 import 'models/bank_account.dart';
 import 'models/money_overview.dart';
 import 'models/report.dart';
+import 'models/statement_import.dart';
 
 /// F6-01 … F6-06.
 class MoneyRepository {
@@ -95,6 +98,40 @@ class MoneyRepository {
             a,
     ];
   }
+
+  /// F-157. Reads a statement without saving anything. A locked PDF comes
+  /// back as [ApiErrorCode.passwordRequired]; send it again with [password].
+  /// Reading can take a while — a scanned PDF goes through the AI.
+  Future<List<StatementLine>> parseStatement(
+    File file, {
+    String? password,
+  }) async {
+    final res = await _api.postMultipart<Map<dynamic, dynamic>>(
+      '/expenses/parse-statement',
+      file: file,
+      fileField: 'file',
+      fields: {'password': ?password},
+      contentType: statementMime(file.path),
+      receiveTimeout: const Duration(minutes: 3),
+    );
+    return StatementLine.decodeAll(res['transactions']);
+  }
+
+  /// F-157. `POST /expenses/confirm-import`: every ticked line becomes a
+  /// draft against [bankAccountId], waiting in To approve.
+  ///
+  /// Not idempotent on the server — sending it twice makes every draft
+  /// twice — so callers do not retry it on their own.
+  Future<void> confirmStatement(
+    String bankAccountId,
+    List<StatementLine> lines,
+  ) => _api.post<dynamic>(
+    '/expenses/confirm-import',
+    body: {
+      'bank_account_id': bankAccountId,
+      'transactions': [for (final l in lines) l.toJson()],
+    },
+  );
 
   /// F-147. Everything waiting for approval, money in and out, expenses and
   /// payments together — statement imports and the rest, as the web's
