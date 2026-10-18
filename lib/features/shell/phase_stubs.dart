@@ -129,6 +129,7 @@ class PhaseStub extends ConsumerWidget {
             const SizedBox(height: Space.s3),
             const _CompanyTile(),
             const _BankAccountsTile(),
+            const _ToolsTile(),
             const _TeamTile(),
             const SizedBox(height: Space.s3),
             const _InventoryTile(),
@@ -300,6 +301,61 @@ class _BankAccountsTile extends ConsumerWidget {
                       const SizedBox(height: 2),
                       Text(
                         'The accounts payments and transfers go through',
+                        style: t.caption.copyWith(color: c.textMuted),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(Icons.chevron_right, size: 20, color: c.textDim),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The way into Phase 10, and the only navigation on this screen.
+///
+/// Absent without `users:read`, which is the same answer `/team` gives to a
+/// deep link — the difference being that a hidden row is not a closed route,
+/// which is why the route carries its own guard as well.
+class _ToolsTile extends ConsumerWidget {
+  const _ToolsTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(accessProvider).canRead(Res.tools)) {
+      return const SizedBox.shrink();
+    }
+
+    final c = context.colors;
+    final t = context.text;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: Space.s3),
+      child: Card(
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => context.push('/tools'),
+          child: Padding(
+            padding: const EdgeInsets.all(Space.s4),
+            child: Row(
+              children: [
+                Icon(Icons.calculate_outlined, size: 20, color: c.primary),
+                const SizedBox(width: Space.s3),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Toll and diesel',
+                        style: t.bodyStrong.copyWith(color: c.text),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        "Tolls for a route, diesel for the run, today's fuel price",
                         style: t.caption.copyWith(color: c.textMuted),
                       ),
                     ],

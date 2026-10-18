@@ -39,6 +39,14 @@ to decide an upgrade, so it only ever increases.
   deletes the expense it booked or the document it filed, so deciding again
   does not count it twice (the web's undo leaves it behind: BE-34). Needs
   the delete permission for what it removes.
+- **Toll and diesel** (More → Toll and diesel): pick a route and the lorry's
+  axles to see the tolls, the plazas, the distance and the driving time; the
+  diesel for the run is worked out from the lorry's own mileage and price —
+  the price starts as today's where the run begins — and added to the tolls.
+  **Today's fuel price** looks up diesel and petrol for a city (or its
+  state). When the price service has no real figure the app says so: the
+  server makes one up from the place's name in that case, and always for
+  CNG (BE-35), so those are never shown.
 
 ## 0.13.0+28 — 18 Oct 2026
 
