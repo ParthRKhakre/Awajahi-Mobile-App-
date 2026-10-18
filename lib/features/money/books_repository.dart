@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/net/api_client.dart';
 import '../../core/providers.dart';
+import 'models/bill_links.dart';
 import 'models/books.dart';
+import 'models/money_overview.dart';
 import 'models/new_invoice.dart';
 
 /// Customer invoices, vendor bills, statements and the AI inbox.
@@ -191,6 +193,98 @@ class BooksRepository {
     },
     idempotencyKey: idempotencyKey,
   );
+
+  // ── F-148: what hangs off a bill ─────────────────────────────────────
+
+  /// An earlier bill with this number from this vendor, or null. Asked before
+  /// saving; a failed check is no reason to stop someone saving, so callers
+  /// treat an error as "not a duplicate".
+  Future<BillDuplicate?> checkDuplicate({
+    required String vendor,
+    required String number,
+  }) async {
+    final res = await _api.get<Map<dynamic, dynamic>>(
+      '/purchase-invoices/check-duplicate',
+      query: {'vendor_name': vendor, 'invoice_no': number},
+    );
+    return BillDuplicate.fromJson(res['data']);
+  }
+
+  /// The expenses linked to a bill and the trips it is for.
+  Future<BillLinks> billLinks(String id) async {
+    final res = await _api.get<Map<dynamic, dynamic>>(
+      '/purchase-invoices/${Uri.encodeComponent(id)}',
+    );
+    return BillLinks.fromJson(res['data']);
+  }
+
+  /// Recent money-out expenses that could have paid a bill: on the books,
+  /// not voided, and not already linked to one. The newest hundred — the
+  /// expense a bill is matched with is almost always recent.
+  Future<List<Transaction>> linkableExpenses() async {
+    final res = await _api.get<Map<dynamic, dynamic>>(
+      '/expenses',
+      query: {
+        'type': 'debit',
+        'limit': 100,
+        'exclude_statement_drafts': 'true',
+      },
+    );
+    return [
+      for (final t in TransactionPage.fromJson(res).rows)
+        if (t.kind == TxKind.expense &&
+            !t.draft &&
+            !t.voided &&
+            t.purchaseInvoiceId == null)
+          t,
+    ];
+  }
+
+  /// `POST /purchase-invoices/:id/link-expense`. The server adds the
+  /// expenses to what the bill counts as paid. Linking an id twice is a no-op.
+  Future<void> linkExpenses(String billId, List<String> expenseIds) =>
+      _api.post<dynamic>(
+        '/purchase-invoices/${Uri.encodeComponent(billId)}/link-expense',
+        body: {'expense_ids': expenseIds},
+      );
+
+  /// `POST /purchase-invoices/:id/unlink-expense`. The expense stays on the
+  /// books; the bill just stops counting it.
+  Future<void> unlinkExpense(String billId, String expenseId) =>
+      _api.post<dynamic>(
+        '/purchase-invoices/${Uri.encodeComponent(billId)}/unlink-expense',
+        body: {'expense_id': expenseId},
+      );
+
+  /// `POST /purchase-invoices/:id/create-expense` — pays the bill by logging
+  /// an expense against it, filed under the bill's category, lorry and first
+  /// trip.
+  ///
+  /// **Not idempotent on the server**: no key is accepted, and sending this
+  /// twice logs two expenses. Callers must not retry it blind.
+  Future<void> billToExpense(
+    String billId, {
+    required num amount,
+    required String mode,
+    required DateTime date,
+    String notes = '',
+  }) => _api.post<dynamic>(
+    '/purchase-invoices/${Uri.encodeComponent(billId)}/create-expense',
+    body: {
+      'amount': amount,
+      'payment_mode': mode,
+      'date': date.toUtc().toIso8601String(),
+      if (notes.isNotEmpty) 'notes': notes,
+    },
+  );
+
+  /// Hired-lorry trips, newest first, at most a hundred.
+  Future<List<MarketTrip>> marketTrips() async {
+    final res = await _api.get<Map<dynamic, dynamic>>(
+      '/purchase-invoices/market-trips',
+    );
+    return MarketTrip.decodeAll(res['data']);
+  }
 
   // ── statements (reports:read) ──────────────────────────────────────────
 

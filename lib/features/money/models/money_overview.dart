@@ -299,6 +299,8 @@ class Transaction {
     this.voided = false,
     this.draft = false,
     this.fromStatement = false,
+    this.purchaseInvoiceId,
+    this.vendor,
     this.attachments = const [],
   });
 
@@ -365,6 +367,12 @@ class Transaction {
 
   /// Read in from an imported bank statement rather than typed.
   final bool fromStatement;
+
+  /// The vendor bill this expense paid, when it is linked to one.
+  final String? purchaseInvoiceId;
+
+  /// Who was paid, when the expense names a vendor.
+  final String? vendor;
 
   /// The `attachments` array exactly as the server sent it.
   ///
@@ -436,6 +444,8 @@ class Transaction {
       voided: status == 'voided' || status == 'void',
       draft: status == 'draft',
       fromStatement: j['imported_from_statement'] == true,
+      purchaseInvoiceId: _str(j['purchase_invoice_id']),
+      vendor: _str(j['vendor_name']),
       attachments: [
         if (j['attachments'] case final List list)
           for (final a in list)

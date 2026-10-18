@@ -13,40 +13,45 @@ class SheetFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Container(
-      decoration: BoxDecoration(
-        color: c.surface3,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+    // A Material rather than a decorated box, so list tiles and switches in
+    // the sheet have somewhere to paint their ink.
+    return Material(
+      color: c.surface3,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
-      ),
-      child: SafeArea(
-        top: false,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(
-            Space.gutter,
-            Space.s3,
-            Space.gutter,
-            Space.s5,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: c.textMuted.withValues(alpha: 0.4),
-                    borderRadius: Radii.pillBorder,
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(context).viewInsets.bottom,
+        ),
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(
+              Space.gutter,
+              Space.s3,
+              Space.gutter,
+              Space.s5,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: c.textMuted.withValues(alpha: 0.4),
+                      borderRadius: Radii.pillBorder,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: Space.s5),
-              ...children,
-            ],
+                const SizedBox(height: Space.s5),
+                ...children,
+              ],
+            ),
           ),
         ),
       ),

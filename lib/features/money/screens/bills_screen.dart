@@ -17,7 +17,9 @@ import '../../../ui/widgets/states.dart';
 import '../../auth/auth_controller.dart';
 import '../../auth/session.dart';
 import '../books_repository.dart';
+import '../models/bill_links.dart';
 import '../models/books.dart';
+import '../models/money_overview.dart';
 import '../widgets/sheet_frame.dart';
 
 /// Keyed by shop: null is every bill, a shop id is that shop's.
@@ -263,6 +265,15 @@ class _BillSheetState extends ConsumerState<_BillSheet> {
   bool _busy = false;
   final _retry = RetryToken();
 
+  /// Log the payment as an expense against the bill (create-expense), rather
+  /// than only marking it paid. On whenever the role may log expenses.
+  late bool _asExpense = ref
+      .read(permissionsProvider)
+      .can(Res.expenses, Act.create);
+  late final Future<BillLinks> _links = ref
+      .read(booksRepositoryProvider)
+      .billLinks(widget.bill.id);
+
   static String _plain(Money m) {
     final r = m.paise / 100;
     return r == r.roundToDouble() ? r.toInt().toString() : r.toStringAsFixed(2);
@@ -280,12 +291,14 @@ class _BillSheetState extends ConsumerState<_BillSheet> {
   bool get _ok {
     final m = _money;
     return !_busy &&
+        (!_asExpense || expenseModeFor(_mode) != null) &&
         m != null &&
         m.paise > 0 &&
         m.paise <= widget.bill.balance.paise;
   }
 
   Future<void> _pay() async {
+    if (_asExpense) return _payAsExpense();
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
     final rupees = _money!.paise / 100;
@@ -330,11 +343,190 @@ class _BillSheetState extends ConsumerState<_BillSheet> {
     }
   }
 
+  /// create-expense has no idempotency key, so a timeout is not retried:
+  /// the sheet closes and says to look before trying again.
+  Future<void> _payAsExpense() async {
+    setState(() => _busy = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final nav = Navigator.of(context);
+    final b = widget.bill;
+    try {
+      await ref
+          .read(booksRepositoryProvider)
+          .billToExpense(
+            b.id,
+            amount: _money!.paise / 100,
+            mode: expenseModeFor(_mode)!,
+            date: _date,
+            notes: _ref.text.trim().isEmpty
+                ? ''
+                : 'Payment for bill ${b.number} (${b.vendor}) · '
+                      'ref ${_ref.text.trim()}',
+          );
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            'Paid ${_money!.format()} to ${b.vendor} and logged it as an '
+            'expense.',
+          ),
+        ),
+      );
+      nav.pop(true);
+    } on ApiError catch (e) {
+      if (!mounted) return;
+      if (e.isTransport) {
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text(
+              'No signal — it may or may not have gone through. Open the '
+              'bill again and check what paid it before trying again.',
+            ),
+          ),
+        );
+        nav.pop(true);
+        return;
+      }
+      setState(() => _busy = false);
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
+  Future<void> _linkChange(Future<void> Function() call, String done) async {
+    setState(() => _busy = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final nav = Navigator.of(context);
+    try {
+      await call();
+      messenger.showSnackBar(SnackBar(content: Text(done)));
+      nav.pop(true);
+    } on ApiError catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            e.isTransport ? 'No signal. Nothing changed.' : e.message,
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _unlink(LinkedExpense e) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Unlink this expense?'),
+        content: Text(
+          'The ${e.amount.format()} expense stays on the books; this bill '
+          'just stops counting it as paid.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Unlink'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    await _linkChange(
+      () =>
+          ref.read(booksRepositoryProvider).unlinkExpense(widget.bill.id, e.id),
+      'Unlinked.',
+    );
+  }
+
+  Future<void> _link() async {
+    final ids = await showModalBottomSheet<List<String>>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (_) => LinkExpenseSheet(bill: widget.bill),
+    );
+    if (ids == null || ids.isEmpty || !mounted) return;
+    await _linkChange(
+      () => ref.read(booksRepositoryProvider).linkExpenses(widget.bill.id, ids),
+      ids.length == 1 ? 'Expense linked.' : '${ids.length} expenses linked.',
+    );
+  }
+
+  Widget _linked(BuildContext context, bool canEdit) {
+    final c = context.colors;
+    final t = context.text;
+    return FutureBuilder<BillLinks>(
+      future: _links,
+      builder: (context, snap) {
+        final links = snap.data;
+        if (links == null) return const SizedBox.shrink();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (links.expenses.isNotEmpty) ...[
+              const SizedBox(height: Space.s4),
+              Text('PAID BY', style: t.eyebrow.copyWith(color: c.textMuted)),
+              for (final e in links.expenses)
+                ListTile(
+                  key: ValueKey('linked-${e.id}'),
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  title: Text(
+                    [?e.title, ?e.txnNo].join(' · '),
+                    style: t.body.copyWith(
+                      color: e.voided ? c.textDim : c.text,
+                      decoration: e.voided ? TextDecoration.lineThrough : null,
+                    ),
+                  ),
+                  subtitle: e.date == null
+                      ? null
+                      : Text(
+                          shortDate(e.date!),
+                          style: t.caption.copyWith(color: c.textMuted),
+                        ),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(e.amount.format(), style: t.bodyStrong),
+                      if (canEdit)
+                        IconButton(
+                          tooltip: 'Unlink',
+                          icon: const Icon(Icons.link_off, size: 18),
+                          onPressed: _busy ? null : () => _unlink(e),
+                        ),
+                    ],
+                  ),
+                ),
+            ],
+            if (canEdit && widget.bill.canPay) ...[
+              const SizedBox(height: Space.s2),
+              TextButton.icon(
+                onPressed: _busy ? null : _link,
+                icon: const Icon(Icons.add_link, size: 18),
+                label: const Text('Link an expense that paid it'),
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final t = context.text;
     final b = widget.bill;
+    final canLogExpense = ref
+        .watch(permissionsProvider)
+        .can(Res.expenses, Act.create);
+    final canEditLinks = ref
+        .watch(permissionsProvider)
+        .can(Res.invoices, Act.update);
     final canPay =
         b.canPay &&
         ref.watch(permissionsProvider).can(Res.invoices, Act.update);
@@ -365,6 +557,7 @@ class _BillSheetState extends ConsumerState<_BillSheet> {
           const SizedBox(height: Space.s2),
           Text(b.description!, style: t.body.copyWith(color: c.textMuted)),
         ],
+        if (!_paying) _linked(context, canEditLinks),
         if (canPay && !_paying) ...[
           const SizedBox(height: Space.s5),
           SizedBox(
@@ -397,13 +590,32 @@ class _BillSheetState extends ConsumerState<_BillSheet> {
             runSpacing: Space.s2,
             children: [
               for (final (wire, label) in billPaymentModes)
-                ChoiceChip(
-                  label: Text(label),
-                  selected: wire == _mode,
-                  onSelected: (_) => setState(() => _mode = wire),
-                ),
+                if (!_asExpense || expenseModeFor(wire) != null)
+                  ChoiceChip(
+                    label: Text(label),
+                    selected: wire == _mode,
+                    onSelected: (_) => setState(() => _mode = wire),
+                  ),
             ],
           ),
+          if (canLogExpense)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _asExpense,
+              onChanged: _busy
+                  ? null
+                  : (v) => setState(() {
+                      _asExpense = v;
+                      if (v && expenseModeFor(_mode) == null) {
+                        _mode = 'bank_transfer';
+                      }
+                    }),
+              title: const Text('Log it as an expense too'),
+              subtitle: Text(
+                "Filed under the bill's category, lorry and trip.",
+                style: t.caption.copyWith(color: c.textMuted),
+              ),
+            ),
           const SizedBox(height: Space.s3),
           TextField(
             controller: _ref,
@@ -439,11 +651,12 @@ class _BillSheetState extends ConsumerState<_BillSheet> {
             ),
           ),
           const SizedBox(height: Space.s2),
-          Text(
-            'This marks the bill paid. It does not log an expense; record '
-            'the money going out in Transactions as usual.',
-            style: t.caption.copyWith(color: c.textDim),
-          ),
+          if (!_asExpense)
+            Text(
+              'This marks the bill paid. It does not log an expense; record '
+              'the money going out in Transactions as usual.',
+              style: t.caption.copyWith(color: c.textDim),
+            ),
         ],
       ],
     );
@@ -472,6 +685,9 @@ class _BillFormScreenState extends ConsumerState<BillFormScreen> {
   final _taxable = TextEditingController();
   final _notes = TextEditingController();
   BillCategory _category = BillCategory.truckHire;
+
+  /// Hired-lorry trips the bill is for — `trip_ids`. Truck hire only.
+  List<MarketTrip> _trips = const [];
   num _gstRate = 0;
   DateTime _date = DateTime.now();
   DateTime? _due;
@@ -572,10 +788,78 @@ class _BillFormScreenState extends ConsumerState<BillFormScreen> {
     return Money.fromPaise((b + b * _gstRate / 100).round());
   }
 
+  /// Asks the server whether this bill is already in. A failed check never
+  /// blocks the save — it only exists to catch a slip.
+  Future<bool> _notADuplicate() async {
+    final number = _number.text.trim();
+    if (number.isEmpty) return true;
+    BillDuplicate? dup;
+    try {
+      dup = await ref
+          .read(booksRepositoryProvider)
+          .checkDuplicate(vendor: _vendor.text.trim(), number: number);
+    } on ApiError {
+      return true;
+    }
+    if (dup == null || !mounted) return true;
+    final d = dup;
+    final again = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Already added?'),
+        content: Text(
+          [
+            'Bill ${d.number} from ${d.vendor} is already saved',
+            if (d.date case final on?) ', dated ${longDate(on)}',
+            ', for ${d.total.format()}. Saving again counts it twice.',
+          ].join(),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text("Don't save"),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Save anyway'),
+          ),
+        ],
+      ),
+    );
+    return again == true;
+  }
+
+  Future<void> _pickTrips() async {
+    final picked = await showModalBottomSheet<List<MarketTrip>>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (_) => MarketTripSheet(initial: {for (final t in _trips) t.id}),
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _trips = picked;
+      // Fill what the trips settle, but never over something typed.
+      final hire = Money.sum(picked.map((t) => t.hireCost));
+      if (_taxable.text.trim().isEmpty && hire.paise > 0) {
+        _taxable.text = hire.toJson().replaceAll(RegExp(r'\.00$'), '');
+      }
+      final lorries = {for (final t in picked) ?t.truckNo};
+      if (_truck.text.trim().isEmpty && lorries.length == 1) {
+        _truck.text = lorries.single;
+      }
+    });
+  }
+
   Future<void> _save() async {
     if (!(_form.currentState?.validate() ?? false)) return;
     setState(() => _saving = true);
     final messenger = ScaffoldMessenger.of(context);
+    if (!await _notADuplicate()) {
+      if (mounted) setState(() => _saving = false);
+      return;
+    }
     final rupees = _base!.paise / 100;
     final body = <String, dynamic>{
       'vendor_name': _vendor.text.trim(),
@@ -584,6 +868,8 @@ class _BillFormScreenState extends ConsumerState<BillFormScreen> {
       'invoice_date': _date.toUtc().toIso8601String(),
       'due_date': ?_due?.toUtc().toIso8601String(),
       'category': _category.wire,
+      if (_category == BillCategory.truckHire && _trips.isNotEmpty)
+        'trip_ids': [for (final t in _trips) t.id],
       if (_truck.text.trim().isNotEmpty)
         'truck_no': _truck.text.trim().toUpperCase().replaceAll(' ', ''),
       // No line items: the server builds one from these.
@@ -708,6 +994,20 @@ class _BillFormScreenState extends ConsumerState<BillFormScreen> {
                   ),
               ],
             ),
+            if (_category == BillCategory.truckHire) ...[
+              const SizedBox(height: Space.s2),
+              OutlinedButton.icon(
+                onPressed: _saving ? null : _pickTrips,
+                icon: const Icon(Icons.local_shipping_outlined, size: 18),
+                label: Text(
+                  _trips.isEmpty
+                      ? 'Pick the hired-lorry trips (optional)'
+                      : _trips.length == 1
+                      ? 'For trip ${_trips.single.number ?? _trips.single.id}'
+                      : 'For ${_trips.length} trips',
+                ),
+              ),
+            ],
             const SizedBox(height: Space.s3),
             TextFormField(
               controller: _taxable,
@@ -824,6 +1124,233 @@ class _BillFormScreenState extends ConsumerState<BillFormScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Recent expenses that could have paid [bill], to tick and link. The same
+/// vendor's come first, since that is nearly always the one.
+class LinkExpenseSheet extends ConsumerStatefulWidget {
+  const LinkExpenseSheet({super.key, required this.bill});
+
+  final VendorBill bill;
+
+  @override
+  ConsumerState<LinkExpenseSheet> createState() => _LinkExpenseSheetState();
+}
+
+class _LinkExpenseSheetState extends ConsumerState<LinkExpenseSheet> {
+  late final Future<List<Transaction>> _rows = ref
+      .read(booksRepositoryProvider)
+      .linkableExpenses();
+  final _picked = <String>{};
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = context.text;
+    return FutureBuilder<List<Transaction>>(
+      future: _rows,
+      builder: (context, snap) {
+        if (snap.hasError) {
+          return Padding(
+            padding: const EdgeInsets.all(Space.s6),
+            child: Text(
+              "Couldn't load the expenses.",
+              style: t.body.copyWith(color: c.textMuted),
+            ),
+          );
+        }
+        final rows = snap.data;
+        if (rows == null) {
+          return const Padding(
+            padding: EdgeInsets.all(Space.s6),
+            child: Center(child: CircularProgressIndicator()),
+          );
+        }
+        final ordered = rankForBill(rows, widget.bill);
+        final total = Money.sum(
+          rows.where((r) => _picked.contains(r.id)).map((r) => r.amount),
+        );
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                Space.s4,
+                0,
+                Space.s4,
+                Space.s2,
+              ),
+              child: Text(
+                'Which expense paid ${widget.bill.vendor}?',
+                style: t.titleM.copyWith(color: c.text),
+              ),
+            ),
+            if (ordered.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(Space.s6),
+                child: Text(
+                  'No recent expense is free to link. Each can pay one bill.',
+                  style: t.body.copyWith(color: c.textMuted),
+                ),
+              )
+            else
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    for (final r in ordered)
+                      CheckboxListTile(
+                        key: ValueKey('linkable-${r.id}'),
+                        value: _picked.contains(r.id),
+                        onChanged: (v) => setState(() {
+                          v == true ? _picked.add(r.id) : _picked.remove(r.id);
+                        }),
+                        controlAffinity: ListTileControlAffinity.leading,
+                        title: Text(r.title),
+                        subtitle: Text(
+                          [
+                            if (r.date case final d?) shortDate(d),
+                            ?r.attachedTo,
+                            ?r.txnNo,
+                          ].join(' · '),
+                          style: t.caption.copyWith(color: c.textMuted),
+                        ),
+                        secondary: Text(r.amount.format(), style: t.bodyStrong),
+                      ),
+                  ],
+                ),
+              ),
+            Padding(
+              padding: const EdgeInsets.all(Space.s4),
+              child: FilledButton(
+                onPressed: _picked.isEmpty
+                    ? null
+                    : () => Navigator.pop(context, _picked.toList()),
+                child: Text(
+                  _picked.isEmpty
+                      ? 'Pick an expense'
+                      : 'Link ${_picked.length} · ${total.format()}',
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Hired-lorry trips to put on a truck-hire bill. Returns the ticked ones.
+class MarketTripSheet extends ConsumerStatefulWidget {
+  const MarketTripSheet({super.key, this.initial = const {}});
+
+  final Set<String> initial;
+
+  @override
+  ConsumerState<MarketTripSheet> createState() => _MarketTripSheetState();
+}
+
+class _MarketTripSheetState extends ConsumerState<MarketTripSheet> {
+  late final Future<List<MarketTrip>> _trips = ref
+      .read(booksRepositoryProvider)
+      .marketTrips();
+  late final _picked = {...widget.initial};
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = context.text;
+    return FutureBuilder<List<MarketTrip>>(
+      future: _trips,
+      builder: (context, snap) {
+        if (snap.hasError) {
+          return Padding(
+            padding: const EdgeInsets.all(Space.s6),
+            child: Text(
+              "Couldn't load the trips.",
+              style: t.body.copyWith(color: c.textMuted),
+            ),
+          );
+        }
+        final trips = snap.data;
+        if (trips == null) {
+          return const Padding(
+            padding: EdgeInsets.all(Space.s6),
+            child: Center(child: CircularProgressIndicator()),
+          );
+        }
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                Space.s4,
+                0,
+                Space.s4,
+                Space.s2,
+              ),
+              child: Text(
+                'Which trips is this bill for?',
+                style: t.titleM.copyWith(color: c.text),
+              ),
+            ),
+            if (trips.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(Space.s6),
+                child: Text(
+                  'No trips on a hired lorry yet.',
+                  style: t.body.copyWith(color: c.textMuted),
+                ),
+              )
+            else
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    for (final trip in trips)
+                      CheckboxListTile(
+                        key: ValueKey('market-${trip.id}'),
+                        value: _picked.contains(trip.id),
+                        onChanged: (v) => setState(() {
+                          v == true
+                              ? _picked.add(trip.id)
+                              : _picked.remove(trip.id);
+                        }),
+                        controlAffinity: ListTileControlAffinity.leading,
+                        title: Text([?trip.number, ?trip.truckNo].join(' · ')),
+                        subtitle: Text(
+                          [
+                            ?trip.route,
+                            if (trip.date case final d?) shortDate(d),
+                          ].join(' · '),
+                          style: t.caption.copyWith(color: c.textMuted),
+                        ),
+                        secondary: trip.hireCost.isZero
+                            ? null
+                            : Text(trip.hireCost.format(), style: t.bodyStrong),
+                      ),
+                  ],
+                ),
+              ),
+            Padding(
+              padding: const EdgeInsets.all(Space.s4),
+              child: FilledButton(
+                onPressed: () => Navigator.pop(context, [
+                  for (final trip in trips)
+                    if (_picked.contains(trip.id)) trip,
+                ]),
+                child: Text(
+                  _picked.isEmpty ? 'No trips' : 'Use ${_picked.length}',
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

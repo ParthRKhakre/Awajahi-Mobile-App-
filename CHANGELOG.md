@@ -23,6 +23,15 @@ to decide an upgrade, so it only ever increases.
   (or Select all) and **Approve** puts them on the books in one go, or
   **Reject** deletes them; the bar shows how much is going out and coming in
   before you decide. Needs the role that may update expenses, as on the web.
+- **Vendor bill extras** (Money → Vendor bills): saving a bill whose
+  number the vendor already has asks first ("Already added?"). A lorry-hire
+  bill can name the hired-lorry trips it is for; picking them fills the
+  amount and lorry when those are blank. A bill shows the expenses that paid
+  it, each can be unlinked, and **Link an expense that paid it** offers recent
+  unlinked expenses with the vendor's first. **Record a payment** now logs
+  the expense too by default (switch it off to only mark the bill paid). That
+  call cannot be safely repeated on the server, so after a dropped signal the
+  app says to check the bill rather than retrying (BE-31).
 
 ## 0.12.0+27 — 18 Oct 2026
 
