@@ -3,6 +3,17 @@
 Versions are `major.minor.patch+build`. The build number is what Android uses
 to decide an upgrade, so it only ever increases.
 
+## Unreleased — 0.14.0 (reports and tools)
+
+- **Freight memo** (a trip → the memo icon): make the trip's freight memo
+  (FM) on the phone. It fills in the company, challan/FM number, route,
+  lorry, driver, freight (the hire cost on a hired lorry), advance, materials
+  and the loading and unloading times; every field can be changed. **Save
+  draft** keeps it for later, **PDF** shares an A4 memo laid out like the
+  web's — with the driver's expense ledger and summary from the trip's
+  expenses — and **Finalise** locks it and marks the trip's FM done. Memos
+  are shared with the web either way. Only for roles that may see money.
+
 ## 0.13.0+28 — 18 Oct 2026
 
 **Onboarding and money admin.** Sign up from the phone, the company's bank

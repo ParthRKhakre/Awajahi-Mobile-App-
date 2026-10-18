@@ -16,6 +16,7 @@ import '../../auth/session.dart';
 import '../../documents/document_controller.dart';
 import '../../documents/models/document.dart';
 import '../../print/screens/bilty_screen.dart';
+import 'fm_screen.dart';
 import '../models/trip.dart';
 import '../trip_controller.dart';
 import '../widgets/trip_bits.dart';
@@ -112,6 +113,18 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
           style: context.text.titleM.copyWith(fontSize: 15).tnum,
         ),
         actions: [
+          // F-150. Freight, advance and expenses are on it, so only for a
+          // role that may see money.
+          if (ref.watch(accessProvider).canSeeMoney)
+            IconButton(
+              tooltip: 'Freight memo',
+              icon: const Icon(Icons.description_outlined),
+              onPressed: () => Navigator.of(context, rootNavigator: true).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => FreightMemosScreen(trip: trip),
+                ),
+              ),
+            ),
           IconButton(
             tooltip: 'Bilty',
             icon: const Icon(Icons.receipt_long_outlined),
