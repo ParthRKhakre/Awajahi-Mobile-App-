@@ -62,6 +62,7 @@ import '../features/shell/app_shell.dart';
 import '../features/capture/screens/split_expense_screen.dart';
 import '../features/company/screens/company_settings_screen.dart';
 import '../features/money/screens/bank_accounts_screen.dart';
+import '../features/home/screens/activity_log_screen.dart';
 import '../features/team/screens/invite_member_screen.dart';
 import '../features/team/screens/team_screen.dart';
 import '../features/shell/phase_stubs.dart';
@@ -234,6 +235,17 @@ final routerProvider = Provider<GoRouter>((ref) {
           allow: (a) => a.canRead(Res.companySettings),
           what: 'company settings',
           child: const CompanySettingsScreen(),
+        ),
+      ),
+
+      // F-153. Home → Recent activity → See all. The same gate as the
+      // server's route.
+      GoRoute(
+        path: '/activity',
+        builder: (_, _) => _Guard(
+          allow: (a) => a.canRead(Res.dashboard),
+          what: 'the activity log',
+          child: const ActivityLogScreen(),
         ),
       ),
 

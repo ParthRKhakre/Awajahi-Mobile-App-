@@ -28,6 +28,11 @@ to decide an upgrade, so it only ever increases.
   figures, every row (up to 2,000, fetched 200 at a time) and the totals.
   Each opens the share sheet, for WhatsApp, email or Files. For roles that
   may export reports.
+- **Activity log** (Home → Recent activity → See all): everything the
+  server has recorded for the company, newest first, with who did it —
+  search it, filter by kind, and it loads more as you scroll. Today the
+  server records invoice events only; the other filters say so rather than
+  looking broken.
 
 ## 0.13.0+28 — 18 Oct 2026
 

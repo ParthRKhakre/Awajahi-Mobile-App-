@@ -930,7 +930,16 @@ class _ActivityFeed extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(2, Space.s5, 2, Space.s2),
-          child: Text('Recent activity', style: t.titleM),
+          child: Row(
+            children: [
+              Expanded(child: Text('Recent activity', style: t.titleM)),
+              // F-153. The feed shows the latest few; the log has them all.
+              TextButton(
+                onPressed: () => context.push('/activity'),
+                child: const Text('See all'),
+              ),
+            ],
+          ),
         ),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: Space.s4),
