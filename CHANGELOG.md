@@ -3,7 +3,16 @@
 Versions are `major.minor.patch+build`. The build number is what Android uses
 to decide an upgrade, so it only ever increases.
 
-## Unreleased — 0.15.0 (backlog)
+## 0.15.0+30 — 18 Oct 2026
+
+**The web-parity backlog.** Bank statement import, bulk import from Excel
+(and deleting several lorries), bulk trip upload, custom roles, and
+inventory history and checklists. Works with backend `main` as of PR #72
+(f88743a); no server change needed. Server issues found: BE-37 (anyone who
+may edit roles can give themselves everything — urgent before staff get
+that grant), BE-38 (the web's inventory reports have no server), BE-39
+(premium is granted free to whoever asks; the phone's upgrade, F-162, is
+held for a decision).
 
 - **Import a bank statement** (Money → To approve → import): choose the
   account and the statement — CSV, Excel or PDF, even a locked PDF (it asks
