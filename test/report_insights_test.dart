@@ -208,6 +208,7 @@ class _FakeMoney implements MoneyRepository {
     String? view,
     String? period,
     int page = 1,
+    int? limit,
   }) async => answer(period);
 
   @override

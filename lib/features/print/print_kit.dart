@@ -50,12 +50,16 @@ abstract final class PrintKit {
   }
 
   /// Writes [bytes] to the cache directory and opens the share sheet.
-  static Future<File> share(Uint8List bytes, String fileName) async {
+  static Future<File> share(
+    Uint8List bytes,
+    String fileName, {
+    String mimeType = 'application/pdf',
+  }) async {
     final file = await save(bytes, fileName);
     await SharePlus.instance.share(
       ShareParams(
-        files: [XFile(file.path, mimeType: 'application/pdf')],
-        subject: fileName.replaceAll('.pdf', ''),
+        files: [XFile(file.path, mimeType: mimeType)],
+        subject: fileName.replaceAll(RegExp(r'\.(pdf|xlsx|csv)$'), ''),
       ),
     );
     return file;

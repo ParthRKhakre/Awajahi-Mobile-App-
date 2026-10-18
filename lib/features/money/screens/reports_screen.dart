@@ -1,12 +1,17 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/error/api_error.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../ui/widgets/states.dart';
 import '../../auth/auth_controller.dart';
 import '../../auth/session.dart';
+import '../../print/print_kit.dart';
+import '../../print/report_pdf.dart';
 import '../models/report.dart';
 import '../models/report_insights.dart';
 import '../money_controller.dart';
@@ -168,6 +173,77 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
   /// Null is the report's own default period.
   String? _period;
   int _page = 1;
+  bool _exporting = false;
+
+  /// F-152. Excel and CSV are built by the server (all rows, in the
+  /// background for a big report); the PDF is drawn here from the rows.
+  Future<void> _chooseExport(ReportResult r) async {
+    final format = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final (f, label, icon, sub) in const [
+              ('xlsx', 'Excel', Icons.table_chart_outlined, 'Every row'),
+              ('csv', 'CSV', Icons.description_outlined, 'Every row'),
+              ('pdf', 'PDF', Icons.picture_as_pdf_outlined, 'Up to 2,000 rows'),
+            ])
+              ListTile(
+                leading: Icon(icon),
+                title: Text(label),
+                subtitle: Text(sub),
+                onTap: () => Navigator.pop(ctx, f),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (format == null || !mounted) return;
+    setState(() => _exporting = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final repo = ref.read(moneyRepositoryProvider);
+    try {
+      if (format == 'pdf') {
+        final all = await repo.allRows(r.key, view: _view, period: _period);
+        final bytes = await buildReportPdf(
+          report: all.first,
+          rows: all.rows,
+          companyName: ref.read(sessionProvider)?.activeMembership?.companyName,
+        );
+        await PrintKit.share(bytes, reportFileName(r.key, 'pdf'));
+      } else {
+        final bytes = await repo.exportReport(
+          r.key,
+          format: format,
+          view: _view,
+          period: _period,
+        );
+        await PrintKit.share(
+          Uint8List.fromList(bytes),
+          reportFileName(r.key, format),
+          mimeType: format == 'csv'
+              ? 'text/csv'
+              : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        );
+      }
+    } on ApiError catch (e) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            e.isTransport ? 'No signal. Nothing was downloaded.' : e.message,
+          ),
+        ),
+      );
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text("Couldn't make the file. Try again.")),
+      );
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
 
   ({String key, String? view, String? period, int page}) get _arg =>
       (key: widget.reportKey, view: _view, period: _period, page: _page);
@@ -202,6 +278,23 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
           onPressed: () => context.pop(),
         ),
         title: Text(async.valueOrNull?.label ?? 'Report'),
+        actions: [
+          if (ref.watch(accessProvider).can(Res.reports, Act.export) &&
+              async.hasValue)
+            _exporting
+                ? const Padding(
+                    padding: EdgeInsets.all(Space.s4),
+                    child: SizedBox.square(
+                      dimension: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  )
+                : IconButton(
+                    tooltip: 'Download',
+                    icon: const Icon(Icons.download_outlined),
+                    onPressed: () => _chooseExport(async.requireValue),
+                  ),
+        ],
       ),
       body: async.when(
         loading: () => ListView(

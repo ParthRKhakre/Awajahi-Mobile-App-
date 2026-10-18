@@ -22,6 +22,12 @@ to decide an upgrade, so it only ever increases.
   period; charts say when they show only the page on screen. Reports also
   gained the web's period choice (this month, last month, last 3 months,
   this FY…) and page arrows.
+- **Download a report** (any report → download): **Excel** or **CSV** of
+  every row, made by the server — a big report is built in the background
+  and arrives when ready — or a **PDF** drawn on the phone with the headline
+  figures, every row (up to 2,000, fetched 200 at a time) and the totals.
+  Each opens the share sheet, for WhatsApp, email or Files. For roles that
+  may export reports.
 
 ## 0.13.0+28 — 18 Oct 2026
 

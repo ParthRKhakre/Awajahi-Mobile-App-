@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:cookie_jar/cookie_jar.dart';
@@ -240,6 +241,68 @@ class ApiClient {
       throw ApiError.from(e);
     }
     return _unwrap<T>(res);
+  }
+
+  /// GET an endpoint that answers either with a file or with JSON — the
+  /// report export sends the spreadsheet itself for a small report and a
+  /// `202 { job_id }` for a large one. The body comes back as bytes either
+  /// way; [json] is the decoded body when the server said it was JSON.
+  ///
+  /// An error status still throws [ApiError], decoded from its JSON body.
+  Future<({int status, List<int> bytes, Map<dynamic, dynamic>? json})>
+  getFileOrJson(String path, {Map<String, dynamic>? query}) async {
+    final Response<List<int>> res;
+    try {
+      res = await _dio.get<List<int>>(
+        path,
+        queryParameters: query,
+        options: Options(
+          responseType: ResponseType.bytes,
+          receiveTimeout: const Duration(seconds: 60),
+        ),
+      );
+    } on ApiError {
+      rethrow;
+    } catch (e) {
+      throw ApiError.from(e);
+    }
+    final bytes = res.data ?? const <int>[];
+    final type = res.headers.value(Headers.contentTypeHeader) ?? '';
+    Map<dynamic, dynamic>? json;
+    if (type.contains('json')) {
+      try {
+        final decoded = jsonDecode(utf8.decode(bytes));
+        if (decoded is Map) json = decoded;
+      } catch (_) {}
+    }
+    final status = res.statusCode ?? 0;
+    if (status < 200 || status >= 300) {
+      final err = ApiError.fromResponse(
+        json,
+        status: status,
+        path: res.requestOptions.path,
+      );
+      if (err.isFatalAuth) onSessionLost?.call();
+      throw err;
+    }
+    return (status: status, bytes: bytes, json: json);
+  }
+
+  /// The bytes behind a signed S3 link: fetched bare, since S3 refuses a
+  /// request carrying this app's cookies or auth header.
+  Future<List<int>> fetchSigned(String url) async {
+    try {
+      final res = await Dio().get<List<int>>(
+        url,
+        options: Options(
+          responseType: ResponseType.bytes,
+          receiveTimeout: const Duration(seconds: 60),
+        ),
+      );
+      return res.data ?? const [];
+    } catch (e) {
+      throw ApiError.from(e);
+    }
   }
 
   /// Download an authenticated endpoint's bytes to a local file.

@@ -173,14 +173,92 @@ class MoneyRepository {
     String? view,
     String? period,
     int page = 1,
+    int? limit,
   }) async {
     final res = await _api.get<Map<dynamic, dynamic>>(
       '/reports/${Uri.encodeComponent(key)}',
-      query: {'page': page, 'view': ?view, 'period': ?period},
+      query: {'page': page, 'view': ?view, 'period': ?period, 'limit': ?limit},
     );
     return ReportResult.fromJson(res);
   }
+
+  /// F-152. Every row of a report for a PDF, fetched 200 at a time — the
+  /// engine's page cap — up to [cap]. The first page's columns, totals and
+  /// period come along.
+  Future<({ReportResult first, List<Map<String, Object?>> rows})> allRows(
+    String key, {
+    String? view,
+    String? period,
+    int cap = 2000,
+  }) async {
+    final first = await report(
+      key,
+      view: view,
+      period: period,
+      limit: reportPageCap,
+    );
+    final rows = [...first.rows];
+    var page = 1;
+    while (page < first.totalPages && rows.length < cap) {
+      page++;
+      final next = await report(
+        key,
+        view: view,
+        period: period,
+        page: page,
+        limit: reportPageCap,
+      );
+      rows.addAll(next.rows);
+    }
+    return (first: first, rows: rows.take(cap).toList());
+  }
+
+  /// F-152. `GET /reports/:key/export?format=xlsx|csv`. A small report comes
+  /// back as the file; a large one (over 5,000 rows) as `202 { job_id }`,
+  /// built in the background — polled every [every] until its signed S3
+  /// link is ready, as the web does.
+  Future<List<int>> exportReport(
+    String key, {
+    required String format,
+    String? view,
+    String? period,
+    Duration every = const Duration(milliseconds: 1500),
+    int attempts = 40,
+  }) async {
+    final res = await _api.getFileOrJson(
+      '/reports/${Uri.encodeComponent(key)}/export',
+      query: {'format': format, 'view': ?view, 'period': ?period},
+    );
+    final jobId = res.json?['job_id']?.toString();
+    if (res.status != 202 && jobId == null) return res.bytes;
+    if (jobId == null) {
+      throw const FormatException('Export started without a job');
+    }
+
+    for (var i = 0; i < attempts; i++) {
+      await Future<void>.delayed(every);
+      final poll = await _api.get<Map<dynamic, dynamic>>(
+        '/reports/export/jobs/${Uri.encodeComponent(jobId)}',
+      );
+      final job = poll['job'] is Map ? poll['job'] as Map : const {};
+      switch (job['status']?.toString()) {
+        case 'ready':
+          final url = job['download_url']?.toString() ?? '';
+          return _api.fetchSigned(url);
+        case 'failed':
+          throw ApiError.fromResponse({
+            'message': job['error_message'] ?? 'The export failed',
+          }, status: 500);
+      }
+    }
+    throw ApiError.fromResponse({
+      'message': 'The export is taking too long. Try again in a minute.',
+    }, status: 504);
+  }
 }
+
+/// The report engine's `MAX_LIMIT`.
+const reportPageCap = 200;
 
 final moneyRepositoryProvider = Provider<MoneyRepository>((ref) {
   return MoneyRepository(
