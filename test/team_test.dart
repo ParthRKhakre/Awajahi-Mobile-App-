@@ -1,6 +1,7 @@
 import 'package:awajahi/features/auth/session.dart';
 import 'package:awajahi/features/team/models/role_option.dart';
 import 'package:awajahi/features/team/models/team_member.dart';
+import 'package:awajahi/features/team/team_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Phase 10, read half. `GET /api/users` is built by
@@ -265,5 +266,16 @@ void main() {
       expect(r.permissions.can(Res.invoices, Act.export), isTrue);
       expect(r.permissions.canRead(Res.trips), isFalse);
     });
+  });
+
+  test('the invite message says when the number already had an account', () {
+    expect(
+      invitedMessage('Ravi', existingAccount: false),
+      'Invited Ravi. Their password has been emailed.',
+    );
+    expect(
+      invitedMessage('Ravi', existingAccount: true),
+      contains('log in with their own password'),
+    );
   });
 }

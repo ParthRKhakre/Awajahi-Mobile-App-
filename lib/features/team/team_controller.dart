@@ -52,14 +52,19 @@ class TeamRepository {
   /// invitation is not: it is a thing that happens when it reaches the server,
   /// and queuing it would tell an owner somebody has access when nobody has
   /// been emailed.
-  Future<void> invite({
+  ///
+  /// Returns true when the number already had an Awajahi account. With the
+  /// BE-30 fix the server then adds the company to that account, leaves its
+  /// password alone and tells its owner by email — no password is sent.
+  /// Against a server without the fix the flag is absent, so this is false.
+  Future<bool> invite({
     required String phone,
     required String email,
     required String roleName,
     String? name,
     String? linkedEntityId,
   }) async {
-    await _api.post<dynamic>(
+    final res = await _api.post<dynamic>(
       '/users/invite',
       body: {
         'phone': phone.trim(),
@@ -71,6 +76,8 @@ class TeamRepository {
       },
     );
     await _db.evictCache(cacheKey, _tenantId);
+    final data = res is Map ? res['data'] : null;
+    return data is Map && data['existing_account'] == true;
   }
 
   /// `PATCH /api/users/:id/role`, gated on `users:update`.
@@ -172,3 +179,10 @@ class TeamController extends Notifier<TeamState> {
     }
   }
 }
+
+/// What the invite screen says once the server has the invitation.
+String invitedMessage(String who, {required bool existingAccount}) =>
+    existingAccount
+    ? 'Added $who. They already have an Awajahi account, so they log in with '
+          'their own password — we have emailed them that they were added.'
+    : 'Invited $who. Their password has been emailed.';

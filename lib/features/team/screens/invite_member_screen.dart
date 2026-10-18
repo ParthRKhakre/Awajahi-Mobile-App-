@@ -83,7 +83,7 @@ class _InviteMemberScreenState extends ConsumerState<InviteMemberScreen> {
     });
 
     try {
-      await ref
+      final existing = await ref
           .read(teamRepositoryProvider)
           .invite(
             phone: _phone.text,
@@ -100,8 +100,12 @@ class _InviteMemberScreenState extends ConsumerState<InviteMemberScreen> {
       messenger.showSnackBar(
         SnackBar(
           content: Text(
-            'Invited ${_name.text.trim().isEmpty ? _phone.text.trim() : _name.text.trim()}. '
-            'Their password has been emailed.',
+            invitedMessage(
+              _name.text.trim().isEmpty
+                  ? _phone.text.trim()
+                  : _name.text.trim(),
+              existingAccount: existing,
+            ),
           ),
         ),
       );
