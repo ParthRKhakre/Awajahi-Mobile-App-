@@ -151,13 +151,24 @@ class MoneyScreen extends ConsumerWidget {
         ],
         if (access.can(Res.expenses, Act.update)) ...[
           const SizedBox(height: Space.s2),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: () => context.push('/money/ai-inbox'),
-              icon: const Icon(Icons.auto_awesome_outlined, size: 18),
-              label: const Text('AI inbox'),
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => context.push('/money/approvals'),
+                  icon: const Icon(Icons.fact_check_outlined, size: 18),
+                  label: const Text('To approve'),
+                ),
+              ),
+              const SizedBox(width: Space.s2),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => context.push('/money/ai-inbox'),
+                  icon: const Icon(Icons.auto_awesome_outlined, size: 18),
+                  label: const Text('AI inbox'),
+                ),
+              ),
+            ],
           ),
         ],
         if (o.isEmpty) ...[

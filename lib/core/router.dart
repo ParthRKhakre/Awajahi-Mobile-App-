@@ -48,6 +48,7 @@ import '../features/munshi/munshi_controller.dart';
 import '../features/munshi/screens/munshi_screen.dart';
 import '../features/money/models/books.dart';
 import '../features/money/screens/ai_inbox_screen.dart';
+import '../features/money/screens/approvals_screen.dart';
 import '../features/money/screens/bills_screen.dart';
 import '../features/money/screens/invoices_screen.dart';
 import '../features/money/screens/reports_screen.dart';
@@ -697,6 +698,15 @@ final routerProvider = Provider<GoRouter>((ref) {
                       allow: (a) => a.can(Res.expenses, Act.update),
                       what: 'the AI inbox',
                       child: const AiInboxScreen(),
+                    ),
+                  ),
+                  // F-147. Same gate as the server's bulk-status route.
+                  GoRoute(
+                    path: 'approvals',
+                    builder: (_, _) => _Guard(
+                      allow: (a) => a.can(Res.expenses, Act.update),
+                      what: 'approving expenses',
+                      child: const ApprovalsScreen(),
                     ),
                   ),
                   GoRoute(

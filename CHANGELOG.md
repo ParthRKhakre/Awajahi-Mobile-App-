@@ -18,6 +18,11 @@ to decide an upgrade, so it only ever increases.
   are masked everywhere, never cached, and an edit sends a new number only
   when one is typed. Until the backend's route-permissions PR is merged, the
   app's role check is the only one on these writes.
+- **To approve** (Money → To approve): every draft waiting for approval —
+  bank-statement lines first, then other drafts, money in and out. Tick any
+  (or Select all) and **Approve** puts them on the books in one go, or
+  **Reject** deletes them; the bar shows how much is going out and coming in
+  before you decide. Needs the role that may update expenses, as on the web.
 
 ## 0.12.0+27 — 18 Oct 2026
 

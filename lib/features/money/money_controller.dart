@@ -96,6 +96,26 @@ class MoneyRepository {
     ];
   }
 
+  /// F-147. Everything waiting for approval, money in and out, expenses and
+  /// payments together — statement imports and the rest, as the web's
+  /// Statements and Drafts views show them between them.
+  Future<List<Transaction>> drafts() async {
+    final res = await _api.get<Map<dynamic, dynamic>>(
+      '/expenses',
+      query: {'type': 'all', 'status': 'draft', 'limit': 300},
+    );
+    return TransactionPage.fromJson(res).rows.where((t) => t.draft).toList();
+  }
+
+  /// `POST /expenses/bulk-status`. Approving posts each draft to the books;
+  /// rejecting deletes it. The server touches only rows still in draft, so
+  /// sending the same ids again is harmless.
+  Future<void> decideDrafts(List<String> ids, {required bool approve}) =>
+      _api.post<dynamic>(
+        '/expenses/bulk-status',
+        body: {'expense_ids': ids, 'status': approve ? 'submitted' : 'voided'},
+      );
+
   /// F-146. Every account, switched-off ones too, in full — for the Bank
   /// accounts screen. Not cached, for the reason [bankAccounts] gives.
   Future<List<BankAccount>> allBankAccounts() async {
@@ -103,8 +123,7 @@ class MoneyRepository {
     final data = res['data'];
     return sortAccounts([
       if (data is List)
-        for (final row in data)
-          ?BankAccount.fromJson(row),
+        for (final row in data) ?BankAccount.fromJson(row),
     ]);
   }
 

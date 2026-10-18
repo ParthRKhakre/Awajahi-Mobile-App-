@@ -297,6 +297,8 @@ class Transaction {
     this.notes,
     this.hasReceipt = false,
     this.voided = false,
+    this.draft = false,
+    this.fromStatement = false,
     this.attachments = const [],
   });
 
@@ -356,6 +358,13 @@ class Transaction {
   };
   final bool hasReceipt;
   final bool voided;
+
+  /// Waiting for someone to approve it — a bank-statement line, mostly. A
+  /// draft is on no ledger yet: approving posts it, rejecting deletes it.
+  final bool draft;
+
+  /// Read in from an imported bank statement rather than typed.
+  final bool fromStatement;
 
   /// The `attachments` array exactly as the server sent it.
   ///
@@ -425,6 +434,8 @@ class Transaction {
           _str(j['receipt_url']) != null ||
           (j['attachments'] is List && (j['attachments'] as List).isNotEmpty),
       voided: status == 'voided' || status == 'void',
+      draft: status == 'draft',
+      fromStatement: j['imported_from_statement'] == true,
       attachments: [
         if (j['attachments'] case final List list)
           for (final a in list)
