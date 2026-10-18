@@ -3,7 +3,14 @@
 Versions are `major.minor.patch+build`. The build number is what Android uses
 to decide an upgrade, so it only ever increases.
 
-## Unreleased — 0.13.0 (onboarding and money admin)
+## 0.13.0+28 — 18 Oct 2026
+
+**Onboarding and money admin.** Sign up from the phone, the company's bank
+accounts, approving drafts in bulk, more on vendor bills, and the driver's
+licence photo. Works with backend `main` as of PR #72 (f88743a); no server
+change needed. Two server issues found on the way: BE-30 (urgent — an invite
+to an existing number resets that account's password) and BE-31 (paying a
+vendor bill as an expense cannot be safely retried).
 
 - **Create an account** (login → New to Awajahi?): a new transporter signs
   up with their name, company name, email, mobile and a password (10+
