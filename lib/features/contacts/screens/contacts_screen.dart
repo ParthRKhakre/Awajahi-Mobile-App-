@@ -9,7 +9,9 @@ import '../../../ui/widgets/states.dart';
 import '../../auth/auth_controller.dart';
 import '../../auth/session.dart';
 import '../contacts_controller.dart';
+import '../bulk_import.dart';
 import '../models/contact.dart';
+import 'bulk_import_screen.dart';
 
 /// F7-01 … F7-04 — the last "Coming soon" card.
 ///
@@ -62,6 +64,37 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
     super.dispose();
   }
 
+  static BulkKind _bulkKindOf(ContactKind k) => switch (k) {
+    ContactKind.customers => BulkKind.customers,
+    ContactKind.suppliers => BulkKind.suppliers,
+    ContactKind.drivers => BulkKind.drivers,
+    ContactKind.lorries => BulkKind.lorries,
+  };
+
+  Future<void> _bulkImport() async {
+    final added = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => BulkImportScreen(kind: _bulkKindOf(_kind)),
+      ),
+    );
+    if (added == true) {
+      await ref.read(contactsProvider(_kind).notifier).refresh();
+    }
+  }
+
+  Future<void> _bulkDelete(List<String> truckNos) async {
+    final changed = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (_) => LorryBulkDeleteSheet(truckNos: truckNos),
+    );
+    if (changed == true) {
+      await ref.read(contactsProvider(ContactKind.lorries).notifier).refresh();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -106,6 +139,9 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
     final canAdd = ref
         .watch(permissionsProvider)
         .can(_kind.resource, Act.create);
+    final canDeleteLorries = ref
+        .watch(permissionsProvider)
+        .can(Res.trucks, Act.delete);
 
     return Scaffold(
       backgroundColor: c.bg,
@@ -116,6 +152,32 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
           onPressed: () => context.pop(),
         ),
         title: const Text('Contacts & fleet'),
+        actions: [
+          // F-158.
+          if (canAdd || (_kind == ContactKind.lorries && canDeleteLorries))
+            PopupMenuButton<String>(
+              tooltip: 'More',
+              onSelected: (v) => v == 'import'
+                  ? _bulkImport()
+                  : _bulkDelete(state.rows.map((r) => r.id).toList()),
+              itemBuilder: (_) => [
+                if (canAdd)
+                  PopupMenuItem(
+                    value: 'import',
+                    child: Text(
+                      'Import ${_kind.label.toLowerCase()} from Excel',
+                    ),
+                  ),
+                if (_kind == ContactKind.lorries &&
+                    canDeleteLorries &&
+                    state.rows.isNotEmpty)
+                  const PopupMenuItem(
+                    value: 'delete',
+                    child: Text('Delete several lorries'),
+                  ),
+              ],
+            ),
+        ],
       ),
       floatingActionButton: canAdd
           ? FloatingActionButton.extended(

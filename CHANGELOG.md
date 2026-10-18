@@ -10,6 +10,14 @@ to decide an upgrade, so it only ever increases.
   for the password) — and the server reads every line. Untick what is not the
   business's; the rest arrive in To approve as drafts, money out as expenses
   and money in as payments, and nothing is on the books until approved.
+- **Import from Excel** (Contacts → ⋮ → Import…, and Shop khata → import):
+  load many customers, suppliers, drivers, lorries or shops from one
+  spreadsheet (or a PDF, except drivers). The server suggests which column
+  is which; each field shows its match and an example value to check, and a
+  missing required one must be chosen before anything is added. The result
+  lists every row left out and why. **Delete several lorries** (Lorries →
+  ⋮) removes the ticked ones at once; any with an active trip or expenses
+  are kept, and the app says so.
 
 ## 0.14.0+29 — 18 Oct 2026
 

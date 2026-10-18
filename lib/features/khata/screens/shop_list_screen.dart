@@ -9,6 +9,8 @@ import '../../auth/auth_controller.dart';
 import '../../auth/session.dart';
 import '../khata_controller.dart';
 import '../models/shop.dart';
+import '../../contacts/bulk_import.dart';
+import '../../contacts/screens/bulk_import_screen.dart';
 
 /// Phase 12 — every shop we hold an account with, and what each one comes to.
 ///
@@ -51,6 +53,23 @@ class _ShopListScreenState extends ConsumerState<ShopListScreen> {
               tooltip: 'Add a shop',
               icon: const Icon(Icons.add_business_outlined),
               onPressed: () => context.push('/khata/new'),
+            ),
+          // F-158.
+          if (canAdd)
+            IconButton(
+              tooltip: 'Import shops from Excel',
+              icon: const Icon(Icons.upload_file_outlined),
+              onPressed: () async {
+                final added = await Navigator.of(context).push<bool>(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        const BulkImportScreen(kind: BulkKind.shops),
+                  ),
+                );
+                if (added == true) {
+                  await ref.read(shopsProvider.notifier).refresh();
+                }
+              },
             ),
         ],
       ),
