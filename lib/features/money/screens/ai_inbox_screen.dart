@@ -9,6 +9,7 @@ import '../../../core/time/ist.dart';
 import '../../../ui/widgets/states.dart';
 import '../books_repository.dart';
 import '../models/books.dart';
+import 'ai_history_screen.dart';
 import '../widgets/sheet_frame.dart';
 
 final _inboxProvider = FutureProvider.autoDispose<List<AiQueueItem>>(
@@ -51,6 +52,20 @@ class AiInboxScreen extends ConsumerWidget {
           onPressed: () => context.pop(),
         ),
         title: const Text('AI inbox'),
+        actions: [
+          // F-154.
+          IconButton(
+            tooltip: 'Decided',
+            icon: const Icon(Icons.history),
+            onPressed: () async {
+              await Navigator.of(context).push<void>(
+                MaterialPageRoute(builder: (_) => const AiHistoryScreen()),
+              );
+              // An undo puts items back in the inbox.
+              ref.invalidate(_inboxProvider);
+            },
+          ),
+        ],
       ),
       body: RefreshIndicator(
         color: c.primary,

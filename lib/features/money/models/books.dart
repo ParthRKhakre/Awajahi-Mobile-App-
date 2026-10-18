@@ -592,10 +592,28 @@ class AiQueueItem {
     this.fileUrl,
     this.mimeType,
     this.at,
+    this.status,
+    this.decidedAt,
+    this.resultRef,
+    this.rejectReason,
   });
 
   final String id;
   final String fileName;
+
+  /// `inbox`, `processing`, `approved` or `rejected`.
+  final String? status;
+
+  /// F-154. When someone approved or rejected it.
+  final DateTime? decidedAt;
+
+  /// What approving made: an `EXP-` expense or a `DOC-` document. Null for a
+  /// rejected item and for a trip, which approving does not create.
+  final String? resultRef;
+  final String? rejectReason;
+
+  bool get approved => status == 'approved';
+  bool get rejected => status == 'rejected';
 
   /// Still being read; nothing to approve yet.
   final bool processing;
@@ -619,7 +637,7 @@ class AiQueueItem {
 
   String get actionLabel => switch (action) {
     'create_expense' => 'Files an expense',
-    'create_document' => 'Files a document',
+    'create_document' || 'attach_to_trip' => 'Files a document',
     'create_trip' => 'Starts a trip (on the web)',
     _ => 'Files it',
   };
@@ -642,7 +660,11 @@ class AiQueueItem {
     final id = _str(j['queue_id']);
     if (id == null) return null;
     final action = j['suggested_action'];
-    final fields = j['extracted_fields'];
+    // A decided item carries what was actually filed; show that.
+    final fields =
+        j['final_fields'] is Map && (j['final_fields'] as Map).isNotEmpty
+        ? j['final_fields']
+        : j['extracted_fields'];
     return AiQueueItem(
       id: id,
       fileName: _str(j['original_name']) ?? 'File',
@@ -655,6 +677,10 @@ class AiQueueItem {
       fileUrl: _str(j['file_url']),
       mimeType: _str(j['mime_type']),
       at: _date(j['created_at']),
+      status: _str(j['status']),
+      decidedAt: _date(j['decided_at']),
+      resultRef: _str(j['result_ref']),
+      rejectReason: _str(j['reject_reason']),
     );
   }
 

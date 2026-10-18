@@ -33,6 +33,12 @@ to decide an upgrade, so it only ever increases.
   search it, filter by kind, and it loads more as you scroll. Today the
   server records invoice events only; the other filters say so rather than
   looking broken.
+- **AI decisions and undo** (AI inbox → history): every AI-read file that
+  was approved or rejected, when, what it filed, and why it was turned down.
+  **Undo** sends it back to the inbox — and for an approved one, first
+  deletes the expense it booked or the document it filed, so deciding again
+  does not count it twice (the web's undo leaves it behind: BE-34). Needs
+  the delete permission for what it removes.
 
 ## 0.13.0+28 — 18 Oct 2026
 

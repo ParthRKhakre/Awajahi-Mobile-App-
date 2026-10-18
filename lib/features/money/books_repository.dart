@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/error/api_error.dart';
 import '../../core/net/api_client.dart';
 import '../../core/providers.dart';
 import 'models/bill_links.dart';
@@ -318,6 +319,37 @@ class BooksRepository {
     '/ai-queue/${Uri.encodeComponent(id)}/approve',
     body: const <String, dynamic>{},
   );
+
+  /// F-154. Everything decided, newest decision first.
+  Future<List<AiQueueItem>> aiHistory() async {
+    final res = await _api.get<Map<dynamic, dynamic>>('/ai-queue/review');
+    return AiQueueItem.decodeAll(res['data']);
+  }
+
+  /// F-154. Sends a decided item back to the inbox — and, for an approved
+  /// one, first removes what approving made.
+  ///
+  /// The server's `/reverse` only resets the queue item: the expense or
+  /// document it created stays, and `result_ref` (the only link to it) is
+  /// wiped, so approving again books it twice (BE-34). Deleting first, and
+  /// treating a 404 as already gone, means a retry after a dropped signal
+  /// picks up where it stopped.
+  Future<void> undoAi(AiQueueItem item) async {
+    final ref = item.resultRef;
+    if (item.approved && ref != null) {
+      final path = ref.startsWith('DOC-')
+          ? '/documents/${Uri.encodeComponent(ref)}'
+          : '/expenses/${Uri.encodeComponent(ref)}';
+      try {
+        await _api.delete<dynamic>(path);
+      } on ApiError catch (e) {
+        if (e.status != 404) rethrow;
+      }
+    }
+    await _api.post<dynamic>(
+      '/ai-queue/${Uri.encodeComponent(item.id)}/reverse',
+    );
+  }
 
   Future<void> rejectAi(String id, {String? reason}) => _api.post<dynamic>(
     '/ai-queue/${Uri.encodeComponent(id)}/reject',
