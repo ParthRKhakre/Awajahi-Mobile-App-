@@ -7,6 +7,7 @@ import '../../core/money/money.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/tokens.dart';
 import '../trips/widgets/city_field.dart';
+import 'emi_screen.dart';
 import 'tools_repository.dart';
 
 /// F-155 — tolls and diesel for a route, and today's fuel price, as the
@@ -163,7 +164,7 @@ class _ToolsScreenState extends ConsumerState<ToolsScreen> {
 
     return Scaffold(
       backgroundColor: c.bg,
-      appBar: AppBar(title: const Text('Toll and diesel')),
+      appBar: AppBar(title: const Text('Tools')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(
           Space.gutter,
@@ -172,6 +173,20 @@ class _ToolsScreenState extends ConsumerState<ToolsScreen> {
           Space.s8,
         ),
         children: [
+          // F-156.
+          Card(
+            clipBehavior: Clip.antiAlias,
+            child: ListTile(
+              leading: Icon(Icons.calculate_outlined, color: c.primary),
+              title: const Text('Loan EMI'),
+              subtitle: const Text('Work out an EMI and compare lenders'),
+              trailing: Icon(Icons.chevron_right, color: c.textDim),
+              onTap: () => Navigator.of(context).push<void>(
+                MaterialPageRoute(builder: (_) => const EmiScreen()),
+              ),
+            ),
+          ),
+          const SizedBox(height: Space.s5),
           Text('A route', style: t.titleM.copyWith(color: c.text)),
           const SizedBox(height: Space.s3),
           CityField(controller: _from, label: 'From', onChanged: (_) {}),

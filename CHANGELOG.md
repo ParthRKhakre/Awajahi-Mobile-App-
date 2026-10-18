@@ -47,6 +47,13 @@ to decide an upgrade, so it only ever increases.
   state). When the price service has no real figure the app says so: the
   server makes one up from the place's name in that case, and always for
   CNG (BE-35), so those are never shown.
+- **Loan EMI** (More → Tools → Loan EMI): the EMI, total interest and total
+  to pay for a lorry loan, flat or reducing, with the same maths as the web.
+  A flat quote also shows the reducing rate it really equals. Add up to three
+  lenders' quotes to see them side by side, with the cheapest marked and how
+  much more each of the others costs, and a year-by-year split. Owners can
+  save a quote or a comparison and reopen it; saved ones are shared with the
+  web.
 
 ## 0.13.0+28 — 18 Oct 2026
 

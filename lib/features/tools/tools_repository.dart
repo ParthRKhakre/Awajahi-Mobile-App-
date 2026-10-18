@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/money/money.dart';
 import '../../core/net/api_client.dart';
 import '../../core/providers.dart';
+import 'emi.dart';
 
 /// F-155 — the web's Tools: tolls for a route and today's fuel prices.
 
@@ -144,6 +145,38 @@ class ToolsRepository {
     final byState = await ask('state', state);
     return byState.live ? byState : byCity;
   }
+
+  // ── F-156: saved EMI calculations ───────────────────────────────────
+
+  Future<List<SavedLoan>> savedLoans() async {
+    final res = await _api.get<Map<dynamic, dynamic>>('/calculations');
+    return SavedLoan.decodeAll(res['data']);
+  }
+
+  Future<void> saveLoan(
+    Map<String, Object?> body, {
+    required String idempotencyKey,
+  }) => _api.post<dynamic>(
+    '/calculations',
+    body: body,
+    idempotencyKey: idempotencyKey,
+  );
+
+  /// Several quotes saved together, in one transaction on the server.
+  Future<void> saveComparison(
+    List<Map<String, Object?>> quotes, {
+    required String idempotencyKey,
+  }) => _api.post<dynamic>(
+    '/calculations/comparisons',
+    body: {'quotes': quotes},
+    idempotencyKey: idempotencyKey,
+  );
+
+  /// [cascade] removes every quote of the comparison [id] belongs to.
+  Future<void> deleteLoan(String id, {bool cascade = false}) =>
+      _api.delete<dynamic>(
+        '/calculations/${Uri.encodeComponent(id)}?cascade=$cascade',
+      );
 }
 
 final toolsRepositoryProvider = Provider<ToolsRepository>(

@@ -350,12 +350,12 @@ class _ToolsTile extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Toll and diesel',
+                        'Tools',
                         style: t.bodyStrong.copyWith(color: c.text),
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        "Tolls for a route, diesel for the run, today's fuel price",
+                        "Tolls and diesel for a route, fuel prices, loan EMI",
                         style: t.caption.copyWith(color: c.textMuted),
                       ),
                     ],
