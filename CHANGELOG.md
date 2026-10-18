@@ -31,6 +31,12 @@ to decide an upgrade, so it only ever increases.
   role (a built-in one becomes the company's own copy), and delete one
   nobody has. The owner and admin roles are shown but never changed from
   the phone, and nobody else edits roles here (BE-37).
+- **Inventory history and checklists** (Inventory → history / checklists):
+  every check, handover and checklist change across the fleet, newest first,
+  coloured by how it went and filtered by kind; and the checklists lorries
+  are checked against — make one, change its items and quantities, or
+  delete it. (The web's inventory reports page asks the server for reports
+  it does not have, so there is nothing to bring across yet: BE-38.)
 
 ## 0.14.0+29 — 18 Oct 2026
 

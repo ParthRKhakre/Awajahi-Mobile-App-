@@ -8,6 +8,7 @@ import '../../core/refresh.dart';
 import '../../core/time/ist.dart';
 import '../auth/auth_controller.dart';
 import 'models/inventory.dart';
+import 'models/inventory_event.dart';
 
 /// Phase 11 — the vehicle register, the audit at the truck, and the handover.
 ///
@@ -147,6 +148,32 @@ class InventoryRepository {
     final res = await _api.get<Map<dynamic, dynamic>>('/inventory/templates');
     return InventoryTemplate.decode(res['templates']);
   }
+
+  /// F-161. The event log, newest first; for one lorry and one kind when
+  /// asked.
+  Future<List<InventoryEvent>> history({
+    String? truckId,
+    InventoryEventType? type,
+    int limit = 100,
+  }) async {
+    final res = await _api.get<Map<dynamic, dynamic>>(
+      '/inventory/history',
+      query: {'truck_id': ?truckId, 'event_type': ?type?.wire, 'limit': limit},
+    );
+    return InventoryEvent.decodeAll(res['events']);
+  }
+
+  /// F-161. `POST /inventory/templates`, or `PUT …/:id` for [id].
+  Future<void> saveTemplate(Map<String, Object?> body, {String? id}) =>
+      id == null
+      ? _api.post<dynamic>('/inventory/templates', body: body)
+      : _api.put<dynamic>(
+          '/inventory/templates/${Uri.encodeComponent(id)}',
+          body: body,
+        );
+
+  Future<void> deleteTemplate(String id) =>
+      _api.delete<dynamic>('/inventory/templates/${Uri.encodeComponent(id)}');
 
   /// `POST /inventory/vehicles/assign`, gated on `inventory:update`.
   ///

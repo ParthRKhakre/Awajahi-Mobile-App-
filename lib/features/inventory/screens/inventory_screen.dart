@@ -10,6 +10,7 @@ import '../inventory_actions.dart';
 import '../inventory_controller.dart';
 import '../models/inventory.dart';
 import '../widgets/inventory_bits.dart';
+import 'inventory_extra_screens.dart';
 
 /// Phase 11 — the register, the checks and the handovers, behind one screen.
 ///
@@ -49,6 +50,23 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen>
           onPressed: () => context.pop(),
         ),
         title: const Text('Inventory'),
+        // F-161.
+        actions: [
+          IconButton(
+            tooltip: 'Checklists',
+            icon: const Icon(Icons.checklist),
+            onPressed: () => Navigator.of(context).push<void>(
+              MaterialPageRoute(builder: (_) => const ChecklistsScreen()),
+            ),
+          ),
+          IconButton(
+            tooltip: 'History',
+            icon: const Icon(Icons.history),
+            onPressed: () => Navigator.of(context).push<void>(
+              MaterialPageRoute(builder: (_) => const InventoryHistoryScreen()),
+            ),
+          ),
+        ],
         bottom: TabBar(
           controller: _tabs,
           tabs: [
