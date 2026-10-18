@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/db/database.dart';
@@ -102,6 +104,19 @@ class ContactsRepository {
       : _db.evictCache(cacheKeyFor(kind), _tenantId);
 
   /// Where a driver is: `PATCH /drivers/:id` with just the one field.
+  /// F-149. `POST /drivers/:id/license-photo`, multipart field `photo`.
+  /// JPEG or PNG up to 5 MB, as the server checks; callers compress first.
+  /// Uploading again replaces the photo — the key is fixed per driver.
+  Future<void> uploadLicencePhoto(String driverId, File photo) =>
+      _api.postMultipart<dynamic>(
+        '/drivers/${Uri.encodeComponent(driverId)}/license-photo',
+        file: photo,
+        fileField: 'photo',
+        fields: const {},
+        filename: 'license-photo.jpg',
+        contentType: 'image/jpeg',
+      );
+
   Future<void> setAvailability(String driverId, DriverAvailability a) =>
       update(ContactKind.drivers, driverId, {'availability_status': a.wire});
 

@@ -32,6 +32,10 @@ to decide an upgrade, so it only ever increases.
   the expense too by default (switch it off to only mark the bill paid). That
   call cannot be safely repeated on the server, so after a dropped signal the
   app says to check the bill rather than retrying (BE-31).
+- **Driver licence photo** (Contacts → a driver): the profile shows the
+  licence photo, full size on a tap, and whoever may edit drivers can take
+  or replace it from the camera or gallery. It is shrunk to fit the server's
+  5 MB limit and shared with the web.
 
 ## 0.12.0+27 — 18 Oct 2026
 

@@ -12,6 +12,7 @@ import '../../auth/auth_controller.dart';
 import '../../auth/session.dart';
 import '../contacts_controller.dart';
 import '../models/contact.dart';
+import '../widgets/licence_photo_card.dart';
 
 /// One customer, supplier or driver: who they are, where the money stands,
 /// and (for a driver) where they are right now. Lorries have their own
@@ -239,6 +240,12 @@ class _ContactDetailScreenState extends ConsumerState<ContactDetailScreen> {
                           : (_) => _setAvailability(a),
                     ),
                 ],
+              ),
+              const SizedBox(height: Space.s4),
+              LicencePhotoCard(
+                driver: contact,
+                canEdit: canEdit,
+                onUploaded: _refresh,
               ),
             ],
             if (rows.isNotEmpty) ...[
