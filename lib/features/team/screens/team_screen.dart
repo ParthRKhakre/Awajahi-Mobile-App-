@@ -11,6 +11,7 @@ import '../../auth/session.dart';
 import '../models/team_member.dart';
 import '../team_actions.dart';
 import '../team_controller.dart';
+import 'roles_screen.dart';
 
 /// Phase 10 — who can get into this company's data, and as what.
 ///
@@ -44,6 +45,15 @@ class TeamScreen extends ConsumerWidget {
         ),
         title: const Text('Team'),
         actions: [
+          // F-160.
+          if (ref.watch(accessProvider).canRead(Res.roles))
+            IconButton(
+              tooltip: 'Roles',
+              icon: const Icon(Icons.admin_panel_settings_outlined),
+              onPressed: () => Navigator.of(context).push<void>(
+                MaterialPageRoute(builder: (_) => const RolesScreen()),
+              ),
+            ),
           if (canInvite)
             IconButton(
               tooltip: 'Invite someone',

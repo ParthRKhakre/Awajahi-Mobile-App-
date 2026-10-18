@@ -25,6 +25,12 @@ to decide an upgrade, so it only ever increases.
   to correct it and it is checked again; **Add** creates the ready trips.
   Uploads wait on the server, shared with the web, until every row is done,
   and adding again never makes a trip twice.
+- **Roles** (Team → Roles): every role, what it reaches and how many people
+  have it. The owner can make a role — blank or starting from another — and
+  tick what it may see, add, change, delete, export and share, change a
+  role (a built-in one becomes the company's own copy), and delete one
+  nobody has. The owner and admin roles are shown but never changed from
+  the phone, and nobody else edits roles here (BE-37).
 
 ## 0.14.0+29 — 18 Oct 2026
 
