@@ -6,6 +6,7 @@ import '../../core/error/api_error.dart';
 import '../../core/net/api_client.dart';
 import '../../core/providers.dart';
 import '../auth/auth_controller.dart';
+import 'models/bank_account.dart';
 import 'models/money_overview.dart';
 import 'models/report.dart';
 
@@ -94,6 +95,32 @@ class MoneyRepository {
             a,
     ];
   }
+
+  /// F-146. Every account, switched-off ones too, in full — for the Bank
+  /// accounts screen. Not cached, for the reason [bankAccounts] gives.
+  Future<List<BankAccount>> allBankAccounts() async {
+    final res = await _api.get<Map<dynamic, dynamic>>('/bank-accounts');
+    final data = res['data'];
+    return sortAccounts([
+      if (data is List)
+        for (final row in data)
+          ?BankAccount.fromJson(row),
+    ]);
+  }
+
+  /// `POST /bank-accounts`. The server makes it the default when it is the
+  /// only active account.
+  Future<void> createBankAccount(Map<String, Object?> body) =>
+      _api.post<dynamic>('/bank-accounts', body: body);
+
+  /// `PATCH /bank-accounts/:id` with only the changed fields.
+  Future<void> updateBankAccount(String id, Map<String, Object?> body) => _api
+      .patch<dynamic>('/bank-accounts/${Uri.encodeComponent(id)}', body: body);
+
+  /// `POST /bank-accounts/:id/set-default` — the server clears the old one.
+  Future<void> setDefaultBankAccount(String id) => _api.post<dynamic>(
+    '/bank-accounts/${Uri.encodeComponent(id)}/set-default',
+  );
 
   /// Deletes the row outright, the way the web now does in place of voiding.
   /// The server soft-deletes the document and its ledger entries and

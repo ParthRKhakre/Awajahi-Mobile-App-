@@ -11,6 +11,13 @@ to decide an upgrade, so it only ever increases.
   logged straight in as the owner. The login screen also tells invited staff
   how to accept: log in with the email and temporary password from the
   invitation, then set their own (the app already asked for that).
+- **Bank accounts** (More → Bank accounts): every company account with its
+  holder, IFSC, branch and the opening, current and closing balances as last
+  typed in. Whoever manages money can add one, edit it, make it the default
+  or switch it off (past entries keep it); others see the list only. Numbers
+  are masked everywhere, never cached, and an edit sends a new number only
+  when one is typed. Until the backend's route-permissions PR is merged, the
+  app's role check is the only one on these writes.
 
 ## 0.12.0+27 — 18 Oct 2026
 

@@ -191,6 +191,18 @@ class SessionAccess {
           canRead(Res.partyPayments) ||
           canRead(Res.supplierPayments));
 
+  /// Whether this role may add, edit, switch off or pick the default bank
+  /// account. The write level of the same grants [canSeeBankDetails] reads —
+  /// what lib/bankAccountSummary.js canManageBankAccounts says in the
+  /// fix/route-permissions PR. Until that is merged the server lets any
+  /// member write, so this gate is the only one there is.
+  bool get canManageBankAccounts =>
+      !isEntityLinked &&
+      (isSuperuser ||
+          can(Res.companySettings, Act.update) ||
+          can(Res.partyPayments, Act.create) ||
+          can(Res.supplierPayments, Act.create));
+
   /// Whether this session may see what the fleet earns — the freight on a
   /// trip, the rolled-up P&L, the charges ledger that itemises them, and the
   /// company-wide figures behind the Money tab.
