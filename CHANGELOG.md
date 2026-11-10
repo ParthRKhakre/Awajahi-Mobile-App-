@@ -3,6 +3,13 @@
 Versions are `major.minor.patch+build`. The build number is what Android uses
 to decide an upgrade, so it only ever increases.
 
+## 0.16.0+32 — 10 Nov 2026
+
+- **Contacts in More.** Customers, suppliers, drivers and lorries now open
+  from More for any role that can read one of those lists. Before, the only
+  way in was a Home tile shown to roles that read customers, so a role
+  without Home, or with drivers and lorries only, could not reach them.
+
 ## 0.16.0+31 — 10 Nov 2026
 
 **Drivers first, and the team sheet's Mobile list done.** A driver's login

@@ -127,6 +127,7 @@ class PhaseStub extends ConsumerWidget {
           ),
           if (showDiagnostics) ...[
             const SizedBox(height: Space.s3),
+            const _ContactsTile(),
             const _CompanyTile(),
             const _BankAccountsTile(),
             const _ToolsTile(),
@@ -196,6 +197,66 @@ class _QueueCard extends ConsumerWidget {
               orElse: () => const SizedBox.shrink(),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The way into Contacts: customers, suppliers, drivers and lorries.
+///
+/// Until 0.16.0 the only door was a tile on Home, shown only to roles that
+/// read customers — so a role without the Home tab, or one that reads drivers
+/// and lorries but not customers, could not reach the contact book at all.
+/// Gated exactly as the `/contacts` route is: any one of the four lists.
+class _ContactsTile extends ConsumerWidget {
+  const _ContactsTile();
+
+  static bool visibleTo(SessionAccess a) =>
+      a.canRead(Res.parties) ||
+      a.canRead(Res.suppliers) ||
+      a.canRead(Res.drivers) ||
+      a.canRead(Res.trucks);
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!visibleTo(ref.watch(accessProvider))) return const SizedBox.shrink();
+
+    final c = context.colors;
+    final t = context.text;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: Space.s3),
+      child: Card(
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => context.push('/contacts'),
+          child: Padding(
+            padding: const EdgeInsets.all(Space.s4),
+            child: Row(
+              children: [
+                Icon(Icons.people_outline, size: 20, color: c.primary),
+                const SizedBox(width: Space.s3),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Contacts',
+                        style: t.bodyStrong.copyWith(color: c.text),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Customers, suppliers, drivers and lorries',
+                        style: t.caption.copyWith(color: c.textMuted),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(Icons.chevron_right, color: c.textDim),
+              ],
+            ),
+          ),
         ),
       ),
     );
