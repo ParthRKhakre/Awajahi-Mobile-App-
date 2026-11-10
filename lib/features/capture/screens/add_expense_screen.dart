@@ -185,12 +185,19 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
       backgroundColor: _onForm ? c.bg : Colors.black,
       appBar: AppBar(
         backgroundColor: _onForm ? c.bg : Colors.black,
+        // The camera step is black in both themes, so its title and close
+        // button must be white; in light mode they were dark on black.
+        foregroundColor: _onForm ? null : Colors.white,
         leading: IconButton(
           tooltip: 'Close',
           icon: const Icon(Icons.close),
           onPressed: () => context.pop(),
         ),
-        title: Text(_onForm ? 'Add expense' : 'Snap the bill'),
+        title: Text(
+          _onForm ? 'Add expense' : 'Snap the bill',
+          // The theme fixes the title colour, which beats foregroundColor.
+          style: _onForm ? null : const TextStyle(color: Colors.white),
+        ),
       ),
       body: _onForm ? _form(c) : _camera(c),
       bottomNavigationBar: _onForm ? _bottomBar(c) : null,
@@ -643,7 +650,6 @@ class _RoundButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -656,7 +662,9 @@ class _RoundButton extends StatelessWidget {
         child: Icon(
           icon,
           size: size * 0.4,
-          color: filled ? c.bg : Colors.white,
+          // Black, not the page colour: the camera step is always black,
+          // but c.bg is near-white in light mode and the icon vanished.
+          color: filled ? Colors.black : Colors.white,
         ),
       ),
     );

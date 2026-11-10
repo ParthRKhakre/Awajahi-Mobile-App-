@@ -285,7 +285,10 @@ class _CurrentTrip extends ConsumerWidget {
             trip.origin,
             style: t.titleM.copyWith(color: c.text, fontSize: 20),
           ),
-          Icon(Icons.arrow_downward, color: c.textDim, size: 20),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Icon(Icons.arrow_downward, color: c.textDim, size: 20),
+          ),
           Text(
             trip.destination,
             style: t.titleM.copyWith(color: c.text, fontSize: 20),

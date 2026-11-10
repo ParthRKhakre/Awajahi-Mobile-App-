@@ -3,6 +3,14 @@
 Versions are `major.minor.patch+build`. The build number is what Android uses
 to decide an upgrade, so it only ever increases.
 
+## 0.16.0+33 — 10 Nov 2026
+
+- **Bill camera readable in light mode.** The "Snap the bill" title and the
+  shutter button's camera icon were dark on black / white on white when the
+  phone is in light mode. Both are now white on black and black on white.
+- **Driver trip card:** the arrow between From and To sits under the city
+  names instead of floating in the middle of the card.
+
 ## 0.16.0+32 — 10 Nov 2026
 
 - **Contacts in More.** Customers, suppliers, drivers and lorries now open
