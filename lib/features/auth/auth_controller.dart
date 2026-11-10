@@ -73,6 +73,7 @@ final accessProvider = Provider<SessionAccess>(
   (ref) => SessionAccess(
     permissions: ref.watch(permissionsProvider),
     isEntityLinked: ref.watch(sessionProvider)?.isEntityLinked ?? false,
+    linkedEntityId: ref.watch(sessionProvider)?.linkedEntityId,
   ),
 );
 

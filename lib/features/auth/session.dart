@@ -147,7 +147,18 @@ class SessionAccess {
   const SessionAccess({
     required this.permissions,
     required this.isEntityLinked,
+    this.linkedEntityId,
   });
+
+  /// The driver or supplier record an outside party is tied to. The backend
+  /// names driver records `DRV-…` (lib/entityScope.js).
+  final String? linkedEntityId;
+
+  /// A driver's own login: the session opens on the driver home instead of
+  /// the owner's tabs. Decided by the entity link, never by a role name,
+  /// which a tenant can rename.
+  bool get isDriver =>
+      isEntityLinked && (linkedEntityId?.startsWith('DRV-') ?? false);
 
   /// Signed out, and the floor for any harness that has no session: no grants,
   /// and not an outsider either, so a permissions override alone still reads

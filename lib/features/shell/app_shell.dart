@@ -125,6 +125,8 @@ TabSpec? tabFor(String loc) {
 /// Returns the first tab in [kTabs] the role can open, so it stays correct
 /// when tabs are added or reordered.
 String landingPath(SessionAccess access) {
+  // Drivers first: a driver's login opens on the screen built for him.
+  if (access.isDriver) return '/driver';
   for (final tab in kTabs) {
     if (tab.visibleTo(access)) return tab.path;
   }

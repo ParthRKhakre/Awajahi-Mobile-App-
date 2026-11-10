@@ -29,7 +29,16 @@ import '../models/expense_draft.dart';
 /// a real and prominent option, because forcing a photo to log a ₹300 toll
 /// would make people stop logging ₹300 tolls.
 class AddExpenseScreen extends ConsumerStatefulWidget {
-  const AddExpenseScreen({super.key, this.skipCamera = false, this.initial});
+  const AddExpenseScreen({
+    super.key,
+    this.skipCamera = false,
+    this.initial,
+    this.cameraFirst = false,
+  });
+
+  /// Start at the camera even though [initial] is set: the driver home
+  /// presets "Diesel on this trip" but the bill still comes first.
+  final bool cameraFirst;
 
   /// The harness opens straight on the form; the app always starts at the
   /// camera step.
@@ -45,7 +54,8 @@ class AddExpenseScreen extends ConsumerStatefulWidget {
 }
 
 class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
-  late bool _onForm = widget.skipCamera || widget.initial != null;
+  late bool _onForm =
+      !widget.cameraFirst && (widget.skipCamera || widget.initial != null);
   late ExpenseDraft _draft = widget.initial ?? const ExpenseDraft();
   bool _saving = false;
 

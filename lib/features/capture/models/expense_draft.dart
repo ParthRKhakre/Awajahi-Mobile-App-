@@ -115,6 +115,13 @@ enum PaymentMode {
       this == PaymentMode.cheque;
 }
 
+/// How to open Add expense from a shortcut: a preset draft, camera first.
+class ExpenseStart {
+  const ExpenseStart(this.draft);
+
+  final ExpenseDraft draft;
+}
+
 class ExpenseDraft {
   const ExpenseDraft({
     this.amount = Money.zero,

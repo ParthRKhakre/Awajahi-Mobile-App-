@@ -3,6 +3,36 @@
 Versions are `major.minor.patch+build`. The build number is what Android uses
 to decide an upgrade, so it only ever increases.
 
+## 0.16.0+31 — 10 Nov 2026
+
+**Drivers first, and the team sheet's Mobile list done.** A driver's login
+now opens on a screen built for him, in Hindi. Every item on the "Mobile"
+tab of the Awajahi V2 pipeline sheet is in the app. Fuel prices and
+custom-role editing are switched off until backend `fix/security-stage-d`
+is deployed (F-164).
+
+- **Driver home** (a login linked to a `DRV-` driver record): his current
+  trip as one big card — route, status, lorry, LR, weight, e-way bill days
+  left — with **Navigate** (Google Maps) and the trip. Big **Diesel, Toll,
+  Food, Repair** tiles open the camera for the bill with the expense already
+  set on that trip. **Lorry papers** opens the lorry's folder; **Help** calls
+  112, the highway helpline 1033 or Awajahi support. Hindi by default, one
+  tap for English, remembered on the phone. Never shows freight or money.
+  Status updates and paper uploads appear for a driver once the server grants
+  them (driver plan item B2); until then he is told to ask the office.
+- **Share to Awajahi** from the gallery, WhatsApp or Files: a bill becomes an
+  expense with it attached; papers go to Quick upload (up to 20) or the
+  document library. (#27, #28)
+- **Trip cards show Profit or Loss** beside Freight. (#26)
+- **Delete a trip** from its ⋮ menu; refused, with the reason, while in
+  transit or unloading or once invoiced. (#30)
+- **Bank account on an expense** for bank, UPI and cheque; the default
+  account is preselected. (#32)
+- **Login remembers** the last email or mobile; the password is offered to
+  Android's password manager, never stored by the app. (#29)
+- **Hidden for now (F-164):** today's fuel prices and creating or changing
+  custom roles.
+
 ## 0.15.0+30 — 18 Oct 2026
 
 **The web-parity backlog.** Bank statement import, bulk import from Excel

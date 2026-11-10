@@ -68,6 +68,7 @@ import '../features/home/screens/activity_log_screen.dart';
 import '../features/tools/tools_screen.dart';
 import '../features/team/screens/invite_member_screen.dart';
 import '../features/team/screens/team_screen.dart';
+import '../features/driver/driver_home_screen.dart';
 import '../features/share/share_intake.dart';
 import '../features/shell/phase_stubs.dart';
 import '../ui/widgets/states.dart';
@@ -104,6 +105,9 @@ String? signedInRedirect(SessionAccess access, String loc) {
       loc == _setPassword) {
     return landingPath(access);
   }
+  // A driver who lands on the empty Home (a stale back stack, a tenant
+  // switch) goes to the driver home instead.
+  if (access.isDriver && loc == '/') return landingPath(access);
   final tab = tabFor(loc);
   if (tab != null && !tab.visibleTo(access)) return landingPath(access);
   return null;
@@ -207,9 +211,26 @@ final routerProvider = Provider<GoRouter>((ref) {
           allow: (a) => a.can(Res.expenses, Act.create),
           what: 'recording expenses',
           // A bill read by Quick Upload arrives as a ready draft.
-          child: AddExpenseScreen(
-            initial: s.extra is ExpenseDraft ? s.extra! as ExpenseDraft : null,
-          ),
+          child: s.extra is ExpenseStart
+              ? AddExpenseScreen(
+                  initial: (s.extra! as ExpenseStart).draft,
+                  cameraFirst: true,
+                )
+              : AddExpenseScreen(
+                  initial: s.extra is ExpenseDraft
+                      ? s.extra! as ExpenseDraft
+                      : null,
+                ),
+        ),
+      ),
+      // Drivers first: where a driver's login lands. Outside the tab shell so
+      // he sees one screen built for him, not the owner's tabs.
+      GoRoute(
+        path: '/driver',
+        builder: (_, _) => _Guard(
+          allow: (a) => a.isDriver,
+          what: 'the driver home',
+          child: const DriverHomeScreen(),
         ),
       ),
       // Mobile sheet #27 / #28. Opened by ShareIntakeHost with the files
