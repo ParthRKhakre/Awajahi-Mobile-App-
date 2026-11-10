@@ -106,6 +106,13 @@ enum PaymentMode {
 
   final String wire;
   final String label;
+
+  /// Money that leaves one of the company's bank accounts, so the form asks
+  /// which one. Cash, FASTag, fuel card and credit do not.
+  bool get usesBankAccount =>
+      this == PaymentMode.bank ||
+      this == PaymentMode.upi ||
+      this == PaymentMode.cheque;
 }
 
 class ExpenseDraft {
@@ -122,6 +129,8 @@ class ExpenseDraft {
     this.receiptPath,
     this.receiptMime,
     this.inferredTripFromLorry = false,
+    this.bankAccountId,
+    this.bankAccountLabel,
   });
 
   final Money amount;
@@ -152,6 +161,16 @@ class ExpenseDraft {
   /// True when the trip was worked out from the lorry rather than chosen.
   /// The form says so out loud rather than inferring silently.
   final bool inferredTripFromLorry;
+
+  /// Which of the company's bank accounts paid (`bank_account_id`), for the
+  /// bank, UPI and cheque modes. Optional: the server accepts none.
+  final String? bankAccountId;
+
+  /// "HDFC ••1234". Never sent.
+  final String? bankAccountLabel;
+
+  /// The account that goes up: only when the mode actually uses one.
+  String? get sentBankAccountId => mode.usesBankAccount ? bankAccountId : null;
 
   bool get hasReceipt => receiptPath != null;
 
@@ -202,6 +221,9 @@ class ExpenseDraft {
     String? receiptMime,
     bool clearReceipt = false,
     bool? inferredTripFromLorry,
+    String? bankAccountId,
+    String? bankAccountLabel,
+    bool clearBankAccount = false,
   }) => ExpenseDraft(
     amount: amount ?? this.amount,
     category: category ?? this.category,
@@ -217,6 +239,12 @@ class ExpenseDraft {
     receiptPath: clearReceipt ? null : (receiptPath ?? this.receiptPath),
     receiptMime: clearReceipt ? null : (receiptMime ?? this.receiptMime),
     inferredTripFromLorry: inferredTripFromLorry ?? this.inferredTripFromLorry,
+    bankAccountId: clearBankAccount
+        ? null
+        : (bankAccountId ?? this.bankAccountId),
+    bankAccountLabel: clearBankAccount
+        ? null
+        : (bankAccountLabel ?? this.bankAccountLabel),
   );
 
   /// The POST body, minus `attachments` — the outbox merges that in after it
@@ -232,6 +260,7 @@ class ExpenseDraft {
     'transaction_type': 'debit',
     if (needsLink) category.linkField!: linkId,
     if (notes.trim().isNotEmpty) 'notes': notes.trim(),
+    'bank_account_id': ?sentBankAccountId,
     'has_bill': hasReceipt,
   };
 

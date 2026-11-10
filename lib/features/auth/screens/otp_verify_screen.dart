@@ -9,6 +9,7 @@ import '../../../core/error/api_error.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/tokens.dart';
 import '../auth_controller.dart';
+import '../last_login.dart';
 
 typedef OtpArgs = ({String phone, String sessionId});
 
@@ -80,6 +81,12 @@ class _OtpVerifyScreenState extends ConsumerState<OtpVerifyScreen> {
             sessionId: _sessionId,
             otp: _code.text,
           );
+      final digits = widget.args.phone.replaceAll(RegExp(r'\D'), '');
+      unawaited(
+        LastLogin.rememberOtp(
+          digits.length > 10 ? digits.substring(digits.length - 10) : digits,
+        ),
+      );
     } on ApiError catch (e) {
       if (!mounted) return;
       setState(() {

@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -6,6 +9,7 @@ import '../../../core/error/api_error.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/tokens.dart';
 import '../auth_controller.dart';
+import '../last_login.dart';
 import '../mobile_number.dart';
 
 /// Boards 06 and 07 (step one).
@@ -27,6 +31,33 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   bool _obscure = true;
   bool _busy = false;
   ApiError? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_restoreLastLogin());
+  }
+
+  /// Mobile sheet #29. Fill in whoever last logged in on this phone, unless
+  /// the person has already started typing.
+  Future<void> _restoreLastLogin() async {
+    final last = await LastLogin.read();
+    if (!mounted) return;
+    setState(() {
+      if (_email.text.isEmpty && last.identifier != null) {
+        _email.text = last.identifier!;
+      }
+      if (_phone.text.isEmpty && last.phone != null) {
+        _phone.text = const IndianMobileFormatter()
+            .formatEditUpdate(
+              TextEditingValue.empty,
+              TextEditingValue(text: last.phone!),
+            )
+            .text;
+      }
+      if (last.usedOtp && _email.text.isEmpty) _mode = _Mode.otp;
+    });
+  }
 
   @override
   void dispose() {
@@ -56,11 +87,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   void _submitPassword() {
     if (_email.text.trim().isEmpty || _password.text.isEmpty) return;
-    _run(
-      () => ref
+    final typed = _email.text.trim();
+    _run(() async {
+      await ref
           .read(authControllerProvider.notifier)
-          .loginWithPassword(loginIdentifier(_email.text), _password.text),
-    );
+          .loginWithPassword(loginIdentifier(_email.text), _password.text);
+      // Hand the pair to Android's password manager, which offers to save
+      // it; and keep the identifier for next time.
+      TextInput.finishAutofillContext();
+      unawaited(LastLogin.rememberPassword(typed));
+    });
   }
 
   void _submitPhone() {
@@ -224,36 +260,44 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   List<Widget> _passwordFields(AppColors c, AppText t) => [
-    TextField(
-      controller: _email,
-      keyboardType: TextInputType.emailAddress,
-      autocorrect: false,
-      textInputAction: TextInputAction.next,
-      // An email or a mobile number, as the web takes since 17 Oct 2026.
-      decoration: const InputDecoration(
-        labelText: 'Email or mobile number',
-        prefixIcon: Icon(Icons.person_outline, size: 20),
-      ),
-    ),
-    const SizedBox(height: Space.s4),
-    TextField(
-      controller: _password,
-      obscureText: _obscure,
-      textInputAction: TextInputAction.done,
-      onSubmitted: (_) => _submitPassword(),
-      decoration: InputDecoration(
-        labelText: 'Password',
-        prefixIcon: const Icon(Icons.lock_outline, size: 20),
-        suffixIcon: IconButton(
-          icon: Icon(
-            _obscure
-                ? Icons.visibility_outlined
-                : Icons.visibility_off_outlined,
-            size: 20,
+    AutofillGroup(
+      child: Column(
+        children: [
+          TextField(
+            controller: _email,
+            autofillHints: const [AutofillHints.username, AutofillHints.email],
+            keyboardType: TextInputType.emailAddress,
+            autocorrect: false,
+            textInputAction: TextInputAction.next,
+            // An email or a mobile number, as the web takes since 17 Oct 2026.
+            decoration: const InputDecoration(
+              labelText: 'Email or mobile number',
+              prefixIcon: Icon(Icons.person_outline, size: 20),
+            ),
           ),
-          onPressed: () => setState(() => _obscure = !_obscure),
-          tooltip: _obscure ? 'Show password' : 'Hide password',
-        ),
+          const SizedBox(height: Space.s4),
+          TextField(
+            controller: _password,
+            autofillHints: const [AutofillHints.password],
+            obscureText: _obscure,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _submitPassword(),
+            decoration: InputDecoration(
+              labelText: 'Password',
+              prefixIcon: const Icon(Icons.lock_outline, size: 20),
+              suffixIcon: IconButton(
+                icon: Icon(
+                  _obscure
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                  size: 20,
+                ),
+                onPressed: () => setState(() => _obscure = !_obscure),
+                tooltip: _obscure ? 'Show password' : 'Hide password',
+              ),
+            ),
+          ),
+        ],
       ),
     ),
     const SizedBox(height: Space.s3),
@@ -269,6 +313,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   List<Widget> _phoneFields(AppColors c, AppText t) => [
     TextField(
       controller: _phone,
+      autofillHints: const [AutofillHints.telephoneNumberNational],
       keyboardType: TextInputType.phone,
       textInputAction: TextInputAction.done,
       onSubmitted: (_) => _submitPhone(),

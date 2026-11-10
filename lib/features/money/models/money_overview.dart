@@ -164,6 +164,7 @@ class BankAccountSummary {
     this.accountNumberMasked,
     this.ifsc,
     this.active = true,
+    this.isDefault = false,
   });
 
   final String id;
@@ -174,6 +175,10 @@ class BankAccountSummary {
   final String? accountNumberMasked;
   final String? ifsc;
   final bool active;
+
+  /// The company's default account (`is_default`), only known when read from
+  /// `GET /bank-accounts`. A form preselects it.
+  final bool isDefault;
 
   /// What fits on a row: "HDFC ••1234". The full run of dots says nothing the
   /// last four don't, so it is shortened to two.
@@ -203,6 +208,7 @@ class BankAccountSummary {
       accountNumberMasked: raw == null ? null : maskAccountNumber(raw),
       ifsc: Transaction._str(j['ifsc_code']),
       active: j['is_active'] != false,
+      isDefault: j['is_default'] == true,
     );
   }
 

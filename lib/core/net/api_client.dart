@@ -141,8 +141,8 @@ class ApiClient {
   Future<T> put<T>(String path, {Object? body, String? idempotencyKey}) =>
       _send<T>('PUT', path, body: body, idempotencyKey: idempotencyKey);
 
-  Future<T> delete<T>(String path, {Object? body}) =>
-      _send<T>('DELETE', path, body: body);
+  Future<T> delete<T>(String path, {Object? body, String? idempotencyKey}) =>
+      _send<T>('DELETE', path, body: body, idempotencyKey: idempotencyKey);
 
   Future<T> _send<T>(
     String method,

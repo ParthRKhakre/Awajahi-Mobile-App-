@@ -13,7 +13,10 @@ import '../../../core/providers.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/time/ist.dart';
+import '../../auth/auth_controller.dart';
 import '../../compliance/compliance_controller.dart';
+import '../../money/models/money_overview.dart';
+import '../../money/money_controller.dart';
 import '../../trips/trip_controller.dart';
 import '../capture_controller.dart';
 import '../expense_heads.dart';
@@ -351,6 +354,25 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
           onSelect: (m) => _set(_draft.copyWith(mode: m)),
         ),
 
+        // Mobile sheet #32: which bank account paid, for bank, UPI and cheque.
+        // Only for roles that may see the company's accounts.
+        if (_draft.mode.usesBankAccount &&
+            ref.watch(accessProvider).canSeeBankDetails) ...[
+          const SizedBox(height: Space.s5),
+          _Label('From which account?', optional: true),
+          _BankAccountPicker(
+            selectedId: _draft.bankAccountId,
+            onPicked: (a) => _set(
+              a == null
+                  ? _draft.copyWith(clearBankAccount: true)
+                  : _draft.copyWith(
+                      bankAccountId: a.id,
+                      bankAccountLabel: a.label,
+                    ),
+            ),
+          ),
+        ],
+
         const SizedBox(height: Space.s5),
         Row(
           children: [
@@ -652,6 +674,85 @@ class _Label extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+/// The company's active bank accounts. Not cached, like every other read of
+/// `/bank-accounts`: the list carries full numbers.
+final expenseBankAccountsProvider =
+    FutureProvider.autoDispose<List<BankAccountSummary>>(
+      (ref) => ref.watch(moneyRepositoryProvider).bankAccounts(),
+    );
+
+/// Mobile sheet #32 — pick the account an expense was paid from. The default
+/// account is chosen for you the first time the list arrives, as the web
+/// does; tapping the chosen one again clears it. With no signal the list
+/// cannot load, and the expense simply goes up without an account.
+class _BankAccountPicker extends ConsumerStatefulWidget {
+  const _BankAccountPicker({required this.selectedId, required this.onPicked});
+
+  final String? selectedId;
+  final ValueChanged<BankAccountSummary?> onPicked;
+
+  @override
+  ConsumerState<_BankAccountPicker> createState() => _BankAccountPickerState();
+}
+
+class _BankAccountPickerState extends ConsumerState<_BankAccountPicker> {
+  bool _defaulted = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = context.text;
+    final accounts = ref.watch(expenseBankAccountsProvider);
+
+    return accounts.when(
+      loading: () => Text(
+        'Loading your bank accounts…',
+        style: t.caption.copyWith(color: c.textDim),
+      ),
+      error: (_, _) => Row(
+        children: [
+          Expanded(
+            child: Text(
+              "Couldn't load bank accounts. The expense will save without one.",
+              style: t.caption.copyWith(color: c.textDim),
+            ),
+          ),
+          TextButton(
+            onPressed: () => ref.invalidate(expenseBankAccountsProvider),
+            child: const Text('Retry'),
+          ),
+        ],
+      ),
+      data: (list) {
+        if (list.isEmpty) {
+          return Text(
+            'No bank accounts yet. Add one under Money → Bank accounts.',
+            style: t.caption.copyWith(color: c.textDim),
+          );
+        }
+        if (!_defaulted && widget.selectedId == null) {
+          _defaulted = true;
+          final preferred =
+              list.where((a) => a.isDefault).firstOrNull ??
+              (list.length == 1 ? list.first : null);
+          if (preferred != null) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) widget.onPicked(preferred);
+            });
+          }
+        }
+        return _Chips<String?>(
+          options: [for (final a in list) (a.label, a.id)],
+          selected: widget.selectedId,
+          onSelect: (id) => widget.onPicked(
+            id == widget.selectedId ? null : list.firstWhere((a) => a.id == id),
+          ),
+        );
+      },
     );
   }
 }

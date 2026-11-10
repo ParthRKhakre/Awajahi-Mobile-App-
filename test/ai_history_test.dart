@@ -37,7 +37,11 @@ class FakeApi implements ApiClient {
   final calls = <String>[];
 
   @override
-  Future<T> delete<T>(String path, {Object? body}) async {
+  Future<T> delete<T>(
+    String path, {
+    Object? body,
+    String? idempotencyKey,
+  }) async {
     calls.add('DELETE $path');
     if (deleteStatus != null) {
       throw ApiError.fromResponse({'message': 'nope'}, status: deleteStatus);

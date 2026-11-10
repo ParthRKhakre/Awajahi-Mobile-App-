@@ -400,6 +400,18 @@ class TripRepository {
   /// The server drops the milestone for the rung being left, clears the end
   /// date or POD date that rung set, and re-marks the lorry and driver as on
   /// this trip when it lands back on an active rung.
+  /// Mobile sheet #30. `DELETE /trips/:id`, gated on `trips:delete`.
+  ///
+  /// The server soft-deletes the trip with its charges, payments, expenses
+  /// and papers, and refuses a trip that is in transit or unloading, or one
+  /// already on an invoice. Online only: a delete must not sit in a queue
+  /// where the person cannot see it fail.
+  Future<void> deleteTrip(String id, {required String idempotencyKey}) =>
+      _api.delete<dynamic>(
+        '/trips/${Uri.encodeComponent(id)}',
+        idempotencyKey: idempotencyKey,
+      );
+
   Future<void> undo(String id, {required String idempotencyKey}) {
     return _api.patch<dynamic>(
       '/trips/${Uri.encodeComponent(id)}/undo-status',

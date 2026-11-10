@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -97,6 +98,8 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
     }
 
     final canUpdate = ref.watch(permissionsProvider).can(Res.trips, Act.update);
+    final canDelete = ref.watch(permissionsProvider).can(Res.trips, Act.delete);
+    final canUndo = canUpdate && trip.status.wire > 0;
 
     return Scaffold(
       backgroundColor: c.bg,
@@ -132,18 +135,28 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
               MaterialPageRoute<void>(builder: (_) => BiltyScreen(trip: trip)),
             ),
           ),
-          if (canUpdate && trip.status.wire > 0)
+          if (canUndo || canDelete)
             PopupMenuButton<String>(
               tooltip: 'More',
               enabled: !_advancing,
               onSelected: (v) {
                 if (v == 'undo') _undo(trip);
+                if (v == 'delete') _delete(trip);
               },
               itemBuilder: (_) => [
-                PopupMenuItem(
-                  value: 'undo',
-                  child: Text('Undo "${trip.status.label}"'),
-                ),
+                if (canUndo)
+                  PopupMenuItem(
+                    value: 'undo',
+                    child: Text('Undo "${trip.status.label}"'),
+                  ),
+                if (canDelete)
+                  PopupMenuItem(
+                    value: 'delete',
+                    child: Text(
+                      'Delete trip',
+                      style: TextStyle(color: c.danger),
+                    ),
+                  ),
               ],
             ),
         ],
@@ -297,6 +310,81 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
 
   /// Back one rung, for a status tapped by mistake. The server re-marks the
   /// lorry and driver as on this trip if it lands back on an active rung.
+  /// Why the server would refuse to delete [trip], in its own rules, so the
+  /// person is told before the round trip rather than after it.
+  static String? deleteBlocker(Trip trip) {
+    if (trip.status == TripStatus.inTransit ||
+        trip.status == TripStatus.unloading) {
+      return "A trip that is ${trip.status.label.toLowerCase()} can't be "
+          'deleted. Undo the step or finish the trip first.';
+    }
+    if (trip.invoiced) {
+      return "This trip is on an invoice, so it can't be deleted. "
+          'Void the invoice first.';
+    }
+    return null;
+  }
+
+  /// Mobile sheet #30 — delete the trip after a confirmation that says what
+  /// else goes with it.
+  Future<void> _delete(Trip trip) async {
+    if (_advancing) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final blocker = deleteBlocker(trip);
+    if (blocker != null) {
+      messenger.showSnackBar(SnackBar(content: Text(blocker)));
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Delete ${trip.referenceLabel}?'),
+        content: const Text(
+          'The trip is removed together with its charges, payments, '
+          'expenses and papers. This cannot be undone from the app.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Keep'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: TextButton.styleFrom(foregroundColor: ctx.colors.danger),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _advancing = true);
+    try {
+      await ref
+          .read(tripRepositoryProvider)
+          .deleteTrip(trip.id, idempotencyKey: const Uuid().v4());
+      if (!mounted) return;
+      unawaited(ref.read(tripListProvider.notifier).refresh(background: true));
+      messenger.showSnackBar(
+        SnackBar(content: Text('${trip.referenceLabel} deleted.')),
+      );
+      context.pop();
+    } on ApiError catch (e) {
+      if (!mounted) return;
+      setState(() => _advancing = false);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            e.isTransport
+                ? "Couldn't reach the server. The trip has not been deleted."
+                : e.message,
+          ),
+        ),
+      );
+    }
+  }
+
   Future<void> _undo(Trip trip) async {
     if (trip.status.wire == 0 || _advancing) return;
     final prev = TripStatus.values[trip.status.wire - 1];
