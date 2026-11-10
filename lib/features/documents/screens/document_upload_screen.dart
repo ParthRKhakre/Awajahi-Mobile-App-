@@ -15,6 +15,7 @@ import '../../../core/time/ist.dart';
 import '../../compliance/compliance_controller.dart';
 import '../document_controller.dart';
 import '../models/document.dart';
+import '../../share/share_intake.dart';
 
 /// Board 36 — F2-12, F2-13, F2-14, F2-15.
 ///
@@ -41,7 +42,11 @@ const _docTypes = [
 ];
 
 class DocumentUploadScreen extends ConsumerStatefulWidget {
-  const DocumentUploadScreen({super.key});
+  const DocumentUploadScreen({super.key, this.initialFile});
+
+  /// A photo or PDF shared from another app (mobile sheet #28), attached as
+  /// the screen opens.
+  final SharedFile? initialFile;
 
   @override
   ConsumerState<DocumentUploadScreen> createState() =>
@@ -61,6 +66,23 @@ class _DocumentUploadScreenState extends ConsumerState<DocumentUploadScreen> {
 
   bool _busy = false;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    final shared = widget.initialFile;
+    if (shared != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _adopt(
+            File(shared.path),
+            shared.mime,
+            suggested: _cleanName(shared.name),
+          );
+        }
+      });
+    }
+  }
 
   @override
   void dispose() {

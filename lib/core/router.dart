@@ -68,6 +68,7 @@ import '../features/home/screens/activity_log_screen.dart';
 import '../features/tools/tools_screen.dart';
 import '../features/team/screens/invite_member_screen.dart';
 import '../features/team/screens/team_screen.dart';
+import '../features/share/share_intake.dart';
 import '../features/shell/phase_stubs.dart';
 import '../ui/widgets/states.dart';
 import 'theme/app_theme.dart';
@@ -209,6 +210,16 @@ final routerProvider = Provider<GoRouter>((ref) {
           child: AddExpenseScreen(
             initial: s.extra is ExpenseDraft ? s.extra! as ExpenseDraft : null,
           ),
+        ),
+      ),
+      // Mobile sheet #27 / #28. Opened by ShareIntakeHost with the files
+      // another app shared; each choice re-checks its own grant.
+      GoRoute(
+        path: '/share',
+        builder: (_, s) => ShareTargetScreen(
+          files: s.extra is List<SharedFile>
+              ? s.extra! as List<SharedFile>
+              : const [],
         ),
       ),
       GoRoute(
@@ -511,18 +522,28 @@ final routerProvider = Provider<GoRouter>((ref) {
           // Before ':id', or "new" would be read as a document id.
           GoRoute(
             path: 'new',
-            builder: (_, _) => _Guard(
+            builder: (_, s) => _Guard(
               allow: (a) => a.can(Res.documents, Act.create),
               what: 'uploading documents',
-              child: const DocumentUploadScreen(),
+              // A file shared from another app arrives already attached.
+              child: DocumentUploadScreen(
+                initialFile: s.extra is SharedFile
+                    ? s.extra! as SharedFile
+                    : null,
+              ),
             ),
           ),
           GoRoute(
             path: 'quick',
-            builder: (_, _) => _Guard(
+            builder: (_, s) => _Guard(
               allow: (a) => a.can(Res.documents, Act.create),
               what: 'uploading documents',
-              child: const QuickUploadScreen(),
+              child: s.extra is List<SharedFile>
+                  ? QuickUploadSeed(
+                      files: s.extra! as List<SharedFile>,
+                      child: const QuickUploadScreen(),
+                    )
+                  : const QuickUploadScreen(),
             ),
           ),
           // Likewise 'folder'. The owner id is a plate more often than not,

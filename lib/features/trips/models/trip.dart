@@ -123,6 +123,7 @@ class TripPnl {
     required this.chargesNotToBill,
     required this.payments,
     required this.balance,
+    this.netProfit,
   });
 
   final Money chargesToBill;
@@ -131,6 +132,12 @@ class TripPnl {
 
   /// freight + billable charges − payments − non-billable charges.
   final Money balance;
+
+  /// `pnl.net_profit` from the list aggregation: freight + billable charges
+  /// + other income − non-billable charges − expenses − hire cost. Null when
+  /// the server did not send it, so a card shows nothing rather than a
+  /// confident ₹0 profit.
+  final Money? netProfit;
 
   static const zero = TripPnl(
     chargesToBill: Money.zero,
@@ -146,6 +153,7 @@ class TripPnl {
       chargesNotToBill: Money.from(j['charges_not_to_bill']),
       payments: Money.from(j['total_payments']),
       balance: Money.from(j['balance']),
+      netProfit: j['net_profit'] == null ? null : Money.from(j['net_profit']),
     );
   }
 }

@@ -12,6 +12,7 @@ import 'core/providers.dart';
 import 'core/refresh.dart';
 import 'core/router.dart';
 import 'core/theme/app_theme.dart';
+import 'features/share/share_intake.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -160,7 +161,7 @@ class _AwajahiAppState extends ConsumerState<AwajahiApp>
         ).clamp(minScaleFactor: 0.9, maxScaleFactor: 1.35);
         return MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: scale),
-          child: child!,
+          child: ShareIntakeHost(child: child!),
         );
       },
     );

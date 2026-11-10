@@ -219,6 +219,18 @@ class TripCard extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _Figure(label: 'Freight', value: trip.freight.format()),
+                  // Mobile sheet #26. Green when it made money, red when it
+                  // lost; absent when the server sent no figure.
+                  if (trip.pnl.netProfit case final profit?) ...[
+                    const Spacer(),
+                    _Figure(
+                      label: profit.isNegative ? 'Loss' : 'Profit',
+                      value: (profit.isNegative ? -profit : profit).format(),
+                      colour: profit.isNegative
+                          ? c.danger
+                          : (profit.isZero ? c.textMuted : c.success),
+                    ),
+                  ],
                   const Spacer(),
                   _Figure(
                     label: 'Balance',
