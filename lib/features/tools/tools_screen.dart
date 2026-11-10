@@ -9,6 +9,7 @@ import '../../core/theme/tokens.dart';
 import '../trips/widgets/city_field.dart';
 import 'emi_screen.dart';
 import 'tools_repository.dart';
+import '../../core/flags.dart';
 
 /// F-155 — tolls and diesel for a route, and today's fuel price, as the
 /// web's Tools page. Reached from More.
@@ -67,7 +68,7 @@ class _ToolsScreenState extends ConsumerState<ToolsScreen> {
       final quote = await repo.toll(from: from, to: to, axles: _axles);
       // The price box starts with today's live price where the run starts,
       // when there is one. Never a made-up one (BE-35).
-      if (_price.text.trim().isEmpty) {
+      if (Flags.fuelPrices && _price.text.trim().isEmpty) {
         try {
           final p = await repo.fuel(from);
           if (p.diesel case final d?) _price.text = _plain(d);
@@ -305,41 +306,44 @@ class _ToolsScreenState extends ConsumerState<ToolsScreen> {
               ),
             ]),
           ],
-          const SizedBox(height: Space.s6),
-          Text("Today's fuel price", style: t.titleM.copyWith(color: c.text)),
-          const SizedBox(height: Space.s3),
-          CityField(controller: _fuelAt, label: 'City', onChanged: (_) {}),
-          const SizedBox(height: Space.s3),
-          OutlinedButton(
-            onPressed: _checking ? null : _checkFuel,
-            child: _checking
-                ? const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Text('Check the price'),
-          ),
-          if (_fuelError case final e?) ...[
-            const SizedBox(height: Space.s2),
-            Text(e, style: t.body.copyWith(color: c.danger)),
-          ],
-          if (_fuel case final f?) ...[
+          // F-164: off until BE-35 is deployed.
+          if (Flags.fuelPrices) ...[
+            const SizedBox(height: Space.s6),
+            Text("Today's fuel price", style: t.titleM.copyWith(color: c.text)),
             const SizedBox(height: Space.s3),
-            card([
-              if (f.live) ...[
-                Text(
-                  'Today in ${f.place}',
-                  style: t.bodyStrong.copyWith(color: c.text),
-                ),
-                if (f.diesel case final d?) line('Diesel', '${d.format()}/L'),
-                if (f.petrol case final p?) line('Petrol', '${p.format()}/L'),
-              ] else
-                Text(
-                  "Today's price for ${f.place} isn't available right now. "
-                  'Try the state, or a nearby big city.',
-                  style: t.body.copyWith(color: c.textMuted),
-                ),
-            ]),
+            CityField(controller: _fuelAt, label: 'City', onChanged: (_) {}),
+            const SizedBox(height: Space.s3),
+            OutlinedButton(
+              onPressed: _checking ? null : _checkFuel,
+              child: _checking
+                  ? const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Check the price'),
+            ),
+            if (_fuelError case final e?) ...[
+              const SizedBox(height: Space.s2),
+              Text(e, style: t.body.copyWith(color: c.danger)),
+            ],
+            if (_fuel case final f?) ...[
+              const SizedBox(height: Space.s3),
+              card([
+                if (f.live) ...[
+                  Text(
+                    'Today in ${f.place}',
+                    style: t.bodyStrong.copyWith(color: c.text),
+                  ),
+                  if (f.diesel case final d?) line('Diesel', '${d.format()}/L'),
+                  if (f.petrol case final p?) line('Petrol', '${p.format()}/L'),
+                ] else
+                  Text(
+                    "Today's price for ${f.place} isn't available right now. "
+                    'Try the state, or a nearby big city.',
+                    style: t.body.copyWith(color: c.textMuted),
+                  ),
+              ]),
+            ],
           ],
         ],
       ),

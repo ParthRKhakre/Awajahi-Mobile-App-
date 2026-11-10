@@ -1,3 +1,4 @@
+import 'package:awajahi/core/flags.dart';
 import 'package:awajahi/core/money/money.dart';
 import 'package:awajahi/features/auth/session.dart';
 import 'package:awajahi/features/auth/last_login.dart';
@@ -8,6 +9,11 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// The "Mobile" tab of the team's pipeline sheet, items #26–#32.
 void main() {
+  test('F-164: fuel prices and role editing ship switched off', () {
+    expect(Flags.fuelPrices, isFalse);
+    expect(Flags.customRoleEditing, isFalse);
+  });
+
   group('#26 trip profit', () {
     test('net_profit is read from the list pnl', () {
       final p = TripPnl.fromJson({'balance': 100, 'net_profit': -2500.5});

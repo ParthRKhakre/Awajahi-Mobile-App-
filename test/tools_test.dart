@@ -1,3 +1,4 @@
+import 'package:awajahi/core/flags.dart';
 import 'package:awajahi/core/money/money.dart';
 import 'package:awajahi/core/net/api_client.dart';
 import 'package:awajahi/core/theme/app_theme.dart';
@@ -47,6 +48,11 @@ class FakeApi implements ApiClient {
 }
 
 void main() {
+  // These screens are switched off for release (F-164); the tests cover
+  // them for the day they come back.
+  setUp(() => Flags.fuelPrices = true);
+  tearDown(() => Flags.fuelPrices = false);
+
   test('a toll quote: minutes as hours, the server fuel cost ignored', () {
     final q = TollQuote.fromJson({
       'total_cost': 2840,

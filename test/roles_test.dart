@@ -1,3 +1,4 @@
+import 'package:awajahi/core/flags.dart';
 import 'package:awajahi/core/theme/app_theme.dart';
 import 'package:awajahi/features/auth/auth_controller.dart';
 import 'package:awajahi/features/auth/session.dart';
@@ -62,6 +63,11 @@ Future<void> pump(
 );
 
 void main() {
+  // These screens are switched off for release (F-164); the tests cover
+  // them for the day they come back.
+  setUp(() => Flags.customRoleEditing = true);
+  tearDown(() => Flags.customRoleEditing = false);
+
   test('reading a role', () {
     expect(manager.allows('trips', 'update'), isTrue);
     expect(manager.allows('trips', 'delete'), isFalse);

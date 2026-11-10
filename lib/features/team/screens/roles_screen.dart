@@ -8,6 +8,7 @@ import '../../../ui/widgets/states.dart';
 import '../../auth/auth_controller.dart';
 import '../roles.dart';
 import '../team_controller.dart' as team;
+import '../../../core/flags.dart';
 
 /// F-160 — Team → Roles: every role, what it reaches and who has it; the
 /// company's own roles made, changed and removed here.
@@ -105,7 +106,10 @@ class RolesScreen extends ConsumerWidget {
                 Padding(
                   padding: const EdgeInsets.only(top: Space.s3),
                   child: Text(
-                    'Only the owner can change roles from the phone.',
+                    Flags.customRoleEditing
+                        ? 'Only the owner can change roles from the phone.'
+                        : 'Changing roles from the phone comes in a later '
+                              'update. Use the website for now.',
                     style: t.caption.copyWith(color: c.textDim),
                   ),
                 ),

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/net/api_client.dart';
 import '../../core/providers.dart';
 import '../auth/session.dart';
+import '../../core/flags.dart';
 
 /// F-160 — the company's roles: the built-in ones and any it made, each a
 /// grid of what it may do to what (`config/resources.js`).
@@ -129,7 +130,8 @@ String roleIdFrom(String name) {
 /// Only the owner's and the admin's `*` grant edit roles on the phone. A
 /// role holding `roles:update` can otherwise give itself anything, which
 /// the server does not prevent (BE-37).
-bool canEditRoles(SessionAccess a) => a.isSuperuser;
+/// F-164: also off until BE-37 is deployed (see [Flags.customRoleEditing]).
+bool canEditRoles(SessionAccess a) => Flags.customRoleEditing && a.isSuperuser;
 
 class RolesRepository {
   RolesRepository(this._api);
